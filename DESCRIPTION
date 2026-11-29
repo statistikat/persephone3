@@ -23,7 +23,7 @@ LazyData: true
 Depends: R (>= 4.1.0)
 Imports:
     R6,
-    rkalos (>= 0.1.0.9039),
+    rkalos (>= 0.1.0.9040),
     highcharter,
     dygraphs,
     plotly,
@@ -57,13 +57,16 @@ Suggests:
     tinytest,
     bookdown
 Remotes:
-     # 21-I stage-3 admission (ruling (c), 2026-11-28): the automatic templates
-     # rsa4/rsa5c require rkalos 0.1.0.9039 (core 27db83f, ATD + Easter
-     # detectors honored at the automatic gate). PUSH DEPENDENCY: this pin is
-     # on the rkalos branch and is NOT yet reachable on GitHub (ls-remote
-     # witness 2026-11-28: origin/main = be99468); remotes-installation
-     # resolves only once the rkalos maintainer pushes 41e8514.
-     github::statistikat/rkalos@41e851421b36b7a51d4c1a4e4cdea83ada689418
+     # TRAMO effective-horizon mirror (m28-p3echo, 2026-11-29): the native
+     # TRAMO provenance pass-through consumes the effective_backcast/
+     # effective_forecast echo pair exposed by rkalos 0.1.0.9040 (core
+     # 3d49bcd). PUSH DEPENDENCY: this pin is NOT yet reachable on GitHub
+     # (ls-remote witness 2026-11-29: origin/main = f12159e, local 5487ca1
+     # unpushed); remotes-installation resolves once the rkalos maintainer
+     # pushes 5487ca1 (the m26-p3pointsi discharge precedent). The consumer
+     # lane installed from a FRESH CLONE OF THE LOCAL repository at this sha,
+     # TRANSPLANT-IDENTICAL fail=0 (tmp_opencode/m28-p3echo).
+     github::statistikat/rkalos@5487ca1fe717a5f2ced954e8c2dc98a8f60683a9
 Roxygen: list(markdown = TRUE)
 VignetteBuilder: knitr
 Config/roxygen2/version: 8.1.1

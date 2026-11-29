@@ -16,6 +16,10 @@ for (case in cases) {
   x$run()
   expect_identical(x$result$status$code, "success")
   expect_identical(x$result$method, "tramoseats")
+  # Effective-horizon echo pass-through (m28-p3echo, rkalos >= 0.1.0.9040):
+  # the envelope carries the kernel's own integer counts, never recomputed.
+  expect_identical(x$result$provenance[c("effective_backcast", "effective_forecast")],
+                   x$output[c("effective_backcast", "effective_forecast")], info = case[1L])
   expect_identical(x$forecasts$standard_errors$y, x$output$series_forecast_stdev, info = case[1L])
   expect_identical(x$forecasts$availability$standard_errors[1L], "available", info = case[1L])
   expect_identical(x$result$components$cal, 0 * series)
@@ -51,6 +55,10 @@ expect_identical(vapply(band, "[[", numeric(1), "low"),
                  as.numeric(x$forecasts$points$y - 1.96 * x$forecasts$standard_errors$y))
 expect_identical(vapply(band, "[[", numeric(1), "high"),
                  as.numeric(x$forecasts$points$y + 1.96 * x$forecasts$standard_errors$y))
+# Defaults 0/24 as LIVE-recorded integers (capture m28-p3echo-probe-capture:
+# all 67 default route cases echo 0L/24L; hex 00000000/00000018).
+expect_identical(x$result$provenance$effective_backcast, 0L)
+expect_identical(x$result$provenance$effective_forecast, 24L)
 expect_identical(unserialize(serialize(x$result, NULL)), x$result)
 expect_error(x$updateParams(forecast = 1.25), "whole number")
 expect_error(x$updateParams(log = TRUE), "tramo_seats_fit.templates")
@@ -66,6 +74,19 @@ expect_null(x$forecasts)
 expect_true(any(x$output$merged$information == "Backcast"))
 expect_false(x$is_stale)
 expect_false(identical(x$result$provenance$request_fingerprint, saved$provenance$request_fingerprint))
+# The echo states what RAN: three backcast months executed, zero forecast
+# months (forecasts NULL above) -- live 3L/0L (m28-p3echo capture).
+expect_identical(x$result$provenance$effective_backcast, 3L)
+expect_identical(x$result$provenance$effective_forecast, 0L)
+# Override 3/-1 -> converted months 3L/12L (live capture; the -1 year request
+# reaches the envelope already converted, matching the automatic envelope).
+ov <- perTramo(AirPassengers, "rsa0", backend = "native")
+ov$updateParams(backcast = 3L, forecast = -1L)
+ov$run()
+expect_identical(ov$result$provenance$effective_backcast, 3L)
+expect_identical(ov$result$provenance$effective_forecast, 12L)
+expect_identical(ov$result$provenance[c("effective_backcast", "effective_forecast")],
+                 ov$output[c("effective_backcast", "effective_forecast")])
 
 h <- perHts(a = AirPassengers, b = AirPassengers, method = "tramoseats",
             template = "rsa0", backend = "native")

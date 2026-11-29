@@ -1,5 +1,22 @@
 # persephone3 (development version)
 
+* 2026-11-29 (m28 mirror slice): the native TRAMO-SEATS envelopes now
+  state the horizons that actually ran. rkalos >= 0.1.0.9040 exposes the
+  effective-horizon echo pair `effective_backcast`/`effective_forecast`
+  (integer month counts: defaults `0`/`24`; a negative year request arrives
+  already converted, e.g. `3`/`-1` -> `3`/`12`; error rows are fail-closed
+  `0`/`0`) on every TRAMO-path result, and `normalize_native_tramo_result()`
+  passes the pair through verbatim into `result$provenance` -- pure
+  pass-through, never recomputed from the request. This retires the M12
+  sentence "The TRAMO-SEATS lane echoes nothing" for the native lane (it is
+  annotated in place below); the rjd3 JVM result publishes no effective
+  horizons (live probe: no echo node anywhere in the result tree, no post-fit
+  spec node), so the reference-envelope absence stays pinned and honestly
+  stated. The TRAMO echo arms move from honesty pins to positive presence,
+  value (`0L`/`24L`, `3L`/`12L`, `3L`/`0L` -- all live-recorded) and
+  pass-through-identity assertions across the four native routes; see
+  `IMPLEMENTATION_STATUS.md`.
+
 * 2026-11-29 (m26 consumer slice): the native forecast contract's irregular
   slot `$forecasts$points$i` is populated. The published X-13 irregular
   forecast pair (`irregular_forecast`: `status`, `values`) already travelled
@@ -49,7 +66,10 @@
   frequency), so the horizons actually executed are visible on both
   backends' result objects under one name pair. The TRAMO-SEATS lane echoes
   nothing; its horizons are explicit `forecast`/`backcast` fields in each
-  lane's own specification.
+  lane's own specification. [Closed 2026-11-29 (m28) for the native lane:
+  rkalos >= 0.1.0.9040 echoes the pair on every TRAMO-path fit and the
+  wrapper passes it through; the JVM lane publishes no echo (live-probed),
+  so its absence stays pinned.]
 
 * 2026-11-27 (M12 rsa3 lane): the native automatic rsa3 route now sends the
   horizons measured on the JDemetra+ template — `forecast = -1` (twelve

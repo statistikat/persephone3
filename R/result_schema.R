@@ -36,7 +36,17 @@ backend_versions <- function(backend, method) {
 # X-11 spec default when unstated is zero. TRAMO-SEATS horizons are explicit
 # forecast/backcast fields on each lane's own specification (the JVM templates
 # measure seats.nfcasts = -2 / seats.nbcasts = 0; re-measured 2026-11-27), so
-# that lane echoes nothing.
+# that lane echoes nothing. [RETIRED 2026-11-29 (m28-p3echo) FOR THE NATIVE
+# LANE: with rkalos 0.1.0.9040 the TRAMO kernel echoes the pair itself and
+# normalize_native_tramo_result() passes it through verbatim, so native TRAMO
+# results state what ran under this same name pair. For the JVM lane the
+# absence is re-confirmed, not assumed: the live probe (scratch
+# m28-p3echo-probe-jvm) finds no effective/backcast/horizon node anywhere in
+# the rjd3 tramoseats result tree (only the estimation count neffectiveobs),
+# the result carries no post-fit spec node -- the seats.nfcasts/nbcasts
+# REQUEST lives on the caller's spec alone -- and rjd3toolkit exports no
+# effective-horizon getter. This builder therefore keeps returning list() for
+# JVM tramoseats; the presence is native-only, honestly stated.]
 effective_horizon <- function(method, parameters, frequency) {
   if (!identical(method, "x13")) return(list())
   resolve <- function(n) {

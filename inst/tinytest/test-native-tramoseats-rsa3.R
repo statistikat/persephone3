@@ -34,6 +34,10 @@ for (id in names(cases)) {
   fit <- obj$result
   expect_identical(fit$status$code, "success", info = id)
   expect_identical(fit$provenance$template, "rsa3", info = id)
+  # Effective-horizon echo, default request 0/-2 -> kernel states 0L/24L
+  # (LIVE-recorded on all 20 cases, m28-p3echo capture).
+  expect_identical(fit$provenance[c("effective_backcast", "effective_forecast")],
+                   list(effective_backcast = 0L, effective_forecast = 24L), info = id)
   model <- field("model")
   expect_identical(unname(fit$model$orders), as.integer(model[7:12]), info = id)
   expect_identical(fit$model$log, model[3L] == "true", info = id)

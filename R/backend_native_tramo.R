@@ -76,14 +76,25 @@ normalize_native_tramo_result <- function(fit, spec, ts) {
   if (length(model$bphi)) model$coefficients$sar <- model$bphi
   fingerprint <- native_text_fingerprint(paste(c("tramoseats", spec$template, stats::start(ts),
                                                   spec$backcast, spec$forecast), collapse = "/"))
+  # Effective-horizon echo (m28-p3echo, rkalos >= 0.1.0.9040): the SEATS kernel
+  # states on every TRAMO-path fit, as integer month counts, what it actually
+  # ran (defaults 0/24; a negative request horizon is already converted
+  # upstream; the fail-closed 0/0 error rows never reach this envelope -- the
+  # status wall in backend_native_tramo_fit refuses them, and R-side refusals
+  # throw with no envelope). Pure pass-through under the automatic envelope's
+  # names -- never recomputed from the request. This retires the M12 'that
+  # lane echoes nothing' line for the native lane (rkalos ledger DOWNSTREAM
+  # POINTER site 2).
   structure(list(schema_version = 1L, method = "tramoseats", backend = "native",
                  specification = spec, status = list(code = "success", convergence = "not_reported"),
                  domain = backend_domain(ts), components = components, forecasts = forecasts,
                  diagnostics = c(list(residuals = fit$residuals), fit$diagnostics), availability = availability,
                  model = model, likelihood = fit$likelihood,
                  seats_forecast_standard_errors = conditional,
-                 provenance = list(template = spec$template, mode_effective = fit$mode,
+                 provenance = c(list(template = spec$template, mode_effective = fit$mode,
                                    core_commit = rkalos::core_version()$commit,
-                                   request_fingerprint = fingerprint), raw = fit),
+                                   request_fingerprint = fingerprint),
+                                fit[c("effective_backcast", "effective_forecast")]),
+                 raw = fit),
             class = "persephone_native_tramo_fit")
 }

@@ -3,6 +3,164 @@
 Updated: **2026-11-29**. The repository split is integrated on
 `rkalos_backend`. **rkalos is a required dependency**.
 
+## The TRAMO lane learns to echo: rkalos 9040's effective-horizon pair reaches the native envelopes and the M12 'echoes nothing' asymmetry retires (2026-11-29, m28-p3echo consumer lane)
+
+Maintainer authorization (quoted, slice brief of 2026-11-29, chain of
+"continue with the queued optimal items"): consume the rkalos 9040
+TRAMO effective-horizon echo — "the persephone3 ledger line 'the
+TRAMO-SEATS [backend] echoes nothing' (rsa3-gap era) retires in THIS
+round, at the sites rkalos's ledger already enumerated", with the retired
+honesty arms becoming positive presence/value assertions, native-only
+presence stated honestly if the JVM reference publishes nothing. Consumer
+lane `tmp_opencode/m28-p3echo`.
+
+Backend qualification (ISOLATION DISCLOSURE, the m26-p3pointsi precedent
+runs the other way this time): rkalos `5487ca1fe717a5f2ced954e8c2dc98a8f
+60683a9` (version `0.1.0.9040`, core `3d49bcdf1b4f19fdefbd4ba0584e83633
+21d6b0c`) is NOT YET ON GITHUB — ls-remote witness 2026-11-29: rkalos
+`origin/main = f12159ebe3c8af81b44b107471cada5bcfcc818c` (both states
+recorded). The lane therefore installed from a FRESH CLONE OF THE LOCAL
+repository at 5487ca1 — the identical tree remotes-installation will
+resolve once the maintainer pushes; the DESCRIPTION `Remotes` bump to the
+9040 sha carries the push-dependency note. Clone -> tarball sha256
+`c5576285b4a0ce05f2a0316545b4c7f8dbc68598d0d82fff454a43f187b7fa06` ->
+TRANSPLANT gate `TRANSPLANT-IDENTICAL fail=0` (paths=14, the same gate the
+GitHub chain gets) -> lane install (nice -n 10, `MAKEFLAGS=-j4`). Lane
+probe: rkalos 0.1.0.9040, core 3d49bcd, backend echo pair live
+(`native_tramoseats_fit(AirPassengers, "rsa0")` -> `0/24`, typeof
+integer/integer). PERSEPHONE3 PUSH STATE (recorded, live): branch
+`rkalos_backend` HEAD `89ef994` (points$i commit) vs
+`origin/rkalos_backend = 72e6e46` — 89ef994 UNPUSHED at round start;
+this entry's commit adds a second unpushed commit (never push per brief).
+
+Live enumeration of the asymmetry surface (all sites at 89ef994):
+`R/result_schema.R:31-39` (the `effective_horizon()` comment; body
+`if (!identical(method, "x13")) return(list())` — the rjd3 envelope
+builder); `inst/tinytest/test-backend.R:123-133` (the rjd3 adapter-parity
+arm `else { expect_null(canonical$provenance$effective_forecast) }`);
+`IMPLEMENTATION_STATUS.md` M12 entry ("...TRAMO-SEATS echoes nothing), so
+both backends' result objects state what ran."); `NEWS.md` M12 bullet
+("The TRAMO-SEATS lane echoes nothing; its horizons are explicit
+`forecast`/`backcast` fields in each lane's own specification."). Docs
+enumeration: `man/perX13.Rd` documents only the x13 REQUEST horizons
+(accurate, untouched); no Rd mentioned the echo pair before this round —
+the TRAMO documentation surface is `perTramo.Rd` (backend argument),
+where the pair is now documented. No fixture or oracle corpus stores a
+native-TRAMO canonical object (the extended-v1/oracle fixtures are rjd3
+outputs), so the provenance extension breaks no stored snapshot.
+
+Pre-state transcript (live on the 9040 lane, pristine 89ef994 tree;
+`out/probe-pre.log`): the BACKEND returns the pair — "names contain
+pair: TRUE | pair position: 2,3 of 20 ... values: 0 / 24 | typeof:
+integer integer | hex: 00000000 00000018"; override 3/-1 -> "values:
+3 / 12 ... hex: 00000003 0000000c"; all four templates echo 0/24 — while
+the WRAPPER carries nothing: "wrapper fit (x$output) pair present: TRUE |
+values: 0 / 24" against "canonical provenance names: template,mode_
+effective,core_commit,request_fingerprint" and "canonical$provenance
+$effective_backcast is NULL: TRUE"; `result$raw` identical to the backend
+list TRUE. Fail-closed shapes: non-integer horizons THROW at the rkalos R
+guard and at the wrapper's "whole number" wall (no envelope, hence no
+echo row); the 0/0 error rows live on the supplied-model bridge route and
+are pinned upstream in rkalos `test-native-tramo-horizon-echo.R` — every
+envelope reaching `normalize_native_tramo_result` passed the status wall.
+
+JVM-side finding (the brief's open question, live probe
+`out/probe-jvm.log` on rjd3toolkit 3.9.1 / rjd3tramoseats 3.9.0): the
+JVM TRAMO lane publishes NO effective horizons. rjd3toolkit exports no
+effective/backcast/horizon getter; the full-tree walk of a `tramoseats_
+fast` result (`JD3_TRAMOSEATS_RSLTS`) finds exactly one name matching the
+pattern — `preprocessing/estimation/likelihood/neffectiveobs` (an
+estimation observation count, not a horizon); the result carries NO
+post-fit spec node — the `seats.nfcasts = -2 / nbcasts = 0` REQUEST lives
+on the caller's spec alone; the observable 24-month horizon is DERIVED
+from series lengths, published nowhere as an echo. Native-only presence
+is therefore the honest mirror, and the `effective_horizon()` builder
+keeps returning `list()` for JVM tramoseats (now justified by probe, not
+assumption).
+
+Mirror (pure pass-through, integers, nothing recomputed):
+`normalize_native_tramo_result` extends the provenance with
+`fit[c("effective_backcast", "effective_forecast")]` — the same
+name-pair/position convention as the automatic envelope
+(`R/backend_native.R:736`); identical()-witnesses per case in the pins.
+Per-site pin retirement (old -> new; honesty arms retire into positive
+assertions, nothing deleted into silence):
+
+| site | old | new |
+|---|---|---|
+| `R/backend_native_tramo.R` provenance | no pair | `fit[c("effective_backcast","effective_forecast")]` pass-through + dated comment (rkalos ledger POINTER site 2) |
+| `R/result_schema.R:31-39` | "...so that lane echoes nothing." | sentence KEPT verbatim + dated RETIRED bracket (native lane retires; JVM absence re-grounded by probe) |
+| `test-backend.R` rjd3 TRAMO arm | `expect_null(...$effective_forecast)` with the "echo nothing" comment | comment retired in place (retired sentence quoted); BOTH names pinned NULL (new +1 `expect_null(backcast)`, lands twice: monthly+quarterly loop) |
+| `test-native-tramoseats.R` | no echo arms | +13: per-case pass-through identity to the backend list (6), defaults 0L/24L (2, hex 00000000/00000018), zero-forecast/backcast-3 arm 3L/0L (2), override 3/-1 arm 3L/12L + identity (3) |
+| `test-native-tramoseats-rsa1/rsa3/rsafull.R` | no echo arms | +1/+12/+20/+29 per-case combined `list(effective_backcast = 0L, effective_forecast = 24L)` |
+| `R/perTramo.R` roxygen + `man/perTramo.Rd` | TRAMO docs silent on the echo | provenance pair documented (Rd hand-synced per the recorded roxygen-8.1.1 host crash, M7 entry) |
+| `IMPLEMENTATION_STATUS.md` M12 sentence + `NEWS.md` M12 bullet | "TRAMO-SEATS echoes nothing" | annotated in place with dated closure brackets (sentences kept verbatim) |
+| `DESCRIPTION` | floor 9039, Remotes 41e8514 | floor `rkalos (>= 0.1.0.9040)`, Remotes `github::statistikat/rkalos@5487ca1fe717a5f2ced954e8c2dc98a8f60683a9` + push-dependency note |
+
+Every pin value is LIVE-recorded (capture `out/probe-capture.log`, wired
+tree on the 9040 lane): 67 default route cases (6/12/20/29 across the
+routes) echo 0L/24L with the wrapper/backend identity TRUE per case; the
+zero-forecast arm echoes 3L/0L with `forecasts` NULL; the override arm
+echoes 3L/12L (hex 00000003/0000000c). No hand-types.
+
+Trio (wired tree; FRESH local-clone 9040 lane; single-thread native;
+`nice -n 10`; loadavg START 4.63 -> lane exits 4.23/5.29/4.49; per-file
+logs `out/{native,passA,passB}-final.log`; harness = m26 `run-trio.R`
+copied VERBATIM (sha `39f9bd7b...` matched) incl. the dashboard
+`startup.timeout` 200 s formals accommodation):
+
+| lane | m26 certified (89ef994, 9039) | m28 FINAL (wired, 9040) |
+|---|---|---|
+| native | 20 files / 4644 / fail 0 | 20 / 4718 / fail 0 |
+| pass A | 42 / 6707 / fail 0 | 42 / 6783 / fail 0 |
+| pass B | 6 / 5853 / fail 0 | 6 / 5914 / fail 0 |
+
+Movers audit (`m28-p3echo-compare-trio.py` vs the certified
+`m26-p3pointsi/out/*-final.log`): movers = EXACTLY the authorized edit
+set, ZERO extras — native {tramoseats 187->200, rsa1 810->822, rsa3
+1311->1331, rsafull 1029->1058} (16 identical); pass A {same four +
+backend 112->114} (37 identical); pass B {rsa1 1182->1194, rsa3
+1933->1953, rsafull 1872->1901} (3 identical). The backend 9039->9040
+swap moved ZERO non-mover expectation counts — the downstream witness of
+the upstream vbuf byte-identity certification. PRE-REGISTRATION
+CORRECTION (disclosed): `out/PRE-REGISTRATION.txt` pre-registered
+test-backend.R 112->113 / passA 6782; the arm lands TWICE because the
+rjd3 parity loop iterates freq in {12, 4} — measured 112->114 / 6783,
+same authorized site (`out/PRE-REGISTRATION-CORRECTION.txt`).
+SUPERSESSION: this m28 trio is the new certified baseline; the m26 trio
+is superseded by `m28-p3echo/out/{native,passA,passB}-final.log`.
+
+Verifies (isolated Java-free union libraries, 471 entries, six forbidden
+packages absent, m25-era topology; base = `git archive 89ef994` ->
+`base-tree`, final = the wired working tree; BOTH eras ran the INSTALLED
+package): `verify-nojava --native` exit 0 BOTH eras, 3 PASS lines each,
+transcripts BYTE-IDENTICAL base->final
+(`bb83be6858e2094ab052e26ed76d4a824ef97446555778461c9ce539eb6efa89` —
+the same sha the m26 entry certified: the verify tools carry no TRAMO-echo
+pin and the probe suite touches no TRAMO provenance field);
+`verify-lifecycle` exit 0 BOTH eras, `LIFECYCLE STEPS=41 GAPS=0` both. The
+lifecycle base->final diff is THREE environment lines only: the isolated
+library path name (header, callr-child libPaths echo and launcher R_LIBS
+echo) and the ephemeral launcher port `8071 -> 33126` — ZERO render
+movement this round (no public render surface changed; contrast the m26
+entry's intended 157012->157332 dashboard delta). Wired-tree tarball
+`out/tree-final.tar.xz` sha256
+`ed1da0568e5a65d35c1ea37f15a870bbc2c31da4fe2f0ed416aef4399239185f`
+(built from the tracked files of the wired tree BEFORE this ledger entry
+and the NEWS entry were written; those two recording files join at the
+same commit). Transcripts `out/verify-{nojava,lifecycle}-{base,final}.log`.
+
+Scratch disclosures: (1) the first install-driver run let `R CMD build`
+drop the tarball in the invocation cwd instead of the scratch (the m26
+script's latent cwd assumption) and stopped at the tarball `ls`; the
+resume script moved the tarball in (no overwrite: the sibling m28-rkalos
+artifacts carry -cand/-dev suffixes) and re-ran the gate + install — the
+transplanted tree and lane are unaffected; (2) the copied lane-probe
+form (`R --vanilla -e ... PATH` without `--args`) silently loses the
+argument — m26 shipped the same dead probe; replaced by an inline
+libPaths call and the lane was probe-verified for real; (3) the
+pre-registration arithmetic slip above. None affected any conclusion.
+
 ## The recorded points$i consumer gap closes: the native forecast contract carries the published irregular forecast as a pure pass-through (2026-11-29, m26-p3pointsi consumer lane)
 
 Maintainer authorization (quoted, slice brief of 2026-11-29, "continue with
@@ -637,7 +795,13 @@ the templates carry `seats.nfcasts = -2` (24 months, zero backcasts) and the
 native TRAMO defaults already match.] The reference-backend envelope now mirrors the
 native `effective_backcast`/`effective_forecast` echo pair (x13: positive
 counts are months, negative counts years x frequency; TRAMO-SEATS echoes
-nothing), so both backends' result objects state what ran.
+nothing), so both backends' result objects state what ran. [Closure
+pointer (m28-p3echo, 2026-11-29): "TRAMO-SEATS echoes nothing" RETIRED for
+the native lane — rkalos >= 0.1.0.9040 carries the kernel echo pair on every
+TRAMO-path fit and `normalize_native_tramo_result()` passes it through
+verbatim; the JVM TRAMO lane was re-verified to publish no effective-horizon
+echo (live probe), so the rjd3 envelope keeps the pair honestly absent. See
+the m28 entry above.]
 
 Residual accepted divergence classes after alignment (all class-(3) numerics;
 recorded so future fieldmax runs do not re-litigate; no budget was or may be

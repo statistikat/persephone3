@@ -29,6 +29,10 @@ for (id in names(cases)) {
   fit <- obj$result
   expect_identical(fit$status$code, "success", info = id)
   expect_identical(fit$provenance$template, "rsafull", info = id)
+  # Effective-horizon echo, default request 0/-2 -> kernel states 0L/24L
+  # (LIVE-recorded on all 29 cases, m28-p3echo capture).
+  expect_identical(fit$provenance[c("effective_backcast", "effective_forecast")],
+                   list(effective_backcast = 0L, effective_forecast = 24L), info = id)
   for (line in lines[startsWith(lines, "merged ")]) {
     fields <- tokens(line)
     key <- keys[[fields[2L]]]

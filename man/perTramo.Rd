@@ -73,6 +73,10 @@ Native TRAMO-SEATS supports the monthly RSA0, RSA1, RSA3 and RSAfull templates o
 series with a decomposable fitted model. RSA3 fits automatic orders with seasonal-controller restarts, fourth-pass mean refits and subsequent identification rounds after a rejected reference comparison. RSAfull also selects stock trading-day, leap-year and Easter regressors. Set forecast and backcast via
 speclist or updateParams. Positive counts specify months and negative counts
 specify years. The defaults are two years of forecasts and zero backcasts.
+Native fits additionally record, in \code{result$provenance}, the integer
+month counts \code{effective_backcast} and \code{effective_forecast}: the
+horizons the SEATS kernel actually ran (rkalos >= 0.1.0.9040; pure
+pass-through, never recomputed from the request).
 The result includes fitted components, point forecasts and conditional
 SEATS standard errors. All four templates supply preprocessing forecast errors for the original series.}
 }

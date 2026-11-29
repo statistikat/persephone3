@@ -120,16 +120,25 @@ if (all(vapply(c("rjd3toolkit", "rjd3x13", "rjd3tramoseats"),
       expect_identical(canonical$specification$parameters, spec)
       expect_identical(unserialize(serialize(canonical, NULL)), canonical)
       expect_identical(canonical$status$code, "success")
-      # Effective-horizon echo (M12/P3, 2026-11-27): the reference-backend
-      # envelope exposes the same effective_backcast/effective_forecast pair
-      # the native automatic envelope publishes. The rsa0 template measures
-      # x11.nfcasts = -1 / x11.nbcasts = 0 (this lane's live survey): one
-      # year of forecasts at the series frequency for x13; TRAMO-SEATS
-      # horizons are engine-automatic and echo nothing.
+      # Effective-horizon echo (M12/P3, 2026-11-27; TRAMO arm re-grounded
+      # 2026-11-29, m28-p3echo): the reference-backend envelope exposes the
+      # same effective_backcast/effective_forecast pair the native automatic
+      # envelope publishes. The rsa0 template measures x11.nfcasts = -1 /
+      # x11.nbcasts = 0 (this lane's live survey): one year of forecasts at
+      # the series frequency for x13. The former sentence "TRAMO-SEATS
+      # horizons are engine-automatic and echo nothing" retired with rkalos
+      # 0.1.0.9040 FOR THE NATIVE LANE -- the kernel echo pair now travels
+      # through normalize_native_tramo_result verbatim (positive presence and
+      # value pins in test-native-tramoseats*.R). For THIS JVM lane the
+      # absence remains the honest, re-verified state: the live probe (scratch
+      # m28-p3echo-probe-jvm) walks the whole rjd3 tramoseats result tree and
+      # finds no effective-horizon node -- only the seats.nfcasts/nbcasts
+      # REQUEST on the caller's spec -- so both names must stay NULL here.
       if (method == "x13") {
         expect_identical(canonical$provenance$effective_backcast, 0L)
         expect_identical(canonical$provenance$effective_forecast, as.integer(freq))
       } else {
+        expect_null(canonical$provenance$effective_backcast)
         expect_null(canonical$provenance$effective_forecast)
       }
     }
