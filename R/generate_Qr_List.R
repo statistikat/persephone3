@@ -60,7 +60,18 @@ generate_Qr_List <- function(x) {
   }
   ntd <- diagnostic_number(user$regression.ntd)
   if (!is.na(ntd) && (ntd < 0 || ntd != floor(ntd))) ntd <- NA_real_
-  if (inherits(x$result, c("persephone_native_tramo_fit", "persephone_native_estimated_fit"))) {
+  if (inherits(x$result, c("persephone_native_tramo_fit", "persephone_native_estimated_fit")) ||
+      (inherits(x$result, "persephone_native_automatic_fit") &&
+       !is.null(x$result$model$calendar))) {
+    # The stage-3 admitted templates (rsa4/rsa5c) run the ATD and Easter
+    # detectors on the core, but their landed per-variable decisions (TD count,
+    # leap year, Easter duration) are only observable as chain scalars and the
+    # pinned replay evidence, not as named calendar coefficients: rkalos
+    # delivers model$calendar = NULL for automatic fits. A build that starts
+    # publishing the landed calendar state on model$calendar (the estimated
+    # route's shape) is picked up here verbatim; until then rsa4/rsa5c report
+    # NA (honest silence -- never the rsa3 zeros, which would deny the
+    # detectors that demonstrably ran).
     calendar <- x$result$model$calendar
     ntd <- sum(startsWith(names(calendar$coefficients) %||% character(), "td"))
     leap_year <- isTRUE(calendar$leap_year) || "lp" %in% names(calendar$coefficients)

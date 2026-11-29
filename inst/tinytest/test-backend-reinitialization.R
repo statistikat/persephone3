@@ -18,8 +18,12 @@ local({
     backend_capabilities("rjd3")
     native <- perX13(AirPassengers, backend = "native")
     stock <- perX13(AirPassengers, "rsa0", backend = "native")
-    native_error <- tryCatch(perX13(AirPassengers, "rsa4", backend = "native"),
-                            error = conditionMessage)
+    # Stage-3 admission (ruling (c), 2026-11-28): rsa4/rsa5c construct through
+    # the native automatic route (the retired honesty pin captured the
+    # automatic_fit.deferred refusal here, wording "No Java fallback"). The
+    # construction must still stay lazy: no Java namespace, no descriptor pool.
+    admitted <- tryCatch(perX13(AirPassengers, "rsa4", backend = "native"),
+                         error = function(e) NULL)
     lazy_after_native <- !any(c("rJava", "RProtoBuf") %in% loadedNamespaces()) &&
       !"RProtoBuf:DescriptorPool" %in% search()
 
@@ -94,7 +98,10 @@ local({
     rejected_invalid_pool <- pool_count() == 0L
     perX13(AirPassengers, "rsa3", backend = "rjd3")
     list(lazy_namespaces = lazy_namespaces, lazy_search = lazy_search,
-         lazy_after_native = lazy_after_native, native_error = native_error,
+         lazy_after_native = lazy_after_native,
+         admitted_ok = !is.null(admitted) &&
+           inherits(admitted$specification$parameters, "persephone_native_auto_spec"),
+         admitted_template = if (is.null(admitted)) NA_character_ else admitted$specification$template,
          native_template = native$specification$template, stock_template = stock$specification$template,
          descriptor_still_present = descriptor_still_present,
          fit_recovered = fit_recovered, construct_recovered = construct_recovered,
@@ -111,7 +118,11 @@ local({
   expect_true(result$lazy_after_native)
   expect_identical(result$native_template, "rsa3")
   expect_identical(result$stock_template, "rsa0")
-  expect_true(grepl("No Java fallback", result$native_error, fixed = TRUE))
+  # Presence pins for the stage-3 admitted template (replaces the retired
+  # "No Java fallback" refusal pin): rsa4 constructs its automatic native spec,
+  # and the surrounding lazy_after_native pin keeps the Java-absence witness.
+  expect_true(result$admitted_ok)
+  expect_identical(result$admitted_template, "rsa4")
   expect_equal(result$descriptor_still_present, c(TRUE, TRUE))
   expect_equal(result$fit_recovered, c(TRUE, TRUE))
   expect_equal(result$construct_recovered, c(TRUE, TRUE))

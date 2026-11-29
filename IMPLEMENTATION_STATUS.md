@@ -1,7 +1,158 @@
 # Persephone implementation status and next-work plan
 
-Updated: **2026-11-24**. The repository split is integrated on
+Updated: **2026-11-28**. The repository split is integrated on
 `rkalos_backend`. **rkalos is a required dependency**.
+
+## The pinned automatic templates rsa4/rsa5c are admitted to the native automatic backend: the 21-I deferral honesty pins retire as presence pins (2026-11-28, m25-p3admit lane, ruling (c))
+
+Maintainer authorization (admission package
+`kalos/docs/item21-stage3-admission-package-2026-11-28.md`, ruling "(c)",
+2026-11-28): admit the pinned automatic templates rsa4 and rsa5c to the native
+automatic backend at rkalos `0.1.0.9039` (core `27db83f`). Consumer lane
+`tmp_opencode/m25-p3admit`.
+
+Backend qualification (fresh clone of the local rkalos tree at
+`41e851421b36b7a51d4c1a4e4cdea83ada689418` -> tarball -> TRANSPLANT gate ->
+OMP lane): TRANSPLANT-IDENTICAL fail=0; tarball sha256
+`0669105caeaf27fafed9d15ef8cd396d89d81f7c2ee2b9aec2eae832b8006d46`; core
+`27db83f5399bad73b2c756ccec7459ed769bae3a`. GitHub-chain witness
+(`out/ls-remote-witness.txt`): `origin/main = be99468`; the 9035-era pin
+`c761f45` IS reachable; the new pin `41e8514` is NOT -- the DESCRIPTION
+`Remotes` bump resolves on GitHub only after the rkalos maintainer pushes
+(recorded as this lane's single external push-dependency).
+
+Two-stage attribution (backend bump BEFORE any tree edit). The first pristine
+trio at 9039 showed native 19/4540/fail 1, passA 41/6540/fail 2, passB
+6/5848/fail 0 -- a PROTOCOL STOP. Full attribution: every move was the two
+Shiny-dashboard files timing out in `createDashboard`; the root cause was the
+lane's stand-in package `shinycssloaders` (the host purged the real one) --
+the stub's `withSpinner` lacked the `caption` argument the app uses
+(`inst/app/modules/mod_table.R`), so the app process served no page. Fixed
+stub, dashboard-only rerun: `test-native-dashboard.R` 19/0,
+`test-dashboard.R` 43/0 -- and the normalized c8-base equals the certified i_f
+trio (native 19/4559/0, passA 41/6602/0, passB 6/5848/0): the 9035-era ->
+9039 backend bump ALONE moved ZERO expectations and ZERO fails.
+Contract-drift enumeration (the 9037 easter-passthrough / 9038
+td_clustering / 9039 y_ef-attach chain): NO persephone3 site pins the
+capabilities prose or a deferred-string snapshot (the only "deferred"
+occurrences are the refusal-field name `automatic_fit.deferred` and the
+verbatim 21-I core status -- both still true), so the class-(a) catch-up set
+is EMPTY and this commit carries only the admission set. Harness note: the
+dashboard files run under a harness-only startup.timeout formals override
+(200 s, applied identically to both sides of the movers audit) because this
+host cannot `R CMD INSTALL` into the suite lanes; the dashboard launches via
+`devtools::load_all` in a cold callr child.
+
+Decode evidence (probe out/spec-echo.log, oracle lane): live rjd3 spec walk
+for rsa4 AND rsa5c BYTE-IDENTICAL to the pinned fixtures
+(`fixtures/native/refusals-m4gap/rspec-rsa4|rsa5c.txt`; the live rsa4-vs-
+rsa5c diff is exactly `regarima.regression.td.td = TD2 -> TD7`), and the
+field-by-field decode map wrapper-vs-JVM holds on all 18 pinned rows (ub1/ub2
+reciprocals, tcrate 0.7, span/maxiter, horizons -1/0, sigma limits, td flag +
+ordinal 0/8 mapping to TD2/TD7, easter TRUE = TEST ADD, LeapYear + durations
+{1, 8, 15} kept at the core's pinned defaults, calendar/user_variables
+FALSE -- never requested).
+
+Wrapper (`R/backend_native.R`): `backend_native_auto_refusals` retired to an
+EMPTY list (the lookup is kept as the single re-narrowing seam);
+`backend_native_check_template` qualifies rsa4/rsa5c (the generic refusal
+names the six qualified routes); `backend_native_default_spec` /
+`backend_validate_native_spec` / `normalize_native_automatic_result` generalized
+template-wise (`decode_template = tolower(spec$template)`);
+`backend_native_auto_decode(template, ...)` appends ONLY for rsa4/rsa5c the
+five measured keys `calendar=FALSE, trading_days=TRUE, easter=TRUE,
+user_variables=FALSE, td_clustering=0L/8L`; `backend_native_auto_request`
+folds those keys into the canonical text and passes `spec$template` to
+`native_auto_canonical_text`, so rsa3's canonical text -- and its fingerprint
+-- are unchanged bit-for-bit while rsa4/rsa5c are template+clustering-visible.
+`R/generate_Qr_List.R`: the calendar panel now also takes automatic fits that
+carry `model$calendar` (rkalos delivers NULL there today; rsa4/rsa5c report
+NA -- honest silence, never the rsa3 zeros; the landed per-variable ATD/EAS
+decisions exist only as chain scalars + replay evidence, recorded as an
+envelope gap for a future rkalos slice).
+
+Presence-pin sites (retired honesty pins, old -> new; live values in
+out/smoke-native.log + out/smoke-oracle.log -- fingerprints IDENTICAL across
+lanes: rsa4 `05251f40-f2856911`, rsa5c `69f958f4-b601b33c`, rsa3
+`07f5bd48-b708c6d9`):
+
+| site | old | new |
+|---|---|---|
+| `inst/tinytest/test-backend.R` (spec block) | `expect_error(backend_default_spec("x13","rsa4",12,"native"), "does not yet implement specification construction")` | rsa4/rsa5c construct as `persephone_native_auto_spec` (template echoed); `rsa5` still refuses naming the qualified routes |
+| `inst/tinytest/test-backend.R` (cutover block) | `expect_error(perX13(AirPassengers,"rsa4"), "does not yet implement")` | rsa4 constructs native+auto under the option default; `rsa5` refuses |
+| `inst/tinytest/test-backend-reinitialization.R` | `native_error` capture + `grepl("No Java fallback")` | `admitted_ok`/`admitted_template` presence pins (the surrounding lazy-Java witness is untouched) |
+| `inst/tinytest/test-parity.R` (refusal block) | 4 `expect_match` on `automatic_fit.deferred`/TD2/TD7 | construct-presence loop over rsa4/rsa5c (spec class, template, forecast -1) |
+| `inst/tinytest/test-native-x11-mstats.R` | `expect_error(..."rsa4"...$run(), "21-I")` | rsa4 fits (`success`) and its X-11 battery travels; the `rsa3_direct(calendar=TRUE)` core-status arms stay VERBATIM (still true at 27db83f) |
+| `inst/tinytest/test-native-x13-iforecast.R` | `expect_error(..."rsa4"...$run(), "21-I")` | rsa4 fits and the i_f pair travels; the `rsa3_direct(calendar=TRUE)` refusal arms stay VERBATIM |
+| `tools/verify-nojava.R` (2 sites) | construction-refusal citations (incl. the verbatim 21-I status) + `automatic_fit.deferred` refusal greps | rsa4 presence on the ORDINARY default + `rsa5` refusal + rsa4/rsa5c FULL product fits without Java (`success`, provenance, finite); the live verbatim 21-I core-gate witness now lives in the two test files named above |
+
+New `inst/tinytest/test-native-auto-admission.R` (72 expectations in the
+Java-free lane, 77 in pass A where the oracle arm is live; NOT added to the
+bridge-pass roster -- the roster keeps its six files, the iforecast
+precedent): capabilities gate; construction + fit of rsa4/rsa5c/rsa3 with
+honest provenance (`decode_template`, sigma "legacy (default)", mode
+additive->multiplicative, horizons 0/12); fingerprint format + template/td
+distinctness + in-process determinism (components bit-identical); the atd0 +
+eas0 machine records fire for rsa4/rsa5c and are absent for rsa3; the td2-vs-
+td7 clustering FLOWS (regression-test tstats length 5 vs 8); the shared
+>= 0.1-margin AO(1951-05) lands for both templates, the disclosed borderline
+AO(1954-02) lands for rsa4 only and stays out for rsa5c (= the JVM exact
+row); native decision bits 0 1 0 0 1 1 (rsa3 0 1 1 0 1 1 -- a real template
+delta, pinned); finiteness/serialize round-trips; the calendar=TRUE direct
+request still answers the verbatim 21-I core status; the recorded divergence
+constants; and the oracle decision-bit arm -- rsa5c/air exact native-vs-JVM
+match under the default-math-domain guard (td-parity convention), rsa4/air
+deliberately NOT JVM-pinned (the recorded AO divergence). The oracle arm
+first ran in pass A and surfaced one capture-shape bug in MY new file (rjd3
+delivers ARIMA slots as value/type matrices -- `length(btheta)` = 2, the
+parameter count is `ncol`; named variables carry their coefficients as rows
+of `coef`, so the td7 witness is 6 coef ROWS under one "td" variable, plus
+"easter" and the single "AO (1951-05-01)"). Fixed pre-commit: the arm now
+pairs five JVM decision bits (orders, log, six working-day coef rows, easter
+present, the one AO) against the native pins -- out/passA-final.log 77/0.
+
+DESCRIPTION: `Imports: rkalos (>= 0.1.0.9039)`; `Remotes:` pin raised to
+`github::statistikat/rkalos@41e8514...` with the push-dependency note.
+`NEWS.md` + the `perX13` backend-parameter contract (roxygen + hand-synced
+`man/perX13.Rd`) state the admission.
+
+Movers audit (normalized c8-base vs FINAL trio; per-file tables in
+out/{native,passA,passB}-{pristine,final}.log, reconciled dashboard rows
+19/43/19 from out/dash-reconcile.log). FINAL TRIO: native files=20
+expectations=4633 fails=0; passA files=42 expectations=6693 fails=0; passB
+files=6 expectations=5849 fails=0. Movers = EXACTLY the authorized set, zero
+extras: native {test-native-auto-admission.R 0->72, test-native-x11-mstats.R
+46->47, test-native-x13-iforecast.R 39->40}; passA adds {test-backend.R
+105->112, test-backend-reinitialization.R 16->17, test-parity.R 416->420} and
+runs the oracle arm (test-native-auto-admission.R 0->77); passB is
+{test-native-x11-mstats.R 54->55} only (the new file stays out of the roster).
+All non-mover files are byte-unchanged in count and fail-free.
+
+VERIFY (isolated Java-free union library, tree sha256
+`1dcde95f04f0ee4de19d2d46f5ed8e924aafba65af5e41c8a923886fb7358df1`; base =
+`git archive bbdcaaa` into base-tree + verify-lib-base): verify-nojava
+--native exit 0 BOTH eras, 3 PASS lines each; base->final diff is the single
+intended line `automatic native X-13 fit (rsa3 decode table)` -> `(rsa3/
+rsa4/rsa5c decode tables)`. verify-lifecycle exit 0 BOTH eras, `LIFECYCLE
+STEPS=41 GAPS=0` both; base->final diff is environment noise only (library-dir
+name, random launcher port, dashboard HTML 157013->157018 bytes) -- the same
+environment-only-diff class the c6 lane documented. Transcripts
+out/verify-{nojava,lifecycle}-{base,final}.log. Host isolation note: this
+host's `/etc/R/Rprofile.site` FORCES `.libPaths(c(usr, site, base))`, which is
+why `R_LIBS` is ignored; `R_LIBS_USER` (honored by `--vanilla`) plus
+`R_PROFILE` pointed at an empty profile (bypassing the site override inside
+`R CMD INSTALL`'s subprocesses) install into the isolated union library
+`out`-lane `verify-lib`/`verify-lib-base` (470 entries, the six forbidden
+packages absent, rkalos 0.1.0.9039 from the lane, stub `shinycssloaders`), so
+both verify tools ran on a REAL installed persephone3 without touching any
+user library.
+
+Residuals (recorded, not swept): the air/rsa4 borderline AO(1954-02) (scan
+t = -3.9014901208830359 vs cv = 3.8898377639404154) as disclosed in the
+admission package section 4; the rsa5c/tdeff easter flip margin 0.768981
+(replay-pinned, no wrapper bit); the `model$calendar` envelope gap above; the
+rkalos push dependency for the Remotes pin; the harness `startup.timeout`
+accommodation (no product change).
 
 ## The published X-13 irregular forecast lands on the native envelopes: the i_f-unavailable honesty pins retire as presence pins (2026-11-28, M15 consumer lane)
 

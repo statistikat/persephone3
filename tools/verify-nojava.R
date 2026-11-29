@@ -34,25 +34,30 @@ stopifnot(identical(persephone3:::resolve_backend(), "native"),
 # backend.R (975c771) states the contract the product follows: the rsa0 native
 # spec CONSTRUCTS as a persephone_native_estimated_spec and only rsa4/rsa5c
 # still refuse construction. Probe both routes the test pins -- the internal
-# spec builder and the product path.
+# spec builder and the product path. (History: superseded 2026-11-28 by the
+# 21-I stage-3 admission below -- rsa4/rsa5c now construct as automatic specs;
+# everything outside the qualified routes still refuses.)
 stock <- persephone3:::backend_default_spec("x13", "rsa0", 12, "native")
 stopifnot(inherits(stock, "persephone_native_estimated_spec"))
 stopifnot(inherits(perX13(AirPassengers, "rsa0")$specification$parameters,
                    "persephone_native_estimated_spec"))
-err <- tryCatch(perX13(AirPassengers, "rsa4"), error = identity)
+# M4-gap (2026-11-21) honesty-pin chain, RETIRED by the 21-I stage-3 admission
+# (ruling (c), 2026-11-28, rkalos 0.1.0.9039 / core 27db83f): rsa4/rsa5c no
+# longer refuse construction -- the ATD trading-day machine and the Easter
+# battery are honored by the core gate. Presence pins replace the refusal
+# citations here; the verbatim live witness that the core STILL defers
+# calendar/user detection (21-I) moved to the rsa3_direct(calendar = TRUE)
+# arms in inst/tinytest/test-native-x11-mstats.R and
+# test-native-x13-iforecast.R, and the admission contract (atd0/eas0 chain
+# records, td2-vs-td7 clustering, fingerprints) is owned by
+# inst/tinytest/test-native-auto-admission.R.
+rsa4_present <- perX13(AirPassengers, "rsa4")   # ORDINARY default: unset -> native
+stopifnot(inherits(rsa4_present$specification$parameters, "persephone_native_auto_spec"),
+          identical(rsa4_present$specification$parameters$template, "rsa4"))
+err <- tryCatch(perX13(AirPassengers, "rsa5"), error = identity)
 stopifnot(inherits(err, "error"),
-          grepl("does not yet implement specification construction", conditionMessage(err)))
-# M4-gap (2026-11-21), re-attached to the rsa4 refusal when rsa0 construction
-# landed: the automodel-template refusal still cites BOTH qualified envelopes
-# and quotes the pinned core status verbatim; the restricted-route part must
-# name the fixed-coefficient violation, and that core status must be what the
-# installed core actually answers right now.
-msg0 <- conditionMessage(err)
-stopifnot(grepl("envelopes \\(automatic and restricted\\)", msg0),
-          grepl("automatic_fit.deferred", msg0, fixed = TRUE),
-          grepl("No Java fallback", msg0, fixed = TRUE),
-          grepl("unsupported:x13 automatic fit defers calendar/easter/TD/user detection (21-I)",
-                msg0, fixed = TRUE))
+          grepl("outside the qualified X-13 routes", conditionMessage(err)),
+          grepl("No Java fallback", conditionMessage(err), fixed = TRUE))
 fit_fun <- rkalos::native_x13_fit
 st <- fit_fun(as.numeric(AirPassengers), seasonal = rep("msr", 12L), trend_length = 13L,
               frequency = 12L, start_period = 1L)
@@ -147,18 +152,26 @@ if (identical(rkalos::capabilities()$native_x13_fit_automatic, TRUE)) {
             # decimals as R literals can round to a neighbour on macOS ARM64.
             identical(sprintf("%.17g", as.numeric(obj$adjusted)[142:144]),
                       c("496.77291366958877", "487.57552858287698", "488.93033644682504")))
-  refused <- tryCatch({
-    perX13(AirPassengers, "rsa4", backend = "native")
-    "no error"
-  }, error = function(e) conditionMessage(e))
-  stopifnot(grepl("automatic_fit.deferred", refused),
-            grepl("No Java fallback", refused))
+  # Stage-3 admission (ruling (c), 2026-11-28): the retired pin here expected
+  # perX13(..., "rsa4") to refuse with automatic_fit.deferred / No Java
+  # fallback. Presence replacement: both admitted templates construct AND fit
+  # through the product path without Java, with template-visible provenance
+  # (the decision-bit qualification lives in test-native-auto-admission.R and
+  # the frozen kalos calendar-detection evidence).
+  for (admitted in c("rsa4", "rsa5c")) {
+    admitted_obj <- perX13(AirPassengers, admitted, backend = "native")
+    admitted_obj$run()
+    stopifnot(identical(admitted_obj$result$status$code, "success"),
+              identical(admitted_obj$result$backend, "native"),
+              identical(admitted_obj$result$provenance$decode_template, admitted),
+              all(is.finite(as.numeric(admitted_obj$adjusted))))
+  }
   obj$updateParams(forecast = 6L)
   obj$run()
   stopifnot(identical(obj$forecasts$points$y, obj$output$preadjustment$tables$a1a),
             length(obj$forecasts$points$y) == 6L,
             identical(as.numeric(start(obj$forecasts$points$y)), c(1961, 1)))
-  cat("PASS: automatic native X-13 fit (rsa3 decode table) through the product path without Java\n")
+  cat("PASS: automatic native X-13 fit (rsa3/rsa4/rsa5c decode tables) through the product path without Java\n")
 }
 if ("--native" %in% args) {
   y <- ts(exp(c(0, 1, 2, 3)), start=c(2000, 1), frequency=12)

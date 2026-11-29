@@ -23,7 +23,7 @@ LazyData: true
 Depends: R (>= 4.1.0)
 Imports:
     R6,
-    rkalos (>= 0.1.0.9035),
+    rkalos (>= 0.1.0.9039),
     highcharter,
     dygraphs,
     plotly,
@@ -57,7 +57,13 @@ Suggests:
     tinytest,
     bookdown
 Remotes:
-     github::statistikat/rkalos@c761f4512b7d05c3854cc5b1a7be75f00833398f
+     # 21-I stage-3 admission (ruling (c), 2026-11-28): the automatic templates
+     # rsa4/rsa5c require rkalos 0.1.0.9039 (core 27db83f, ATD + Easter
+     # detectors honored at the automatic gate). PUSH DEPENDENCY: this pin is
+     # on the rkalos branch and is NOT yet reachable on GitHub (ls-remote
+     # witness 2026-11-28: origin/main = be99468); remotes-installation
+     # resolves only once the rkalos maintainer pushes 41e8514.
+     github::statistikat/rkalos@41e851421b36b7a51d4c1a4e4cdea83ada689418
 Roxygen: list(markdown = TRUE)
 VignetteBuilder: knitr
 Config/roxygen2/version: 8.1.1

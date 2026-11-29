@@ -8,20 +8,29 @@
 # refusals name the violated field and echo the rkalos/core status verbatim.
 # No Java fallback ever happens.
 #
-# Automatic-spec lane (template "rsa3", item 21-H/M4): the rkalos qualified
-# automatic pipeline is driven from a PINNED decode table, never from user
-# spec data -- the table below is the measured JDemetra+ rsa3 module state
-# (pinned template-spec dump of the rjd3 3.9.0 jars, captured 2026-11-20),
-# passed through rkalos' decoder conventions (ub1/ub2 as reciprocals of the
-# JVM-space values; mode "additive" is the neutral request value matching the
-# JVM x11.mode = UNKNOWN, whose effective mode X13Kernel.forceMode derives from
-# the log decision). Of the six rsa templates only rsa3 (transform AUTO +
-# automodel enabled + no calendar/Easter/user regressors) fits the qualified
-# envelope; rsa4/rsa5c detect trading days and Easter -- refused by name with
-# the measured template facts, mirroring the core's fail-closed matrix (21-I
-# deferral status quoted verbatim). The request horizons are the template's
-# own measured X-11 horizons: x11.nfcasts = -1 (one year, effective 12 months
-# on the monthly qualified domain) and x11.nbcasts = 0. The automatic route accepts
+# Automatic-spec lane (templates "rsa3", "rsa4" and "rsa5c"; item 21-H/M4, with
+# rsa4/rsa5c admitted under the 21-I stage-3 ruling (c) of 2026-11-28): the
+# rkalos qualified automatic pipeline is driven from a PINNED decode table,
+# never from user spec data -- the tables below are the measured JDemetra+
+# module state (pinned template-spec dumps of the rjd3 3.9.0 jars, captured
+# 2026-11-20; fixtures native/refusals-m4gap/rspec-rsa3|rsa4|rsa5c.txt), passed
+# through rkalos' decoder conventions (ub1/ub2 as reciprocals of the JVM-space
+# values; mode "additive" is the neutral request value matching the JVM
+# x11.mode = UNKNOWN, whose effective mode X13Kernel.forceMode derives from the
+# log decision). rsa3 is transform AUTO + automodel enabled + no calendar/Easter
+# regressors. rsa4 and rsa5c share that module state and additionally request
+# the trading-day (CEDM ATD) and Easter (EasterDetectionModule) detectors at the
+# core's pinned defaults -- rsa4 at td_clustering 0 (the td2 shape), rsa5c at
+# td_clustering 8 (the td7 shape) -- the ONLY delta rsa4 -> rsa5c being TD2 ->
+# TD7 (the live flag-closure audit is the admission package section 2; leap-year
+# test REMOVE, auto-adjust on, aicc-diff 0 and estimation-eps 1e-5, and the
+# Easter TEST_ADD battery over durations {1, 8, 15}, all stay at the core's
+# pinned defaults -- they are not promoted to request data). The core's calendar
+# and user-variable detectors remain 21-I deferred (refused verbatim at the core
+# gate; the wrapper never sets them, so it never ships a stripped-calendar or a
+# full-calendar rsa4/rsa5c). The request horizons are the templates' own
+# measured X-11 horizons: x11.nfcasts = -1 (one year, effective 12 months on the
+# monthly qualified domain) and x11.nbcasts = 0. The automatic route accepts
 # explicit forecast and backcast counts and the sigma policy.
 #
 # The stock fixed-structure templates RSA0, RSA1 and RSA2c estimate the
@@ -73,20 +82,22 @@ backend_native_gate <- function(context = "the restricted fit", method = "x13") 
   rf
 }
 
-# Remaining automatic templates require selection of calendar regressors.
-backend_native_auto_refusals <- list(
-  rsa4 = list(violated = "automatic_fit.deferred",
-              detail = paste0("the pinned JDemetra+ rsa4 specification carries the ",
-                              "TD2/leap-year (test REMOVE) and Easter (test ADD) ",
-                              "regressors; calendar detection is deferred (21-I): ",
-                              "the core answers 'unsupported:x13 automatic fit ",
-                              "defers calendar/easter/TD/user detection (21-I)'; ")),
-  rsa5c = list(violated = "automatic_fit.deferred",
-               detail = paste0("the pinned JDemetra+ rsa5c specification carries the ",
-                               "TD7/leap-year (test REMOVE) and Easter (test ADD) ",
-                               "regressors; calendar detection is deferred (21-I): ",
-                               "the core answers 'unsupported:x13 automatic fit ",
-                               "defers calendar/easter/TD/user detection (21-I)'; ")))
+# 21-I stage-3 admission (maintainer ruling (c), 2026-11-28): rsa4 and rsa5c
+# USED to be refused here -- the honesty pins stated the templates carried the
+# TD2/TD7 + leap-year + Easter regressors while the core gate deferred the
+# detectors ("unsupported:x13 automatic fit defers calendar/easter/TD/user
+# detection (21-I)"). RETIRED: at rkalos 0.1.0.9039 (core 27db83f) the gate
+# honors automatic_trading_days (the CEDM ATD machine, td_clustering 0 = the
+# rsa4 TD2 shape, 8 = the rsa5c TD7 shape) and use_easter_detection (the pinned
+# EasterDetectionModule battery), so both templates run their FULL module
+# semantics from the decode tables below. The leap-year and user-variable
+# surfaces stay core defaults / refused (21-I) and the wrapper never sets them.
+# The refusal table is kept EMPTY with the lookup below retained as the single
+# re-narrowing seam; the positive presence assertions (both templates construct
+# and fit, with atd0/eas0 chain records firing) live in
+# inst/tinytest/test-native-auto-admission.R -- nothing was deleted into
+# silence.
+backend_native_auto_refusals <- list()
 
 backend_native_check_template <- function(template, method = "x13") {
   if (identical(method, "tramoseats")) {
@@ -104,7 +115,8 @@ backend_native_check_template <- function(template, method = "x13") {
                              "the installed rkalos package must support this stock X-13 template; ")
     return(invisible(TRUE))
   }
-  if (identical(template, "restricted") || identical(template, "rsa3")) return(invisible(TRUE))
+  if (length(template) == 1L && template %in% c("restricted", "rsa3", "rsa4", "rsa5c"))
+    return(invisible(TRUE))
   name <- if (length(template) == 1L && is.character(template)) template else NULL
   refusal <- if (!is.null(name)) backend_native_auto_refusals[[name]] else NULL
   if (!is.null(refusal)) {
@@ -115,7 +127,8 @@ backend_native_check_template <- function(template, method = "x13") {
   backend_native_refusal("specification construction", method,
                          "fixed_coefficients_only",
                          sprintf(paste0("template '%s' is outside the qualified X-13 routes ",
-                                        "'restricted', 'rsa0', 'rsa1', 'rsa2c' and 'rsa3'. %s"),
+                                        "'restricted', 'rsa0', 'rsa1', 'rsa2c', 'rsa3', 'rsa4' ",
+                                        "and 'rsa5c'. %s"),
                                  paste(template, collapse = ", "),
                                  if (method != "x13")
                                    paste0("The native entry points are ", native_backend_entry, ". ")
@@ -168,9 +181,17 @@ backend_native_auto_gate <- function(context = "the automatic fit", method = "x1
 # Henderson (trend_length 0 at the core), the template horizons (forecast -1
 # year = the measured x11.nfcasts = -1; backcast 0 = x11.nbcasts = 0), sigma
 # handled by the caller, msr_policy "jdplus" and the neutral mode request (see
-# header).
-backend_native_auto_decode <- function(sigma, lower_sigma, upper_sigma) {
-  list(
+# header). For the admitted stage-3 templates (ruling (c)) the table is
+# extended ONLY by the detector request keys measured in the pinned
+# rspec-rsa4/rspec-rsa5c dumps -- calendar FALSE (the 21-I-deferred detector is
+# never requested), trading_days TRUE, easter TRUE, user_variables FALSE and
+# td_clustering 0 for rsa4 (TD2) / 8 for rsa5c (TD7); the leap-year test,
+# auto-adjust, aicc-diff and the Easter durations stay at the core's pinned
+# defaults, not request data. rsa3 keeps the table byte-identical to its
+# pre-admission shape (no detector keys at all), so the rsa3 canonical text --
+# and its fingerprint -- are unchanged by the admission.
+backend_native_auto_decode <- function(template = "rsa3", sigma, lower_sigma, upper_sigma) {
+  table <- list(
     transform = list(aicc = -2),
     automodel = list(max_d = 2L, max_bd = 1L,
                      ub1 = 1 / 1.0309278350515465, ub2 = 1 / 1.1363636363636365,
@@ -186,6 +207,11 @@ backend_native_auto_decode <- function(sigma, lower_sigma, upper_sigma) {
     regression = list(mean_test_initial = 1.96, mean_test_final = 1, tsig = 1),
     sigma = sigma, lower_sigma = lower_sigma, upper_sigma = upper_sigma,
     msr_policy = "jdplus", mode = "additive", backcast = 0L, forecast = -1L)
+  if (template %in% c("rsa4", "rsa5c"))
+    table <- c(table, list(calendar = FALSE, trading_days = TRUE, easter = TRUE,
+                           user_variables = FALSE,
+                           td_clustering = if (identical(template, "rsa5c")) 8L else 0L))
+  table
 }
 
 backend_native_default_spec <- function(method, template, freq) {
@@ -203,13 +229,13 @@ backend_native_default_spec <- function(method, template, freq) {
     return(structure(list(method = "x13", template = template, frequency = 12L, forecast = -1L, backcast = 0L),
                      class = c("persephone_native_estimated_spec", "persephone_native_spec")))
   }
-  if (identical(template, "rsa3")) {
+  if (template %in% c("rsa3", "rsa4", "rsa5c")) {
     af <- backend_native_auto_gate("specification construction", method)
     if (as.numeric(freq) != af$frequency) {
       backend_native_refusal("specification construction", method, "monthly_only",
         sprintf("frequency %d is outside the qualified native domain; ", freq))
     }
-    return(structure(list(method = "x13", template = "rsa3",
+    return(structure(list(method = "x13", template = template,
                          frequency = af$frequency, sigma_policy = NULL,
                          backcast = 0L, forecast = -1L,
                          lower_sigma = 1.5, upper_sigma = 2.5),
@@ -296,7 +322,10 @@ backend_validate_native_spec <- function(spec, method, ts, allow_unset_filters =
     return(invisible(spec))
   }
   automatic <- inherits(spec, "persephone_native_auto_spec")
-  route <- if (automatic) "rsa3" else "restricted"
+  if (automatic && !(length(spec$template) == 1L && is.character(spec$template) &&
+                    spec$template %in% c("rsa3", "rsa4", "rsa5c")))
+    stop("Native specification template does not match its route.", call. = FALSE)
+  route <- if (automatic) spec$template else "restricted"
   if (!identical(spec$template, route))
     stop("Native specification template does not match its route.", call. = FALSE)
   shape <- backend_native_default_spec(method, route, spec$frequency)
@@ -502,7 +531,7 @@ backend_native_auto_request <- function(spec, ts) {
   start_period <- if (is.null(span)) 1L else
     as.integer(round((span[1L] - floor(span[1L])) * freq)) + 1L
   first_year <- if (is.null(span)) 1L else as.integer(floor(span[1L]))
-  args <- backend_native_auto_decode(sigma, as.numeric(spec$lower_sigma),
+  args <- backend_native_auto_decode(spec$template, sigma, as.numeric(spec$lower_sigma),
                                      as.numeric(spec$upper_sigma))
   # Older stored specifications predate horizon fields and use the original zero default.
   for (key in c("backcast", "forecast")) {
@@ -532,7 +561,14 @@ backend_native_auto_request <- function(spec, ts) {
   # explicit one, as on the restricted lane); the provenance distinguishes
   # default from explicit through the rkalos sigma_provenance echo.
   canonical_args$sigma <- if (sigma_stated) sigma else af$x11$sigma_policy_default
-  canonical <- native_auto_canonical_text("rsa3", canonical_args)
+  # Stage-3 admitted templates fold their detector keys into the canonical text
+  # so the fingerprint distinguishes rsa4 (td2) from rsa5c (td7); rsa3 carries
+  # no detector keys and its canonical text -- and fingerprint -- are unchanged.
+  if (!identical(spec$template, "rsa3"))
+    canonical_args <- c(canonical_args,
+                        args[c("calendar", "trading_days", "easter",
+                               "user_variables", "td_clustering")])
+  canonical <- native_auto_canonical_text(spec$template, canonical_args)
   list(args = args, fingerprint = native_text_fingerprint(canonical),
        sigma_stated = sigma_stated)
 }
@@ -692,7 +728,7 @@ normalize_native_automatic_result <- function(fit, spec, ts) {
   code <- if (identical(fit$status, "available") && !is.null(fit$finalSA)) "success" else "incomplete"
   provenance <- c(
     list(backend = "native", automatic = !stock,
-         decode_template = if (stock) tolower(fit$template) else "rsa3",
+         decode_template = if (stock) tolower(fit$template) else tolower(spec$template),
          request_fingerprint = attr(fit, "persephone_request_fingerprint", exact = TRUE),
          core_commit = tryCatch(rkalos::core_version()$commit, error = function(e) NA_character_)),
     fit[c("type", "schema_version", "scope", "mode_requested", "mode_effective",

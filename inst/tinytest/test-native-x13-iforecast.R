@@ -137,7 +137,16 @@ refusal <- rsa3_direct(calendar = TRUE)
 expect_identical(refusal$status,
   "unsupported:x13 automatic fit defers calendar/easter/TD/user detection (21-I)")
 expect_null(refusal$irregular_forecast, info = "absent on refusal")
-expect_error(perX13(AirPassengers, "rsa4", backend = "native")$run(), "21-I")
+# Stage-3 admission (ruling (c), 2026-11-28): the wrapper rsa4 lane now FITS
+# (retired pin: expect_error(..., "21-I")). Presence pin: the irregular-
+# forecast pair travels with the admitted fit (the pair's numeric contract is
+# owned by test-native-auto-admission.R's finiteness arm; the refusal above --
+# the core gate staying 21-I for calendar detection -- is unchanged).
+rsa4_w <- perX13(AirPassengers, "rsa4", backend = "native")
+rsa4_w$run()
+expect_identical(rsa4_w$result$status$code, "success")
+expect_false(is.null(rsa4_w$output$irregular_forecast),
+             info = "the pair travels with the admitted fit")
 
 # --- Cross-backend note vs the reference constants (static, bit-tier) --------
 # The reference publishes its i_f as a CONSTANT (the extractor manufactures

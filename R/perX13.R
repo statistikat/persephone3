@@ -167,10 +167,15 @@ x13Single <- R6::R6Class(
 #'   The native backend qualifies the restricted fixed-coefficient X-13 fit
 #'   through `template = "restricted"` (rkalos gating contract
 #'   `capabilities()$native_x13_fit_restricted`) and the automatic X-13 fit
-#'   through `template = "rsa3"`, whose module state is a pinned decode table
-#'   of the JDemetra+ rsa3 specification
+#'   through `template = "rsa3"`, `"rsa4"` and `"rsa5c"`, whose module state
+#'   is a pinned decode table of the JDemetra+ specification
 #'   (`capabilities()$native_x13_fit_automatic`) -- never
-#'   `capabilities()$fit`. For the native rsa3 route the horizons default to the
+#'   `capabilities()$fit`. rsa4 and rsa5c additionally run the automatic
+#'   trading-day detection (CEDM ATD machine, TD2 clustering for rsa4, TD7 for
+#'   rsa5c) and the Easter detection battery at the core's pinned defaults
+#'   (21-I stage-3 admission, 2026-11-28); calendar and user-variable
+#'   detection remain deferred and are never requested. For the native
+#'   automatic routes the horizons default to the
 #'   JDemetra+ template's own: forecast one year (`-1`, twelve months) and
 #'   backcast zero. Supply whole numbers through speclist or updateParams. Positive
 #'   counts specify months and negative counts specify years. The forecasts field

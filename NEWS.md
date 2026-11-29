@@ -1,5 +1,30 @@
 # persephone3 (development version)
 
+* 2026-11-28 (21-I stage 3, maintainer ruling (c)): the pinned automatic
+  templates `rsa4` and `rsa5c` are admitted to the native automatic backend
+  (rkalos >= 0.1.0.9039, core 27db83f; DESCRIPTION Imports/Remotes raised
+  accordingly -- the new Remotes pin resolves once the rkalos maintainer
+  pushes 41e8514). Both decode from PINNED tables of the paired JDemetra+
+  template dumps: the rsa3 module state plus the measured detector keys
+  `trading_days` (CEDM ATD machine; `td_clustering` 0 = TD2 for rsa4, 8 = TD7
+  for rsa5c -- the only rsa4 -> rsa5c delta) and `easter`
+  (EasterDetectionModule battery) at the core's pinned defaults. Calendar and
+  user-variable detection stay 21-I deferred and are never requested, so the
+  wrapper ships no stripped-calendar and no full-calendar rsa4/rsa5c. The
+  rsa3 decode table and its request fingerprint are unchanged bit-for-bit;
+  rsa4/rsa5c extend the canonical request text with the template name and
+  their detector keys. Honesty pins recording the deferral
+  (test-backend.R, test-backend-reinitialization.R, test-parity.R,
+  test-native-x11-mstats.R, test-native-x13-iforecast.R,
+  tools/verify-nojava.R) are retired into presence pins; the new
+  `test-native-auto-admission.R` owns the admission contract (atd0/eas0 chain
+  records firing, td2-vs-td7 clustering distinction, template-visible
+  provenance, in-process determinism and the exact-match-only rsa5c/air
+  oracle decision-bit arm). Recorded known divergence: air/rsa4 fires the
+  borderline AO(1954-02) (scan t = -3.90149 against cv = 3.88984, a 0.3 %
+  margin) where the live JVM does not -- pinned as a record, not swept; see
+  `kalos/docs/item21-stage3-admission-package-2026-11-28.md` section 4.
+
 * 2026-11-27 (M12): the reference-backend canonical envelope now mirrors the
   native envelope's `effective_backcast`/`effective_forecast` provenance
   fields (x13 only; positive counts are months, negative counts years x

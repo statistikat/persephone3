@@ -38,12 +38,23 @@ local({
   expect_null(tramo$estimated_x13_fit)
   stock <- persephone3:::backend_default_spec("x13", "rsa0", 12, "native")
   expect_true(inherits(stock, "persephone_native_estimated_spec"))
-  expect_error(persephone3:::backend_default_spec("x13", "rsa4", 12, "native"),
-               "does not yet implement specification construction")
-  # rsa3 is the qualified automatic template; its native spec is the pinned
-  # automatic constructor (capabilities()$native_x13_fit_automatic gate).
+  # 21-I stage-3 admission (ruling (c), 2026-11-28): rsa4/rsa5c are admitted
+  # automatic templates. Presence pins replace the retired honesty pin here
+  # (previously expect_error(..., "does not yet implement specification
+  # construction") via the automatic_fit.deferred refusal).
+  rsa4_auto_spec <- persephone3:::backend_default_spec("x13", "rsa4", 12, "native")
+  expect_true(inherits(rsa4_auto_spec, "persephone_native_auto_spec"))
+  expect_identical(rsa4_auto_spec$template, "rsa4")
+  rsa5c_auto_spec <- persephone3:::backend_default_spec("x13", "rsa5c", 12, "native")
+  expect_true(inherits(rsa5c_auto_spec, "persephone_native_auto_spec"))
+  expect_identical(rsa5c_auto_spec$template, "rsa5c")
+  # The qualified automatic templates (rsa3, rsa4, rsa5c) share the pinned
+  # automatic constructor (capabilities()$native_x13_fit_automatic gate);
+  # templates outside the admission still refuse naming the qualified routes.
   native_auto_spec <- persephone3:::backend_default_spec("x13", "rsa3", 12, "native")
   expect_true(inherits(native_auto_spec, "persephone_native_auto_spec"))
+  expect_error(persephone3:::backend_default_spec("x13", "rsa5", 12, "native"),
+               "outside the qualified X-13 routes")
   expect_error(persephone3:::backend_fit(AirPassengers, list(), method = "x13", backend = "native"),
                "No Java fallback")
   expect_error(persephone3:::backend_update_spec(list(), "x13", 12, list(), "native"),
@@ -143,7 +154,14 @@ if (all(vapply(c("rjd3toolkit", "rjd3x13", "rjd3tramoseats"),
     expect_identical(object$backend, "rjd3")
     expect_inherits(object$specification, "persephone_spec")
     options(persephone.backend = "native")
-    expect_error(perX13(AirPassengers, "rsa4"), "does not yet implement")
+    # Stage-3 admission presence pin (ruling (c)): rsa4 now CONSTRUCTS through
+    # the native automatic route (the retired pin expected the deferral
+    # refusal); rsa5 remains outside the qualified X-13 routes.
+    admitted <- perX13(AirPassengers, "rsa4")
+    expect_identical(admitted$backend, "native")
+    expect_true(inherits(admitted$specification$parameters, "persephone_native_auto_spec"))
+    expect_identical(admitted$specification$parameters$template, "rsa4")
+    expect_error(perX13(AirPassengers, "rsa5"), "outside the qualified X-13 routes")
     object$run()
     expect_identical(object$backend, "rjd3")
     expect_identical(object$result$backend, "rjd3")

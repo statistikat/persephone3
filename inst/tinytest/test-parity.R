@@ -282,12 +282,19 @@ local({
     expect_true(inherits(stock$specification$parameters, "persephone_native_estimated_spec"))
     expect_identical(stock$specification$parameters$forecast, -1L)
   }
-  e4 <- refuse_tpl("rsa4")
-  expect_match(e4, "automatic_fit.deferred")
-  expect_match(e4, "TD2")
-  e5 <- refuse_tpl("rsa5c")
-  expect_match(e5, "automatic_fit.deferred")
-  expect_match(e5, "TD7")
+  # 21-I stage-3 admission (ruling (c), 2026-11-28): rsa4 and rsa5c CONSTRUCT
+  # as automatic native specs (presence pins replace the retired
+  # automatic_fit.deferred TD2/TD7 refusal pins). The fit-level admission
+  # contract -- detector records, clustering, fingerprints -- is owned by
+  # test-native-auto-admission.R; here the constructor contract stays pinned.
+  for (admitted in c("rsa4", "rsa5c")) {
+    expect_identical(refuse_tpl(admitted), "no error")
+    admitted_spec <- perX13(series_m, admitted, backend = "native")
+    expect_true(inherits(admitted_spec$specification$parameters,
+                         "persephone_native_auto_spec"))
+    expect_identical(admitted_spec$specification$parameters$template, admitted)
+    expect_identical(admitted_spec$specification$parameters$forecast, -1L)
+  }
   # The automatic template on a frequency outside the qualified domain.
   # The automatic X-13 template and TRAMO RSA0 have separate gates.
   eq <- refuse_tpl("rsa2", method = "tramoseats")

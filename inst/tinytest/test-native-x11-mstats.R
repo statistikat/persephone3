@@ -142,8 +142,17 @@ refusal <- rsa3_direct(calendar = TRUE)
 expect_identical(refusal$status,
   "unsupported:x13 automatic fit defers calendar/easter/TD/user detection (21-I)")
 expect_null(refusal$x11_mstats, info = "no battery outside the available domain")
-# The wrapper lane keeps its established refusal shape (rsa4 detects TD/Easter):
-expect_error(perX13(AirPassengers, "rsa4", backend = "native")$run(), "21-I")
+# Stage-3 admission (ruling (c), 2026-11-28): the wrapper rsa4 lane now FITS
+# (retired pin: expect_error(..., "21-I"), the honesty pin on the deferred
+# detector). Presence pins: the admitted fit succeeds and its X-11 battery
+# travels; the refusal surface above (rsa3_direct calendar=TRUE, the core gate
+# still 21-I for calendar detection) is unchanged. Full admission contract:
+# test-native-auto-admission.R.
+rsa4_w <- perX13(AirPassengers, "rsa4", backend = "native")
+rsa4_w$run()
+expect_identical(rsa4_w$result$status$code, "success")
+expect_false(is.null(rsa4_w$result$mstats),
+             info = "the battery travels with the admitted fit")
 
 # --- Cross-backend parity vs the LIVE JVM battery on the same call ----------
 if (requireNamespace("rjd3x13", quietly = TRUE) &&
