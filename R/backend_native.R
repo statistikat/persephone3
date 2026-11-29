@@ -217,21 +217,25 @@ backend_native_auto_decode <- function(template = "rsa3", sigma, lower_sigma, up
 backend_native_default_spec <- function(method, template, freq) {
   backend_native_check_template(template, method)
   if (method == "tramoseats") {
-    if (freq != 12L && !(freq == 4L && toupper(template) %in% rkalos::capabilities()$tramo_seats_fit$quarterly_templates)) backend_native_refusal("specification construction", method, "monthly_only",
-                                            paste0(toupper(template), " requires a monthly series; "))
+    seats <- rkalos::capabilities()$tramo_seats_fit
+    if (freq != seats$frequency && !(freq == 4L && toupper(template) %in% toupper(seats$quarterly_templates)))
+      backend_native_refusal("specification construction", method, "monthly_only",
+        sprintf("frequency %d is outside the qualified native domain; ", freq))
     return(structure(list(method = method, template = template, frequency = as.integer(freq),
                           backcast = 0L, forecast = -2L),
                      class = c("persephone_native_tramo_spec", "persephone_native_spec")))
   }
   if (template %in% c("rsa0", "rsa1", "rsa2c")) {
-    if (freq != 12L) backend_native_refusal("specification construction", method, "monthly_only",
-                                            "stock estimated X-13 templates require monthly observations; ")
-    return(structure(list(method = "x13", template = template, frequency = 12L, forecast = -1L, backcast = 0L),
+    estimated <- rkalos::capabilities()$estimated_x13_fit
+    if (freq != estimated$frequency && !(freq == 4L && toupper(template) %in% toupper(estimated$quarterly_templates)))
+      backend_native_refusal("specification construction", method, "monthly_only",
+        sprintf("frequency %d is outside the qualified native domain; ", freq))
+    return(structure(list(method = "x13", template = template, frequency = as.integer(freq), forecast = -1L, backcast = 0L),
                      class = c("persephone_native_estimated_spec", "persephone_native_spec")))
   }
   if (template %in% c("rsa3", "rsa4", "rsa5c")) {
     af <- backend_native_auto_gate("specification construction", method)
-    if (as.numeric(freq) != af$frequency && !(freq == 4L && toupper(template) %in% af$quarterly_templates)) {
+    if (as.numeric(freq) != af$frequency && !(freq == 4L && toupper(template) %in% toupper(af$quarterly_templates))) {
       backend_native_refusal("specification construction", method, "monthly_only",
         sprintf("frequency %d is outside the qualified native domain; ", freq))
     }
@@ -314,11 +318,12 @@ backend_validate_native_spec <- function(spec, method, ts, allow_unset_filters =
       stop("Invalid stock estimated X-13 specification.", call. = FALSE)
     valid_count <- function(value, allowed) is.numeric(value) && is.null(dim(value)) &&
       length(value) == 1L && !is.na(value) && value %in% allowed
-    if (!valid_count(spec$forecast, c(-1, 12)) || !valid_count(spec$backcast, 0))
+    if (!valid_count(spec$forecast, c(-1, spec$frequency)) || !valid_count(spec$backcast, 0))
       backend_native_refusal("specification updates", method, "estimated_x13_fit.forecast",
-                             "the stock estimated X-13 template fixes twelve forecasts and zero backcasts; ")
-    if (stats::frequency(ts) != 12 || any(!is.finite(ts)))
-      stop("Stock estimated X-13 requires complete finite monthly observations.", call. = FALSE)
+                             "the stock estimated X-13 template fixes one year of forecasts and zero backcasts; ")
+    backend_native_default_spec(method, spec$template, spec$frequency)
+    if (any(!is.finite(ts)))
+      stop("Stock estimated X-13 requires complete finite observations.", call. = FALSE)
     return(invisible(spec))
   }
   automatic <- inherits(spec, "persephone_native_auto_spec")
@@ -510,7 +515,7 @@ backend_native_auto_request <- function(spec, ts) {
   freq <- stats::frequency(ts)
   violated <- character(0)
   detail <- character(0)
-  if (as.numeric(freq) != af$frequency && !(freq == 4L && toupper(spec$template) %in% af$quarterly_templates)) {
+  if (as.numeric(freq) != af$frequency && !(freq == 4L && toupper(spec$template) %in% toupper(af$quarterly_templates))) {
     violated <- c(violated, "monthly_only")
     detail <- c(detail, sprintf("frequency %d is not the qualified frequency %d;",
                                 freq, af$frequency))

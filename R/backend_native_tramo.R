@@ -1,7 +1,7 @@
-# Monthly RSA0 and RSA1 fit the airline orders. RSA3 identifies the orders. RSAfull also selects calendar regressors.
+# RSA0 and RSA1 fit the airline orders. RSA3 identifies the orders. RSAfull also selects calendar regressors.
 validate_native_tramo_spec <- function(spec, ts) {
   if (!inherits(spec, "persephone_native_tramo_spec") || !identical(spec$method, "tramoseats") ||
-      length(spec$template) != 1L || !spec$template %in% c("rsa0", "rsa1", "rsa2", "rsa3", "rsa4", "rsa5", "rsafull") || !(identical(spec$frequency, 12L) || (identical(spec$frequency, 4L) && spec$template == "rsa3")) ||
+      length(spec$template) != 1L || !spec$template %in% c("rsa0", "rsa1", "rsa2", "rsa3", "rsa4", "rsa5", "rsafull") || !spec$frequency %in% c(4L, 12L) ||
       anyDuplicated(names(spec)) ||
       !setequal(names(spec), c("method", "template", "frequency", "backcast", "forecast")))
     stop("Invalid native TRAMO-SEATS specification.", call. = FALSE)

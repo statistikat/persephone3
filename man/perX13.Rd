@@ -81,11 +81,11 @@ rsa5c) and the Easter detection battery at the core's pinned defaults
 (21-I stage-3 admission, 2026-11-28); calendar and user-variable detection
 remain deferred and are never requested. For the native
 automatic routes the horizons default to the
-JDemetra+ template's own: forecast one year (\code{-1}, twelve months) and
+JDemetra+ template's own: forecast one year (\code{-1}) and
 backcast zero. Supply whole numbers through speclist or updateParams. Positive
-counts specify months and negative counts specify years. The forecasts field
+counts specify observations and negative counts specify years. The forecasts field
 returns dated original, trend, adjusted, seasonal and calendar points.
-Monthly stock RSA0, RSA1 and RSA2c estimate the airline coefficients and select the X-11 filters, with twelve forecasts. Other native templates fail explicitly with
+All native RSA templates accept complete monthly or quarterly series. RSA0, RSA1 and RSA2c estimate airline coefficients and select X-11 filters, with one year of forecasts. Other native templates fail explicitly with
 the violated scope field(s) named. See the examples in the README for a
 restricted run.}
 }

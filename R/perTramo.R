@@ -164,7 +164,7 @@ tramoseatsSingle <- R6::R6Class(
 #' @param backend Backend name, or NULL to use option persephone.backend
 #'   (defaulting to native when unset; rjd3 remains fully supported through
 #'   explicit selection, Java optional).
-#'   Native TRAMO-SEATS supports the monthly RSA0 through RSA5 and RSAfull templates and quarterly RSA3 on complete finite
+#'   Native TRAMO-SEATS supports RSA0 through RSA5 and RSAfull on complete finite monthly or quarterly
 #'   series with a decomposable fitted model. RSA3 fits automatic orders with seasonal-controller restarts, fourth-pass mean refits and subsequent identification rounds after a rejected reference comparison. RSAfull also selects stock trading-day, leap-year and Easter regressors. Set forecast and backcast via
 #'   speclist or updateParams. Positive counts specify months and negative counts
 #'   specify years. The defaults are two years of forecasts and zero backcasts.
