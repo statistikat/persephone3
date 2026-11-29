@@ -295,18 +295,13 @@ local({
     expect_identical(admitted_spec$specification$parameters$template, admitted)
     expect_identical(admitted_spec$specification$parameters$forecast, -1L)
   }
-  # The automatic template on a frequency outside the qualified domain.
-  # The automatic X-13 template and TRAMO RSA0 have separate gates.
-  eq <- refuse_tpl("rsa2", method = "tramoseats")
-  expect_match(eq, "does not yet implement specification construction")
-  expect_match(eq, "monthly_only", fixed = TRUE)
-  expect_match(tryCatch({perX13(series_q, "rsa4", backend = "native"); "no error"},
-                        error = function(e) conditionMessage(e)),
-               "monthly_only")
+  # The automatic X-13 and TRAMO-SEATS routes have separate frequency gates.
+  outside <- stats::aggregate(series_m, nfrequency = 6)
+  expect_error(perX13(outside, "rsa4", backend = "native"), "monthly_only")
+  expect_error(perTramo(outside, "rsa2", backend = "native"), "monthly_only")
 })
 
-# Out-of-domain native requests: explicit refusal naming the violated scope
-# field(s), no Java fallback, mirroring the matrix grid.
+# Representative stock templates on both supported frequencies.
 spec_matrix <- expand.grid(method = c("x13", "tramoseats"),
                            template = c("rsa0", "rsa3"),
                            freq = c(12L, 4L),
@@ -355,15 +350,10 @@ local({
 for (i in seq_len(nrow(spec_matrix))) {
   spec <- spec_matrix[i, ]
   native_series <- if (spec$freq == 12L) series_m else series_q
-  err <- tryCatch({
-    if (spec$method == "x13") perX13(native_series, spec$template, backend = "native")
-    else perTramo(native_series, spec$template, backend = "native")
-    "no error"
-  }, error = function(e) conditionMessage(e))
-  qualified <- (spec$freq == 4L && spec$template == "rsa3") ||
-    (spec$freq == 12L && (spec$method == "tramoseats" || spec$template %in% c("rsa0", "rsa1", "rsa2c", "rsa3", "rsa4", "rsa5c")))
-  if (qualified) expect_identical(err, "no error")
-  else expect_match(err, "native backend does not yet implement|No Java fallback", fixed = FALSE)
+  obj <- if (spec$method == "x13") perX13(native_series, spec$template, backend = "native")
+         else perTramo(native_series, spec$template, backend = "native")
+  expect_identical(obj$backend, "native")
+  expect_identical(obj$specification$parameters$frequency, spec$freq)
 }
 
 # Per-scope-field refusals inside the fit path (constructed, then refused at

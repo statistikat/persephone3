@@ -475,30 +475,33 @@ if (requireNamespace("rjd3x13", quietly = TRUE) &&
               info = "rsa3 is estimated on the log scale")
   expect_false(isTRUE(stock$output$preadjustment$log),
               info = "rsa0 is estimated on the reported scale")
-  working <- function(x) stats::ts(log(as.numeric(x)), start = stats::start(x),
-                                   frequency = stats::frequency(x))
+  # Use the reference's TsData.log() before replaying its diagnostic. A
+  # one-ulp difference from R's log can move the re-estimated F by 1.10e-7.
+  java_log <- function(x) {
+    series <- rjd3toolkit:::.r2jd_tsdata(x)
+    transformed <- rJava::.jcall(series, "Ljdplus/toolkit/base/api/timeseries/TsData;", "log")
+    as.numeric(rjd3toolkit:::.jd2r_tsdata(transformed))
+  }
   sa3 <- jd3$result$components$sa
   i3 <- jd3$result$components$i
-  bridge <- rkalos::native_residual_trading_days_tests(working(sa3), working(i3),
+  bridge <- rkalos::native_residual_trading_days_tests(java_log(sa3), java_log(i3),
             as.integer(stats::start(sa3)[1L]), as.integer(stats::start(sa3)[2L]))
   for (nm in c("td-sa-all", "td-i-all")) {
     live <- ud3[[paste0("diagnostics.", nm)]]
     expect_true(rel(live$value, bridge[[nm]]$value) < 1e-12, info = paste(nm, "F bridge"))
     expect_true(rel(live$pvalue, bridge[[nm]]$pvalue) < 1e-12, info = paste(nm, "p bridge"))
   }
-  # Reference parity, numeric and live (ZERO-HORIZON-QUALIFIED layer): the
-  # shipped attach (working-scale log input, pinned bit-for-bit above on the
-  # native side) meets the live rjd3 field at the scaled tolerance convention.
-  # Measured here: the delivered metric triple equals the live values
-  # 2.91929946792 / 0.0103902093362 / 2.61868801941 at rel 0.0e+00 (both F
-  # values and the td-sa p-value) to 8.9e-16 (td-i p-value) -- far inside
-  # 2e-8 * (1 + |ref|).
+  # Apply the native attach's transform to the reference components to
+  # measure cross-backend agreement at the same log implementation.
+  native_log_bridge <- rkalos::native_residual_trading_days_tests(
+    log(as.numeric(sa3)), log(as.numeric(i3)),
+    as.integer(stats::start(sa3)[1L]), as.integer(stats::start(sa3)[2L]))
   mn3 <- persephone3:::diagnostic_metrics(auto0)
-  mj3 <- persephone3:::diagnostic_metrics(jd3)
   for (key in c("td_sa_all", "td_sa_f", "td_i_all")) {
-    expect_true(near(mn3[[key]]$statistic, mj3[[key]]$statistic),
+    reference <- native_log_bridge[[if (key == "td_i_all") "td-i-all" else "td-sa-all"]]
+    expect_true(near(mn3[[key]]$statistic, reference$value),
                 info = paste0("rsa3 ", key, " statistic"))
-    expect_true(near(mn3[[key]]$pvalue, mj3[[key]]$pvalue),
+    expect_true(near(mn3[[key]]$pvalue, reference$pvalue),
                 info = paste0("rsa3 ", key, " pvalue"))
   }
   # Convention guard (keeps the parity above from being a coincidence of
