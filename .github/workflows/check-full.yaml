@@ -122,7 +122,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pin <- trimws(read.dcf("DESCRIPTION", fields = "Remotes")[1, 1])
+          pin <- trimws(unname(read.dcf("DESCRIPTION", fields = "Remotes")[1, 1]))
           stopifnot(grepl("^github::statistikat/rkalos@[0-9a-f]{40}$", pin))
           sha <- sub(".*@", "", pin)
           installed <- function() {
