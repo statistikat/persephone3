@@ -57,15 +57,6 @@ Suggests:
     tinytest,
     bookdown
 Remotes:
-     # TRAMO effective-horizon mirror (m28-p3echo, 2026-11-29): the native
-     # TRAMO provenance pass-through consumes the effective_backcast/
-     # effective_forecast echo pair exposed by rkalos 0.1.0.9040 (core
-     # 3d49bcd). PUSH DEPENDENCY: this pin is NOT yet reachable on GitHub
-     # (ls-remote witness 2026-11-29: origin/main = f12159e, local 5487ca1
-     # unpushed); remotes-installation resolves once the rkalos maintainer
-     # pushes 5487ca1 (the m26-p3pointsi discharge precedent). The consumer
-     # lane installed from a FRESH CLONE OF THE LOCAL repository at this sha,
-     # TRANSPLANT-IDENTICAL fail=0 (tmp_opencode/m28-p3echo).
      github::statistikat/rkalos@5487ca1fe717a5f2ced954e8c2dc98a8f60683a9
 Roxygen: list(markdown = TRUE)
 VignetteBuilder: knitr

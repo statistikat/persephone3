@@ -2965,3 +2965,30 @@ deferrals — this artifact now defaults to native. Item 15 re-run pointer:
 §9.3's full pass on the pushed artifact (with the hosted platform matrix)
 remains maintainer-side; the local ordinary-defaults chain above is the
 stand-in certified here.
+
+## DESCRIPTION Remotes comment defect — CI-caught, fixed (2026-11-29)
+
+The hosted R-CMD-check workflow failed on all four arms at 2df4319/0ab2b37
+with the annotation "Missing commas separating Remotes: '# TRAMO
+effective-horizon mirror (m28-p3echo, 2026-11-29) ...'". Root cause: the
+m25-p3admit/m28-p3echo rounds wrote their push-dependency disclosures as
+'#' comment lines inside the DESCRIPTION Remotes field. The DCF metadata
+format has NO comment syntax: pak reads each continuation line as a remote
+spec and dies. The pin itself was never wrong and local installs never
+caught it because R CMD INSTALL ignores Remotes; only pak/remotes paths
+(the fresh-clone CI lanes) parse it. The defect lived in-tree since
+72e6e46 and is honestly classified as OURS (introduced, shipped,
+CI-caught).
+
+Fix (this commit): the comment block is removed; the field carries the
+single entry github::statistikat/rkalos@5487ca1fe717a5f2ced954e8c2dc98a8f6
+0683a9 — byte-for-byte the same shape as the c761f45 pin that installed
+GREEN in the same workflow at bbdcaaa (2026-11-28). Verified locally:
+read.dcf() parses exactly one Remotes entry; Imports floor 0.1.0.9040
+untouched. No content was lost: every fact in the removed comment (lane
+provenance, TRANSPLANT-IDENTICAL fail=0, ls-remote witnesses) is already
+recorded in this ledger's dated entries, and the push dependency the
+comment described is DISCHARGED — the maintainer pushed rkalos 5487ca1
+(origin/main = 5487ca1, verified by fetch 2026-11-29), so the pin is
+GitHub-resolvable as-is. Standing rule adopted: DESCRIPTION disclosures
+live in this ledger, never in the metadata fields.
