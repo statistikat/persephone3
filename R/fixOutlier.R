@@ -92,7 +92,7 @@ prepare_fixed_outliers <- function(x, timespan) {
   if (inherits(current, "persephone_native_auto_spec"))
     backend_native_refusal("fixing detected outlier locations", x$method, "automatic_spec_pinned",
                            "RSA3 requires its full detection span and has no manual outlier inputs;")
-  if (inherits(current, "persephone_native_tramo_spec") && current$template %in% c("rsa1", "rsa3", "rsafull") &&
+  if (inherits(current, "persephone_native_tramo_spec") && current$template %in% c("rsa1", "rsa2", "rsa3", "rsa4", "rsa5", "rsafull") &&
       any(x$result$model$outliers$position <= length(periods) - protected))
     backend_native_refusal("fixing detected outlier locations", x$method, "automatic_spec_pinned",
                            paste0(toupper(current$template), " fits its outliers from the full input span; "))

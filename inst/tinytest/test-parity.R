@@ -299,8 +299,8 @@ local({
   # The automatic X-13 template and TRAMO RSA0 have separate gates.
   eq <- refuse_tpl("rsa2", method = "tramoseats")
   expect_match(eq, "does not yet implement specification construction")
-  expect_match(eq, "tramo_seats_fit.templates", fixed = TRUE)
-  expect_match(tryCatch({perX13(series_q, "rsa3", backend = "native"); "no error"},
+  expect_match(eq, "monthly_only", fixed = TRUE)
+  expect_match(tryCatch({perX13(series_q, "rsa4", backend = "native"); "no error"},
                         error = function(e) conditionMessage(e)),
                "monthly_only")
 })
@@ -360,7 +360,8 @@ for (i in seq_len(nrow(spec_matrix))) {
     else perTramo(native_series, spec$template, backend = "native")
     "no error"
   }, error = function(e) conditionMessage(e))
-  qualified <- spec$freq == 12L && (spec$method == "tramoseats" || spec$template %in% c("rsa0", "rsa1", "rsa2c", "rsa3"))
+  qualified <- (spec$freq == 4L && spec$template == "rsa3") ||
+    (spec$freq == 12L && (spec$method == "tramoseats" || spec$template %in% c("rsa0", "rsa1", "rsa2c", "rsa3", "rsa4", "rsa5c")))
   if (qualified) expect_identical(err, "no error")
   else expect_match(err, "native backend does not yet implement|No Java fallback", fixed = FALSE)
 }
@@ -554,7 +555,7 @@ local({
   expect_identical(af$schema_version, 3L)
   expect_identical(af$native_x13_fit_automatic, TRUE)
   expect_identical(af$frequency, 12L)
-  expect_true(af$monthly_only)
+  expect_false(af$monthly_only)
   expect_true(af$complete_finite_input_only)
   expect_identical(af$transform$auto_log_test, TRUE)
   expect_null(af$x11$zero_horizon_only)

@@ -173,7 +173,20 @@ for (id in names(cases)) {
   }
 }
 expect_identical(c(length(cases), residuals, points), c(20L, 2105L, 13980L))
-expect_error(perTramo(UKgas, "rsa3", backend = "native"), "monthly_only")
+quarter <- ts(as.numeric(stats::aggregate(AirPassengers, nfrequency = 4)),
+              start = c(1950, 3), frequency = 4)
+# Endpoints and residual Ljung-Box statistics from persephone3 master / JDemetra+ 3.9.
+quarter_reference <- list(perX13 = c(372.086921187957, 1475.10798219898, 11.9597415067655),
+                          perTramo = c(372.42004638562, 1478.83964519373, 10.8014119598586))
+for (method in names(quarter_reference)) {
+  fit <- do.call(method, list(quarter, "rsa3", backend = "native"))
+  fit$run()
+  sa <- fit$result$components$sa
+  lb <- fit$result$diagnostics$residuals$lb
+  expect_identical(tsp(sa), tsp(quarter))
+  expect_true(max(abs(c(head(sa, 1), tail(sa, 1), lb$value) - quarter_reference[[method]])) < 1e-8)
+  expect_identical(frequency(fit$result$forecasts$standard_errors$y), 4)
+}
 i <- seq_len(36L)
 retry <- stats::ts(round(2000 + i^2 / 100 + 70 * sin(2 * pi * i / 12) + 10 * cos(i)), frequency = 12)
 obj <- perTramo(retry, "rsa3", backend = "native")

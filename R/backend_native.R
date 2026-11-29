@@ -102,10 +102,10 @@ backend_native_auto_refusals <- list()
 backend_native_check_template <- function(template, method = "x13") {
   if (identical(method, "tramoseats")) {
     scope <- rkalos::capabilities()$tramo_seats_fit
-    if (length(template) != 1L || !template %in% c("rsa0", "rsa1", "rsa3", "rsafull") ||
+    if (length(template) != 1L || !template %in% c("rsa0", "rsa1", "rsa2", "rsa3", "rsa4", "rsa5", "rsafull") ||
         !isTRUE(scope$available) || !template %in% tolower(scope$templates))
       backend_native_refusal("specification construction", method, "tramo_seats_fit.templates",
-                             "the qualified monthly TRAMO-SEATS templates are rsa0, rsa1, rsa3 and rsafull; ")
+                             "the qualified monthly TRAMO-SEATS templates are rsa0 through rsa5 and rsafull; ")
     return(invisible(TRUE))
   }
   if (length(template) == 1L && template %in% c("rsa0", "rsa1", "rsa2c")) {
@@ -161,9 +161,9 @@ backend_native_auto_gate <- function(context = "the automatic fit", method = "x1
              "(automatic_fit$x11$sigma_policy_default is not \"legacy\"); the ",
              "Persephone native spec does not guess a sigma default. "))
   }
-  if (!isTRUE(af$monthly_only) || !identical(af$frequency, 12L)) {
+  if (!identical(af$frequency, 12L)) {
     backend_native_refusal(context, method, "monthly_only",
-      "this rkalos build does not describe the automatic fit as monthly-only with frequency 12; ")
+      "this rkalos build does not describe the automatic fit with a default frequency of 12; ")
   }
   af
 }
@@ -217,9 +217,9 @@ backend_native_auto_decode <- function(template = "rsa3", sigma, lower_sigma, up
 backend_native_default_spec <- function(method, template, freq) {
   backend_native_check_template(template, method)
   if (method == "tramoseats") {
-    if (freq != 12L) backend_native_refusal("specification construction", method, "monthly_only",
+    if (freq != 12L && !(freq == 4L && toupper(template) %in% rkalos::capabilities()$tramo_seats_fit$quarterly_templates)) backend_native_refusal("specification construction", method, "monthly_only",
                                             paste0(toupper(template), " requires a monthly series; "))
-    return(structure(list(method = method, template = template, frequency = 12L,
+    return(structure(list(method = method, template = template, frequency = as.integer(freq),
                           backcast = 0L, forecast = -2L),
                      class = c("persephone_native_tramo_spec", "persephone_native_spec")))
   }
@@ -231,12 +231,12 @@ backend_native_default_spec <- function(method, template, freq) {
   }
   if (template %in% c("rsa3", "rsa4", "rsa5c")) {
     af <- backend_native_auto_gate("specification construction", method)
-    if (as.numeric(freq) != af$frequency) {
+    if (as.numeric(freq) != af$frequency && !(freq == 4L && toupper(template) %in% af$quarterly_templates)) {
       backend_native_refusal("specification construction", method, "monthly_only",
         sprintf("frequency %d is outside the qualified native domain; ", freq))
     }
     return(structure(list(method = "x13", template = template,
-                         frequency = af$frequency, sigma_policy = NULL,
+                         frequency = as.integer(freq), sigma_policy = NULL,
                          backcast = 0L, forecast = -1L,
                          lower_sigma = 1.5, upper_sigma = 2.5),
                      class = c("persephone_native_auto_spec",
@@ -510,7 +510,7 @@ backend_native_auto_request <- function(spec, ts) {
   freq <- stats::frequency(ts)
   violated <- character(0)
   detail <- character(0)
-  if (as.numeric(freq) != af$frequency) {
+  if (as.numeric(freq) != af$frequency && !(freq == 4L && toupper(spec$template) %in% af$quarterly_templates)) {
     violated <- c(violated, "monthly_only")
     detail <- c(detail, sprintf("frequency %d is not the qualified frequency %d;",
                                 freq, af$frequency))

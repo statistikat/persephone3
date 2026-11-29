@@ -1,19 +1,19 @@
 # Monthly RSA0 and RSA1 fit the airline orders. RSA3 identifies the orders. RSAfull also selects calendar regressors.
 validate_native_tramo_spec <- function(spec, ts) {
   if (!inherits(spec, "persephone_native_tramo_spec") || !identical(spec$method, "tramoseats") ||
-      length(spec$template) != 1L || !spec$template %in% c("rsa0", "rsa1", "rsa3", "rsafull") || !identical(spec$frequency, 12L) ||
+      length(spec$template) != 1L || !spec$template %in% c("rsa0", "rsa1", "rsa2", "rsa3", "rsa4", "rsa5", "rsafull") || !(identical(spec$frequency, 12L) || (identical(spec$frequency, 4L) && spec$template == "rsa3")) ||
       anyDuplicated(names(spec)) ||
       !setequal(names(spec), c("method", "template", "frequency", "backcast", "forecast")))
     stop("Invalid native TRAMO-SEATS specification.", call. = FALSE)
   minimum <- if (spec$template == "rsa0") 18L else 24L
-  if (stats::frequency(ts) != 12 || !all(is.finite(ts)) || length(ts) < minimum)
-    stop(toupper(spec$template), " requires at least ", minimum, " complete finite monthly observations.", call. = FALSE)
+  if (stats::frequency(ts) != spec$frequency || !all(is.finite(ts)) || length(ts) < minimum)
+    stop(toupper(spec$template), " requires at least ", minimum, " complete finite ", if (spec$frequency == 4L) "quarterly" else "monthly", " observations.", call. = FALSE)
   counts <- vapply(c("backcast", "forecast"), function(key) {
     x <- spec[[key]]
     if (!is.numeric(x) || is.object(x) || !is.null(dim(x)) || length(x) != 1L ||
         !is.finite(x) || x != trunc(x) || abs(x) > .Machine$integer.max)
       stop(key, " must be a whole number in the supported index range.", call. = FALSE)
-    if (x < 0) -as.double(x) * 12 else as.double(x)
+    if (x < 0) -as.double(x) * spec$frequency else as.double(x)
   }, numeric(1))
   if (length(ts) + sum(counts) > .Machine$integer.max)
     stop("Extended TRAMO series exceeds the supported index range.", call. = FALSE)
@@ -37,7 +37,7 @@ normalize_native_tramo_result <- function(fit, spec, ts) {
   validate_native_tramo_spec(spec, ts)
   multiplicative <- identical(fit$mode, "multiplicative")
   neutral_calendar <- function(series) 0 * series + as.integer(multiplicative)
-  stock_calendar <- identical(spec$template, "rsafull")
+  stock_calendar <- spec$template %in% c("rsa2", "rsa4", "rsa5", "rsafull")
   components <- list(y = fit$series, t = fit$finalTrend, sa = fit$finalSA,
                      s = fit$finalSeasonal, i = fit$finalIrregular, cal = if (stock_calendar) fit$calendar_effect else neutral_calendar(fit$series))
   fields <- c(y = "Series", t = "Trend", sa = "SeasonallyAdjusted", s = "Seasonal", i = "Irregular")
