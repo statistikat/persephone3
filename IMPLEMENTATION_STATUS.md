@@ -2992,3 +2992,47 @@ comment described is DISCHARGED — the maintainer pushed rkalos 5487ca1
 (origin/main = 5487ca1, verified by fetch 2026-11-29), so the pin is
 GitHub-resolvable as-is. Standing rule adopted: DESCRIPTION disclosures
 live in this ledger, never in the metadata fields.
+
+## rsa1 / rsa2 master-vs-branch re-measurement (2026-11-29, m30 slice)
+
+Measured origin/master 6a8cd78 (bridge + default domains) vs
+rkalos_backend 0ab2b37 + rkalos 0.1.0.9040 core 3d49bcd; full tables at
+tmp_opencode/m30-rsa12check/m30-rsa12check-REPORT.md. No repo state was
+changed by the slice; nothing below relaxes or extends a budget.
+
+* rsa1: every paired field lands inside the classes above, digit-for-digit
+  as the rsa3 re-measurement (the master rsa1 fit is BYTE-IDENTICAL to
+  m29's master rsa3 fit — same engine state, same numbers). Two ulp rows
+  extend the 2026-11-29 new-surface bullet's wording with measured values:
+  dh value/p at 1.243e-14/1.221e-15 abs (route ulp — the branch's own
+  stock-estimated-vs-automatic route delta carries the same amount), and
+  on RSA2c m7 rel 1.507e-14 (the recorded 1.27e-14 worst rel was measured
+  on the rsa3 fit; ulp-absolute character unchanged, m7 abs 3.05e-15).
+
+* "rsa2" is not a fit but an alias: master answers the name at THREE
+  layers by partial matching (wrapper match.arg, rjd3x13's own gate, and
+  the JVM's X13Spec.fromString("rsa2"), reflection-proven identical() to
+  fromString("rsa2c")). The native lane refuses the raw name verbatim at
+  construction (qualified-routes ladder; no Java fallback used) and runs
+  rsa2c natively. rsa2 never sat on a deferral queue — sa_templates()$x13
+  never contained it on either side. Classification: coverage gap of the
+  maintainer-decision class (rsa4/rsa5c precedent), with the admission
+  target profile now measured end-to-end against RSA2c.
+
+* RSA2c profile: at-or-better-than every recorded class — ll, AICc, a1,
+  a6-a9, residuals, theta/beta-theta, AO coefficient, D18/D18a, i_f, cal
+  BIT-EXACT; tables <= 3.638e-12 abs; finals <= 6.82e-13; y_ef 1.030e-13.
+  Master keeps td/easter REGRESSION columns in its table (X 144x3) where
+  the branch publishes bit-exact calendar fields — same effective design
+  (ll/AICc bit-exact), surface placement differs.
+
+* OPEN FINDING (NOT a classified acceptance): td.ftest.sa value/p differ
+  by 1.0391/0.6854 and td.ftest.i by 0.4939/0.3778 — order-one gaps on
+  all 12 published td rows, stable across BOTH JVM math domains
+  (master-internal cross-domain movement 8.6e-10), while every input
+  series feeding the test is bit/ulp-equal. Same inputs, different
+  numbers => definitional divergence on a calendar-in-regression fit;
+  class-2 covers only ulp amplification on the calendar-free fit
+  (re-verified unchanged). Recorded with measured values; no tolerance is
+  proposed or implied; attribution ordered (reference-definition probe).
+  An rsa2/rsa2c admission decision should not precede its closure.
