@@ -23,7 +23,7 @@ LazyData: true
 Depends: R (>= 4.1.0)
 Imports:
     R6,
-    rkalos (>= 0.1.0.9051),
+    rkalos (>= 0.1.0.9052),
     highcharter,
     dygraphs,
     plotly,
@@ -57,7 +57,7 @@ Suggests:
     tinytest,
     bookdown
 Remotes:
-     github::statistikat/rkalos@bb150efc298c96b5d71ed11326621fc6e8222ed1
+     github::statistikat/rkalos@0fd69aa1890c067453fc296d3e1b55af3be13739
 Roxygen: list(markdown = TRUE)
 VignetteBuilder: knitr
 Config/roxygen2/version: 8.1.1
