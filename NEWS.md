@@ -1,5 +1,29 @@
 # persephone3 (development version)
 
+* 2026-11-29 (m31 consumer slice): the residual trading-day F-tests
+  (`diagnostics.td.ftest.sa`/`td.ftest.i`) now test the reference's OWN
+  input series. The pre-9041 native X-13 routes handed the shared machine
+  the delivered `finalSA`/`finalIrregular` -- components WITH the fitted-
+  outlier fold-back -- while the JVM reference tests X-11's RAW final
+  tables restricted to the observed domain
+  (`TsData.fitToDomain(X11Results.getD11()/getD13(), x11.getActualDomain())`).
+  The two conventions are bit-identical on every outlier-free fit (all
+  existing parity pins carry over verbatim, now backed by a structural
+  zero-delta witness) and differ exactly where an AO/TC folds: on RSA2c
+  the automatic AO(1951-05-01) moved `td.ftest.sa` by a full order of
+  magnitude (0.3508 vs 1.3898 -- the m30 slice's OPEN finding, CLOSED
+  this round). rkalos >= 0.1.0.9041 selects the RAW observation-span
+  slice (calendar-anchored via the `effective_backcast` echo) and the
+  native words land at the live JVM at measured class-2 margins (sa F
+  3.65e-08 / sa p 1.45e-08, i F 3.78e-09 / i p 2.68e-09 -- inside the
+  2e-8 * (1 + |ref|) convention; the 1e-12 class-2 tuples are
+  live-recorded). One honest edge changes: the degenerate
+  pseudo-additive request publishes a collapsed zero composition, but
+  its RAW tables are a real decomposition, so the td fields are now
+  PRESENT there (live-recorded F 3.7271401952117116, p
+  0.0018323733135097459, quality report "Yes"); the former absence arms
+  retire into positive assertions. See `IMPLEMENTATION_STATUS.md`.
+
 * 2026-11-29 (m28 mirror slice): the native TRAMO-SEATS envelopes now
   state the horizons that actually ran. rkalos >= 0.1.0.9040 exposes the
   effective-horizon echo pair `effective_backcast`/`effective_forecast`

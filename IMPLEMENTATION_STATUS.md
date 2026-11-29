@@ -3,6 +3,243 @@
 Updated: **2026-11-29**. The repository split is integrated on
 `rkalos_backend`. **rkalos is a required dependency**.
 
+## The TD F-test learns the reference's input series: rkalos 9041's RAW-table attach reaches the product, the m30 RSA2c OPEN finding closes at measured class-2 margins, and the pseudo_additive fail-soft retires to presence (2026-11-29, m31-p3tdfix consumer lane)
+
+Closes the OPEN finding recorded at bc257da (entry 'rsa1 / rsa2
+master-vs-branch re-measurement (2026-11-29, m30 slice)', end of file):
+"OPEN FINDING (NOT a classified acceptance): td.ftest.sa value/p differ
+by 1.0391/0.6854 and td.ftest.i by 0.4939/0.3778 ... attribution ordered
+(reference-definition probe)." Attribution (quoted at that bullet with a
+dated CLOSED pointer, sentence kept verbatim): the m31 dossier
+`tmp_opencode/m31-tdftest/m31-tdftest-REPORT.md` localized the divergence
+to the INPUT SERIES the pre-9041 attach handed the shared machine -- the
+delivered `finalSA`/`finalIrregular` with the fitted-outlier fold-back --
+instead of the reference's own input, X-11's RAW final tables over the
+observed domain; the RSA2c automatic AO(1951-05-01), log
++0.10015618899535607 at observation 29, is the whole gap; on
+outlier-free fits the two conventions are the identical doubles. Fix:
+rkalos `0.1.0.9041` (commit `eb19829`), consumed by this round; the
+consumer-side closure lives in this entry.
+
+Backend qualification (ISOLATION DISCLOSURE, the m28-p3echo pattern):
+rkalos `eb198290e23c05b985530fcdd88642dc1848fb25` (version `0.1.0.9041`,
+core `3d49bcdf1b4f19fdefbd4ba0584e8363321d6b0c` -- IDENTICAL to the 9040
+core: the fix is R-only, kalos untouched) is NOT ON GITHUB at this round
+-- ls-remote witness 2026-11-29 (logs/m31-p3tdfix-lsremote.log, both
+states): rkalos `origin/main = 5487ca1fe717a5f2ced954e8c2dc98a8f60683a9`,
+local `main = eb19829` (ahead 1). The lane therefore installed from a
+FRESH CLONE OF THE LOCAL repository at eb19829 -- the identical tree
+remotes-installation will resolve once the maintainer pushes; the
+DESCRIPTION `Remotes` pin to the eb19829 sha becomes GitHub-resolvable
+at the maintainer's next rkalos push (this is the ONLY place that
+dependency is disclosed: DESCRIPTION stays a single clean entry, the
+fe3b049 rule). PERSEPHONE3 PUSH STATE (recorded, live): branch
+`rkalos_backend` HEAD `bc257da` vs `origin/rkalos_backend = 0ab2b37` --
+fe3b049 and bc257da UNPUSHED at round start; this entry's commit adds a
+third unpushed commit (never push per brief). Clone -> tarball sha256
+`5704a9659840c3f33ea544f8506af620d88c681fd4bda43b0339c3a6c4ad652a` ->
+TRANSPLANT gate `TRANSPLANT-IDENTICAL fail=0` (paths=14, the same gate
+the GitHub chain gets) -> lane install (nice -n 10, MAKEFLAGS=-j4).
+Lane probe: rkalos 0.1.0.9041, core 3d49bcd; the slicot/td_tests
+capability bits are identical to the 9040 lane. Driver disclosure: the
+m28-copied install script's closing lane probe carries a latent cosmetic
+flaw (`R --vanilla -e expr path` drops the trailing argument --
+commandArgs(TRUE) is empty -- the same "no package called 'rkalos'" the
+m28 resume log shows); the probe was re-run through the trio runner's
+own Rscript/TRIO_LIBS pattern and passed.
+
+Live enumeration of the consumer-side td.ftest surface (all sites at
+bc257da). The work order's "test-parity.R td blocks" probe returns
+NOTHING: grep `td\.ftest` over `inst/tinytest` hits exactly two files --
+`test-native-td-parity.R` (the only file with td expectations: the
+envelope-flow block, the bit-for-bit attach-definition block, the
+presentation block, the honest-edges block, and the guarded live-JVM
+block with the rsa0/rsa3/rsafull parity arms and the M12 measured-facts
+block) and `test-diagnostic-values.R` (lines 45/55: metric-plumbing
+RELATIVE pins against the STORED rjd3 fixture `x13-12-automatic.rds`,
+whose `raw$diagnostics$td.ftest.sa` is the JVM-published F 0.5177375 /
+p 0.7943685 on F(6,172) -- a reference-side row, immune to any rkalos
+change; fixture untouched). `test-parity.R`'s rsa2c appearances (lines
+279, 363, 1047, 1120, 1144) are template-construction, demand-dispatch
+and refusal-contract arms with no td surface. R/: `diagnostic_rules.R`
+123-127 maps `metric("diagnostics.td-sa-all",
+c("diagnostics","td.ftest.sa"))` (the backend-consistency this fix
+completes), `diagnosticsTable.R:148` (`fTestSA_td =
+metrics$td_sa_f$status`), `generate_Qr_List.R` / `get_functions.R`
+consumption, `result_schema.R:92` schema pattern, `persephone.R:388`
+JVM user-defined name list; the separate `regression.td-ftest` /
+`tdJointFTest` surface (the regression joint-F of the TD columns, JVM
+user_defined) is a different machine, untouched. `tools/`:
+verify-lifecycle.R carries the diagnose-td consumption step and the
+fail-soft step whose absence pin this round retires; verify-nojava.R has
+ZERO td references. Fixtures: `fixtures/backend/field-tolerances.csv`
+rows 112-115 (`/diagnostics/td.ftest.*`, 1e-10/1e-07) and 154-159
+(`/user_defined/diagnostics.td-*`), all
+`provisional_requires_native_calibration_and_domain_review` --
+capture-corpus metadata with no live consumer in tests/ or tools/
+(grep-enumerated); the re-flag decision is maintainer-owned per the m31
+dossier section 7 and was NOT taken here. No p3 file stored the DEFECT
+WORDS (grep for 0.3507543/0.4223306/1.3898108/0.9162413 and the p-partners
+across the repo: zero hits -- the words lived only in the m30/m31
+scratch reports); what p3 DID store was the defect's fail-soft BEHAVIOR
+(the pseudo_additive absence arms), retired below to positive
+assertions with the fix citation, never silently.
+
+Pre-state transcript (live on the BACKEND 9040 lane REUSED READ-ONLY,
+pristine bc257da tree, single-thread; logs/m31-p3tdfix-probe-pre.log):
+product rsa2c `td.ftest.sa` `0.35075430246518402` / `0.9084416693128966`
+and `td.ftest.i` `0.42233068738463631` / `0.86313094455179107` --
+BIT-IDENTICAL to the m30 defect words; the raw d11 slice under 9040
+(local transcription; `.x13_td_components` absent on that lane, probed)
+differs from the delivered finals at exactly observation 29 (max log
+0.10015618899535639), and the primitive on that slice already gives the
+post-fix words `1.3898107886997033` / `0.22304479360698168` /
+`0.91624132500260125` / `0.48535056939981425`; calendar-free structural
+witnesses rsa0/rsa1/rsa3(fc0): slice == finals BIT for BIT; the
+degenerate pseudo_additive fit: td fields absent (the pin then in force),
+raw tables present (n 144), collapsed finals.
+
+JVM reference probe (once per domain, guarded by the package's own
+RuntimeMXBean domain probe with a hard stop on mismatch -- the two-pass
+convention of the parity file): the rjd3 rsa2c published family
+(`diagnostics.td-sa-all/-last`, `td-i-all/-last` share the pair at
+flast = 0) -- BRIDGE domain reproduces the PUBLISHED master words BIT
+for BIT (`1.3898108243501468` / `0.2230447794069747` sa,
+`0.9162413250026421` / `0.48535056939978694` i; the m31 dossier section
+5 row 1), DEFAULT domain moves by 8.6e-10 (sa F) / 3.78e-09 (i F):
+`1.3898108252125576` / `0.22304477906346459` / `0.91624132122533242` /
+`0.48535057208251409`. The rsa2c X-11 spec runs without a forecast
+extension, so this template does NOT show the rsa3 default-horizon
+domain sensitivity (1.33e-07); the live parity arms therefore price the
+domain movement exactly.
+
+Post-state capture (live on the 9041 candidate, pristine bc257da tree;
+logs/m31-p3tdfix-probe-capture.log): the product rsa2c attach moves to
+`1.3898107886997033` / `0.22304479360698168` sa and
+`0.91624132500260125` / `0.48535056939981425` i -- the m31-predicted
+post-fix native tuple DIGIT FOR DIGIT, wiring `identical()` to the
+primitive on the RAW slice, fold witness intact (position 29, log
+contribution within 3.2e-16 of the pinned 0.10015618899535607 at a
+1e-12 budget); the superseded delivered-finals input still reproduces
+the defect words BIT for BIT on this machine; the degenerate
+pseudo_additive corner now PUBLISHES the pair (`3.7271401952117116` /
+`0.0018323733135097459` sa, `2.445666006229994` / `0.028140083719929682`
+i; status Severe, QR "Yes", -last variants honestly missing); every
+calendar-free word carried over UNCHANGED digit-for-digit (rsa3 fc0
+2.919299467916046 / 0.01039020933615779 / 2.6186880194091335, rsa0
+4.3445623106420719 / ..., tramo rsafull 1.578676535944719 /
+1.9357851363043403 -- identical to the pre-state and to every stored
+pin), and the two calendar-free ENVELOPES (rsa3 default, rsa0) keep
+slice == delivered finals BIT for BIT.
+
+Capture table (old defect words -> new words, native vs JVM reference;
+all live-recorded this round):
+
+| field | pre (9040, defect input) | post (9041, RAW slice) | JVM bridge (= published) | JVM default (live arm) | measured native-vs-JVM |
+|---|---|---|---|---|---|
+| sa value | 0.35075430246518402 | 1.3898107886997033 | 1.3898108243501468 | 1.3898108252125576 | 3.65e-08 default / 3.57e-08 bridge |
+| sa pvalue | 0.9084416693128966 | 0.22304479360698168 | 0.2230447794069747 | 0.22304477906346459 | 1.45e-08 / 1.42e-08 |
+| i value | 0.42233068738463631 | 0.91624132500260125 | 0.9162413250026421 | 0.91624132122533242 | 3.78e-09 / 4.09e-14 |
+| i pvalue | 0.86313094455179107 | 0.48535056939981425 | 0.48535056939978694 | 0.48535057208251409 | 2.68e-09 / 2.73e-14 |
+
+The sa pair is the documented input-conditioning class (maTest's F
+amplifies the engines' ~5.7e-13 table noise ~10^8; the native value sits
+4.1e-14 off the BRIDGE-domain JVM i word and 3.6e-08 off the JVM sa word
+-- 76% of the 2e-8*(1+|ref|) convention, the same shape the rkalos 9041
+suite pins as measured class-2 tuples, not a floor); the i pair in the
+live default-domain arm is dominated by the JVM's own 3.8e-09 domain
+movement. All four distances are inside the file's scaled convention.
+
+Per-site retirement table (old -> new; honesty arms retire into positive
+assertions, nothing deleted into silence):
+
+| site | old | new |
+|---|---|---|
+| parity file header, fail-soft sentence | "leaves the td fields absent" | sentence quoted in place + dated 9041 retirement bracket |
+| parity file definition note, X-13 bullet | "tests log(finalSA/finalIrregular) when it is set" | sentence quoted in place + dated SUPERSEDED bracket carrying the m31 attribution and the m30 OPEN-finding closure pointer |
+| parity file definition block | (comment only) | dated annotation + `x13_raw_td_input` envelope-side transcription of the reference selection + structural zero-delta loop (4 arms: slice == finals bit-for-bit on auto and stock) |
+| parity file envelope-flow block | 3 routes | +rsa2c identity arm (1) |
+| parity file, NEW rsa2c native section (unguarded) | none | 14 arms: fold witness x3 (position 29 both components, log contribution), wiring identical() x2, class-2 tuple pins x4 (1e-12*(1+|ref|) over the live-recorded words), RETIRED DEFECT WORDS as positive assertions x2 (the superseded input still lands 0.35075430246518402 / 0.42233068738463631 BIT for BIT) + whole-gap distance pins x2 (> 0.1, the m30 1.0391/0.4939 gaps) |
+| parity file honest-edges block | 8 absence arms (fields absent, "missing", "Undefined", QR/dashboard NA) | RETIRED to 19 positive arms (presence x3 incl. the collapsed-finals witness, wiring x2, live-recorded tuple x4, availability/finite/status/table/QR-identity/QR-"Yes"/dashboard-card x7, -last honesty x2) |
+| parity file guarded live-JVM block | rsa0/rsa3/rsafull arms | +rsa2c block 12 arms: near() x6, measured class-2 margins x4 (4e-08 / 1.6e-8 / 4.2e-9 / 3.1e-9 -- the bridge-domain m31 margins plus the live default-domain JVM movement, ~10% headroom, NOT the convention floor), QR classification x2 ("No" both lanes -- the fix moves the native p 0.908 -> 0.223 without crossing the 0.05 gate, the m31 display-semantics statement); bridge-domain qualification recorded in the block comment |
+| `tools/verify-lifecycle.R` fail-soft step | `td-absent` FAIL-soft presence of absence ("td.ftest.sa absent from the raw fit and the envelope; fTestSA_td stays Undefined ...") | step RETIRED in place to `td-computed` positive assertion with the quoted retired sentence in the dated comment; witnesses live-recorded (fTestSA_td=Severe, QR Yes, card p=0.0018323733135097459) |
+| `DESCRIPTION` | floor 9040, Remotes 5487ca1 | floor `rkalos (>= 0.1.0.9041)`, Remotes `github::statistikat/rkalos@eb198290e23c05b985530fcdd88642dc1848fb25` -- single clean entry (read.dcf: 1 entry, full 40-hex sha, no comments), push-dependency disclosed ONLY here |
+| m30 OPEN bullet | OPEN FINDING ... attribution ordered | sentence kept VERBATIM + dated [CLOSED 2026-11-29 ...] bracket (this entry as the closure pointer; the admission-decision gate discharged) |
+
+Every pin value is LIVE-recorded (probe-pre/probe-jvm-*/probe-capture
+logs on the two lanes + the pass A smoke transcript); no hand-types.
+Calendar-free td pins stayed VERBATIM (the final diff's deletion set is
+19 lines: header comments and the eight retired absence arms -- no
+numeric calendar-free pin line moved; trio byte-identity below).
+
+Trio (wired tree; FRESH local-clone 9041 lane; single-thread native;
+`nice -n 10`; loadavg START 2.44/3.38/3.76 -> lane exits 4.24/4.77/4.28,
+DONE 4.28/4.14/4.01; per-file logs `out/{native,passA,passB}-final.log`;
+harness = m26 `run-trio.R` copied VERBATIM (sha `39f9bd7b...` matched)
+incl. the dashboard `startup.timeout` 200 s accommodation):
+
+| lane | m28 certified (9040) | m31 FINAL (wired, 9041) |
+|---|---|---|
+| native | 20 files / 4718 / fail 0 | 20 / 4748 / fail 0 |
+| pass A | 42 / 6783 / fail 0 | 42 / 6825 / fail 0 |
+| pass B | 6 / 5914 / fail 0 | 6 / 5914 / fail 0 |
+
+Movers audit (`m31-p3tdfix-compare-trio.py` vs the certified
+`m28-p3echo/out/*-final.log`, saved `out/m31-p3tdfix-movers-audit.txt`):
+movers = EXACTLY the authorized edit set, ZERO extras -- native
+{test-native-td-parity.R 101->131} (19 identical); pass A
+{test-native-td-parity.R 159->201} (41 identical); pass B zero movers
+(6 identical). The backend 9040->9041 swap moved ZERO non-mover
+expectation counts -- the downstream witness of the
+zero-delta-by-construction proof (core 3d49bcd identical on both lanes;
+only outlier-fold fits and the collapsed-composition corner move, and
+those are exactly this file's authorized arms). PRE-REGISTRATION MET
+EXACTLY (`out/PRE-REGISTRATION.txt` written before the trio: 4748 /
+6825 / 5914; single-file smokes 131/0 native and 201/0 pass A preceded
+the trio); no correction file needed. SUPERSESSION: this m31 trio is the
+new certified baseline; the m28 trio is superseded by
+`m31-p3tdfix/out/{native,passA,passB}-final.log`.
+
+Verifies (isolated Java-free union libraries, 471 entries, six forbidden
+packages absent, m25-era topology; base = `git archive bc257da` ->
+`base-tree`, final = the wired working tree; BOTH eras ran the INSTALLED
+package against the FRESH 9041 lane): `verify-nojava --native` exit 0
+BOTH eras, 3 PASS lines each, transcripts BYTE-IDENTICAL base->final
+(`bb83be6858e2094ab052e26ed76d4a824ef97446555778461c9ce539eb6efa89` --
+the same sha the m26/m28 entries certified; the tool carries zero td
+references and its routes are calendar-free, zero-delta by
+construction). `verify-lifecycle` FINAL era exit 0, `LIFECYCLE
+STEPS=41 GAPS=0`, the fail-soft step now the positive `td-computed`
+line. BASE era exit 1 AS PRE-REGISTERED AND DISCLOSED: the PRE-fix tool
+(the verbatim absence pin) meeting the FIXED backend STOPS at
+`fail-soft/td-absent` with evidence "raw_td TRUE, availability
+'available', status/column 'Severe', qr 'Yes', card 0.00183" -- that
+stop is itself the witness of the semantics move, and the base->final
+diff is exactly 12 lines: the environment header line (library path),
+the fail-soft site (FAIL+halt -> PASS), and the four transcript lines
+behind the halt (dashboard child-isolation/single/shiny-launcher with
+its own environment echoes -- launcher path x2, ephemeral port 42453,
+HTML 157315 bytes -- plus DEFAULT-RESOLUTION and the summary). No
+render movement beyond the authorized fail-soft site; a base-era PASS
+would have been the anomaly. Transcripts
+`out/verify-{nojava,lifecycle}-{base,final}.log`. Wired-tree tarball
+`out/tree-final.tar.xz` sha256
+`e3dc7f51bb2a7dbb9df24547b169437f971c25d5463c3df3834b36ba6ea14890`
+(306 tracked files; built BEFORE this ledger entry and the NEWS entry
+were written; those two recording files join at the same commit).
+
+Scratch disclosures: (1) the 9040 pre-state and the JVM reference probes
+ran on the m28 lanes REUSED READ-ONLY (no writes); the 9041 lane, the
+9041-era verify libraries and all scratch live under
+`tmp_opencode/m31-p3tdfix` (m31-p3tdfix-prefixed files + the standard
+clone/unpacked/lane/out/logs layout). (2) The install driver's closing
+lane-probe flaw (shared with the m28 script it was copied from) is
+disclosed above; the install itself, the transplant gate and the trio
+lane probe are clean. (3) The degenerate-corner words captured here
+(3.7271401952117116) are the p3 restricted-route words; the rkalos
+suite's own 'quick'-request corner (1.4013874070094325) is a different
+request and both are pinned where they belong.
+
 ## The TRAMO lane learns to echo: rkalos 9040's effective-horizon pair reaches the native envelopes and the M12 'echoes nothing' asymmetry retires (2026-11-29, m28-p3echo consumer lane)
 
 Maintainer authorization (quoted, slice brief of 2026-11-29, chain of
@@ -3036,3 +3273,20 @@ changed by the slice; nothing below relaxes or extends a budget.
   (re-verified unchanged). Recorded with measured values; no tolerance is
   proposed or implied; attribution ordered (reference-definition probe).
   An rsa2/rsa2c admission decision should not precede its closure.
+  [CLOSED 2026-11-29 by the m31-p3tdfix consumer round, on the sentence
+  above ordering the attribution: tmp_opencode/m31-tdftest/m31-tdftest-
+  REPORT.md localized the divergence to the attach's INPUT SELECTION,
+  not the machines -- both test machines are bit-identical, but the
+  pre-9041 native route tested the DELIVERED finals, whose fitted-
+  outlier fold-back (the RSA2c automatic AO(1951-05-01), log
+  +0.10015618899535607 at observation 29) IS exactly the
+  1.0391/0.6854/0.4939/0.3778 gap, while the reference tests X-11's RAW
+  d11/d13 fitted to the actual domain (TsData.fitToDomain bytecode-
+  pinned). Fixed upstream in rkalos 0.1.0.9041 (eb19829) and consumed in
+  the dated entry at the head of this file: post-fix capture tables,
+  live-recorded class-2 tuple pins (measured native-vs-live-JVM margins
+  sa F 3.65e-08 / sa p 1.45e-08 / i F 3.78e-09 / i p 2.68e-09, inside
+  the 2e-8*(1+|ref|) convention), calendar-free pins carried over
+  verbatim by structural proof, and the new certified trio. The gate
+  stated in the last sentence above is discharged: an rsa2/rsa2c
+  admission decision may now proceed on its own merits.]

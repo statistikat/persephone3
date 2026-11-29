@@ -294,12 +294,23 @@ for (lane in lanes) {
 }
 
 # Fail-soft edges, asserted once at cut level (all four routes share the same
-# reference-class envelope and presentation layer): a fit whose preprocessing
-# legitimately lacks the residual TD F-test keeps those columns Undefined
-# instead of fabricating a value, and a fit without the dated residual bundle
-# keeps the honest plotResiduals() refusal. rkalos documents the quick/noout
-# pseudo_additive D8 request as the case with a degenerate zero composition;
-# the restricted mode = "pseudo_additive" spec below drives it.
+# reference-class envelope and presentation layer): a fit without the dated
+# residual bundle keeps the honest plotResiduals() refusal. [2026-11-29,
+# rkalos 0.1.0.9041 (eb19829), m31 dossier
+# tmp_opencode/m31-tdftest/m31-tdftest-REPORT.md: this step asserted the
+# ABSENCE of the td fields on the restricted mode = "pseudo_additive" fit
+# -- "td.ftest.sa absent from the raw fit and the envelope; fTestSA_td stays
+# Undefined, QR Residual.TD.Effect and the dashboard card stay NA" -- the
+# fail-soft witness of the SUPERSEDED delivered-finals input (rkalos
+# documented the quick/noout pseudo_additive D8 request as the degenerate
+# zero-composition case, and the pre-9041 attach read exactly that collapsed
+# composition). The reference reads X-11's RAW final tables, a real
+# decomposition even where the delivered composition collapsed, so the
+# fields now COMPUTE there; the step retires to the positive assertion
+# below (word-for-word witnesses in the step note), and the attach's own
+# decline path for genuinely untestable inputs stays owned by the rkalos
+# suite. The restricted mode = "pseudo_additive" spec below still drives
+# the same D8 request.]
 deg <- attempt({
   obj <- perX13(AirPassengers, "restricted", backend = "native",
                 speclist = list(mode = "pseudo_additive", log = FALSE,
@@ -307,6 +318,8 @@ deg <- attempt({
   obj$run()
   list(raw_td = "td.ftest.sa" %in% names(obj$output$diagnostics),
        envelope_td = "td.ftest.sa" %in% names(obj$result$diagnostics),
+       zero_finals = all(as.numeric(obj$output$finalSA) == 0) &&
+                     all(as.numeric(obj$output$finalIrregular) == 0),
        availability = persephone3:::diagnostic_metrics(obj)$td_sa_f$availability,
        status = persephone3:::diagnostic_metrics(obj)$td_sa_f$status,
        column = obj$diagnosticsTable()$fTestSA_td,
@@ -314,16 +327,21 @@ deg <- attempt({
        card = persephone3:::diagnostic_dashboard_values(obj)$p_residual_td,
        refusal = attempt(obj$plotResiduals(which = "acf", interactive = FALSE)))
 })
-if (inherits(deg, "lifecycle_error")) fail("fail-soft", "td-absent", as.character(deg))
-if (deg$raw_td || deg$envelope_td || !identical(deg$availability, "missing") ||
-    !identical(deg$status, "Undefined") || !identical(deg$column, "Undefined") ||
-    !is.na(deg$qr) || !is.na(deg$card) || !inherits(deg$refusal, "lifecycle_error"))
-  fail("fail-soft", "td-absent", paste(capture.output(str(deg)), collapse = " "))
-step("fail-soft", "td-absent", TRUE,
-     paste0("restricted mode = pseudo_additive fit: td.ftest.sa absent from the raw fit and",
-            " the envelope; fTestSA_td stays Undefined, QR Residual.TD.Effect and the",
-            " dashboard card stay NA; plotResiduals still refuses (",
-            as.character(deg$refusal), ")"))
+if (inherits(deg, "lifecycle_error")) fail("fail-soft", "td-computed", as.character(deg))
+finite_words <- c("Severe", "Bad", "Uncertain", "Good")
+if (!deg$raw_td || !deg$envelope_td || !isTRUE(deg$zero_finals) ||
+    !identical(deg$availability, "available") || !deg$status %in% finite_words ||
+    !deg$column %in% finite_words || !identical(deg$column, deg$status) ||
+    !deg$qr %in% c("Yes", "No") || !is.finite(deg$card) ||
+    !inherits(deg$refusal, "lifecycle_error"))
+  fail("fail-soft", "td-computed", paste(capture.output(str(deg)), collapse = " "))
+step("fail-soft", "td-computed", TRUE,
+     paste0("restricted mode = pseudo_additive fit: collapsed additive finals (",
+            deg$zero_finals, ") still deliver td.ftest.sa on raw fit and envelope,",
+            " computed from the RAW X-11 tables (rkalos 9041); fTestSA_td=", deg$column,
+            " (= metric status), QR Residual.TD.Effect=", deg$qr,
+            ", dashboard card p=", format(deg$card, digits = 17),
+            "; plotResiduals still refuses (", as.character(deg$refusal), ")"))
 
 # Dashboard acceptance in a separate callr child process: the child re-isolates
 # to the same Java-free library, builds the single-series dashboard through

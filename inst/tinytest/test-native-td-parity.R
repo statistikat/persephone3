@@ -5,7 +5,12 @@
 # to all four product fit routes via native_residual_trading_days_tests
 # (capabilities()$td_tests), FAIL-SOFT: a degenerate zero-composition fit
 # (the quick/noout pseudo_additive D8 requests documented in the rkalos
-# ledger) leaves the td fields absent. This file asserts what the product
+# ledger) leaves the td fields absent [2026-11-29 RETIRED for that request by
+# rkalos 0.1.0.9041 (eb19829): the reference input is X-11's RAW final tables,
+# a real decomposition even where the DELIVERED composition collapses, so the
+# fields now COMPUTE there; the attach's decline path for genuinely untestable
+# inputs is unchanged. The honest-edges block below carries the positive
+# assertion with the live-recorded words]. This file asserts what the product
 # does with both surfaces: the envelope carries them, the accessors, quality
 # report, diagnostics table and dashboard serve them, absent means Undefined
 # and nothing is fabricated, and where the native fit lacks residuals the
@@ -50,13 +55,30 @@
 #     .getSeries(SeasonallyAdjusted|Irregular, Value), neither of them
 #     back-transformed (verified against the pinned jdplus 3.9.0 bytecode);
 #   * the attach (.attach_td_tests) now feeds that SAME working-scale
-#     representation: the X-13 routes pass the fit's preadjustment log flag
-#     (the delivered envelope's output$preadjustment$log) and the attach
-#     tests log(finalSA/finalIrregular) when it is set -- a no-op for
-#     additive fits, whose delivered components are already on the working
-#     scale; the SEATS route tests the working-scale initial decomposition
+#     representation [2026-11-29 SUPERSEDED for the X-13 half by rkalos
+#     0.1.0.9041 (eb19829, m31 dossier
+#     tmp_opencode/m31-tdftest/m31-tdftest-REPORT.md): the pre-9041 attach
+#     "tests log(finalSA/finalIrregular) when [the log flag is] set -- a
+#     no-op for additive fits, whose delivered components are already on
+#     the working scale" got the log FLAG right but the series SELECTION
+#     wrong -- the reference does NOT test the delivered finals, whose
+#     fitted-outlier fold-back it explicitly excludes]: the X-13 routes
+#     pass the fit's preadjustment log flag (the delivered envelope's
+#     output$preadjustment$log) AND the observation-span slice of the RAW
+#     X-11 results$d11 / results$d13 tables (calendar-anchored via the
+#     effective_backcast echo, never head(n)), and the attach tests that
+#     input under the same log() rule -- a no-op for additive fits; the
+#     SEATS route keeps testing the working-scale initial decomposition
 #     the envelope publishes as output$initial (SeasonallyAdjusted /
 #     Irregular, information = "Value"), the counterpart of lsa/lirr.
+#     On outlier-free fits the slice IS the delivered finals bit for bit
+#     (the swap is a zero-delta by construction there -- witnessed
+#     structurally in the definition block below); RSA2c's automatic
+#     AO(1951-05-01), folded as log +0.10015618899535607 into observation
+#     29 of both delivered finals and nowhere else, is the discriminating
+#     template -- the rsa2c sections below close the m30 OPEN finding
+#     'rsa1 / rsa2 master-vs-branch re-measurement (2026-11-29, m30
+#     slice)' at measured class-2 margins against the live JVM.]
 # Because maTest estimates a RegSarima model internally, its F statistic is
 # invariant to a linear rescaling but NOT to a nonlinear change of scale, so
 # the switch IS the reference-parity statement, measured live in this file:
@@ -94,6 +116,12 @@ stock <- perX13(AirPassengers, "rsa0", backend = "native")
 stock$run()
 expect_identical(stock$result$diagnostics[c("td.ftest.sa", "td.ftest.i")],
                  stock$output$diagnostics[c("td.ftest.sa", "td.ftest.i")])
+# rsa2c, the outlier-fold discriminating template (defined once, used by the
+# rsa2c sections below and by the guarded live-JVM arms).
+fit2c <- perX13(AirPassengers, "rsa2c", backend = "native")
+fit2c$run()
+expect_identical(fit2c$result$diagnostics[c("td.ftest.sa", "td.ftest.i")],
+                 fit2c$output$diagnostics[c("td.ftest.sa", "td.ftest.i")])
 tramo <- perTramo(AirPassengers, "rsafull", backend = "native")
 tramo$run()
 expect_identical(tramo$result$diagnostics[c("td.ftest.sa", "td.ftest.i")],
@@ -110,7 +138,13 @@ expect_identical(tramo$result$diagnostics$residuals, tramo$output$residuals)
 # the envelope's preadjustment$log is set (X-13), the output$initial
 # working-scale SA/irregularity Value rows (SEATS). No JVM, no tolerance, no
 # restatement -- the working-scale inputs are themselves derived bit-exactly,
-# so the bit-for-bit identity survives the scale change.
+# so the bit-for-bit identity survives the scale change. [2026-11-29, rkalos
+# 0.1.0.9041: the X-13 attach reads the RAW D11/D13 observation slice, not
+# the delivered components; the two X-13 identities below stay EXACTLY as
+# written because auto (rsa3) and stock (rsa0) are outlier-free fits where
+# the slice IS the delivered component, bit for bit -- the structural
+# zero-delta is pinned right after the loop, and the rsa2c block after it
+# proves the attach no longer reads the delivered finals where they differ.]
 x13_working_tests <- function(obj) {
   sa <- obj$result$components$sa
   ir <- obj$result$components$i
@@ -119,6 +153,28 @@ x13_working_tests <- function(obj) {
     if (log_fit) log(as.numeric(sa)) else as.numeric(sa),
     if (log_fit) log(as.numeric(ir)) else as.numeric(ir),
     as.integer(stats::start(sa)[1L]), as.integer(stats::start(sa)[2L]))
+}
+# The 0.1.0.9041 reference-convention input, read straight off the DELIVERED
+# envelope (the m31 dossier's selection, the rkalos .x13_td_components rule
+# transcribed independently here): the observation-span slice of the RAW
+# results$d11 / results$d13 tables, calendar-anchored via the stamped tsp and
+# the effective_backcast echo -- never head(n) -- as un-logged doubles, plus
+# the fit's own working-scale witness.
+x13_raw_td_input <- function(obj) {
+  tab <- obj$output$results
+  obs <- obj$output$finalSA
+  stopifnot(!is.null(tab$d11), !is.null(tab$d13), !is.null(obs))
+  n <- length(obs)
+  f <- stats::frequency(obs)
+  back <- obj$output$effective_backcast
+  if (is.null(back)) back <- 0L # the restricted route: zero horizons by contract
+  off11 <- round((stats::tsp(obs)[1] - stats::tsp(tab$d11)[1]) * f)
+  off13 <- round((stats::tsp(obs)[1] - stats::tsp(tab$d13)[1]) * f)
+  stopifnot(off11 == back, off13 == back, back + n <= length(tab$d11),
+            back + n <= length(tab$d13))
+  list(sa = as.numeric(tab$d11)[seq.int(back + 1L, back + n)],
+       irregular = as.numeric(tab$d13)[seq.int(back + 1L, back + n)],
+       log = isTRUE(obj$output$preadjustment$log))
 }
 seats_initial_tests <- function(obj) {
   row <- function(cmp) obj$output$initial[obj$output$initial$information == "Value" &
@@ -136,6 +192,76 @@ for (obj in list(auto, stock)) {
 ref_t <- seats_initial_tests(tramo)
 expect_identical(tramo$output$diagnostics$td.ftest.sa, ref_t[["td-sa-all"]])
 expect_identical(tramo$output$diagnostics$td.ftest.i, ref_t[["td-i-all"]])
+# Structural zero-delta witnesses (2026-11-29, rkalos 9041): on BOTH
+# outlier-free fits above the reference-convention slice IS the delivered
+# component, bit for bit (nothing folds back), so the 9040-era identities
+# above carry over with every word unchanged -- the calendar-free td pins
+# stay verbatim BY PROOF, not by silence.
+for (obj in list(auto, stock)) {
+  rd0 <- x13_raw_td_input(obj)
+  expect_identical(rd0$sa, as.numeric(obj$output$finalSA))
+  expect_identical(rd0$irregular, as.numeric(obj$output$finalIrregular))
+}
+
+# --- rsa2c: the outlier-fold discriminating template (m30 OPEN finding) -----
+# CLOSED (2026-11-29). The m30 OPEN finding (rsa2c td.ftest sa value/p apart
+# by 1.0391/0.6854, i by 0.4939/0.3778; IMPLEMENTATION_STATUS.md entry
+# 'rsa1 / rsa2 master-vs-branch re-measurement (2026-11-29, m30 slice)',
+# commit bc257da) is attributed by the m31 dossier to the INPUT SERIES the
+# pre-9041 attach handed the shared machine -- the delivered finals with the
+# fitted-outlier fold-back -- instead of the reference's own input, X-11's
+# RAW final tables over the observed domain. rkalos 0.1.0.9041 (eb19829)
+# selects the RAW slice; the DEFECT words the superseded convention produced
+# here retire below as POSITIVE assertions (the fold stays live and still
+# moves the machine exactly that far, which is what keeps every word here
+# non-vacuous). The live-JVM arms ride in the guarded block further down;
+# the words below are live-recorded (probe-capture log, m31-p3tdfix).
+rd2c <- x13_raw_td_input(fit2c)
+td2c <- fit2c$output$diagnostics
+expect_true(rd2c$log, info = "rsa2c is estimated on the log scale")
+# Structural witness of the fold: one point per component, observation 29,
+# by exactly the AO(1951-05-01) log contribution (m31 dossier section 4).
+expect_identical(which(rd2c$sa != as.numeric(fit2c$output$finalSA)), 29L,
+                 info = "the AO(1951-05-01) folds at observation 29 of the delivered sa")
+expect_identical(which(rd2c$irregular != as.numeric(fit2c$output$finalIrregular)), 29L,
+                 info = "the AO(1951-05-01) folds at observation 29 of the delivered irregular")
+expect_true(abs(log(rd2c$sa[29]) - log(as.numeric(fit2c$output$finalSA)[29]) +
+                0.10015618899535607) < 1e-12,
+            info = "the fold at observation 29 is the measured AO log contribution")
+# Wiring: the attach equals the primitive on the RAW slice, bit for bit.
+ref2c <- rkalos::native_residual_trading_days_tests(log(rd2c$sa),
+          log(rd2c$irregular), 1949L, 1L)
+expect_identical(td2c$td.ftest.sa[c("value", "pvalue")], ref2c[["td-sa-all"]],
+                 info = "rsa2c td.ftest.sa wiring identical to the primitive on the RAW slice")
+expect_identical(td2c$td.ftest.i[c("value", "pvalue")], ref2c[["td-i-all"]],
+                 info = "rsa2c td.ftest.i wiring identical to the primitive on the RAW slice")
+# CLASS-2 TUPLE pins (live-recorded words, budget = headroom over the
+# measured cross-lane zero -- serial == OMP on this lane, cf. the rkalos
+# 9041 suite certifying the same input bit-identical across lanes):
+expect_true(abs(td2c$td.ftest.sa$value - 1.3898107886997033) <=
+              1e-12 * (1 + 1.3898107886997033), info = "rsa2c td-sa F tuple")
+expect_true(abs(td2c$td.ftest.sa$pvalue - 0.22304479360698168) <=
+              1e-12 * (1 + 0.22304479360698168), info = "rsa2c td-sa p tuple")
+expect_true(abs(td2c$td.ftest.i$value - 0.91624132500260125) <=
+              1e-12 * (1 + 0.91624132500260125), info = "rsa2c td-i F tuple")
+expect_true(abs(td2c$td.ftest.i$pvalue - 0.48535056939981425) <=
+              1e-12 * (1 + 0.48535056939981425), info = "rsa2c td-i p tuple")
+# Retired defect words as POSITIVE assertions (fix citation: rkalos eb19829,
+# m31 dossier; never deleted into silence): replaying the SUPERSEDED
+# delivered-finals input still reproduces the defect bit for bit on this
+# machine, and the published attach words sit the whole order-one gap away
+# from them (the m30 gaps 1.0391 / 0.4939 were exactly this distance).
+old2c <- rkalos::native_residual_trading_days_tests(
+  log(as.numeric(fit2c$output$finalSA)), log(as.numeric(fit2c$output$finalIrregular)),
+  1949L, 1L)
+expect_identical(old2c[["td-sa-all"]]$value, 0.35075430246518402,
+                 info = "the superseded delivered-finals input still lands the defect sa word")
+expect_identical(old2c[["td-i-all"]]$value, 0.42233068738463631,
+                 info = "the superseded delivered-finals input still lands the defect i word")
+expect_true(abs(td2c$td.ftest.sa$value - 0.35075430246518402) > 0.1,
+            info = "the fixed attach is not the defect-class sa word")
+expect_true(abs(td2c$td.ftest.i$value - 0.42233068738463631) > 0.1,
+            info = "the fixed attach is not the defect-class i word")
 
 # --- metric resolution and presentation for the published td fields -------
 for (obj in list(auto, stock, tramo)) {
@@ -205,23 +331,64 @@ expect_true(m_auto$normality$status %in% c("Severe", "Bad", "Uncertain", "Good")
 expect_true(m_auto$independence$status %in% c("Severe", "Bad", "Uncertain", "Good"))
 
 # --- honest edges ----------------------------------------------------------
-# Fail-soft route: the restricted fit in pseudo_additive mode drives the
-# quick/noout pseudo_additive D8 request whose zero-composition outcome
-# legitimately lacks the td fields (documented in the rkalos ledger). The
-# columns stay Undefined -- no crash, no fabricated value.
+# [2026-11-29: the eight absence arms this block carried under rkalos 9040
+# (td fields absent, availability "missing", status/column "Undefined", QR and
+# dashboard NA) were the fail-soft witness of the SUPERSEDED delivered-finals
+# input: the 'quick' pseudo_additive request publishes an identically-zero
+# DELIVERED composition, the pre-9041 attach read exactly that, and the
+# machine declined. rkalos 0.1.0.9041 (commit eb19829, per the m31 dossier)
+# reads the reference's RAW D11/D13 tables, a real decomposition
+# even where the delivered composition collapsed, so the fields now COMPUTE
+# and every retired arm is replaced by its positive counterpart below, with
+# the words live-recorded on the 9041 lane (probe-capture log). The
+# plotResiduals() refusal edge (no residual bundle) is a different surface
+# and stays unchanged.]
 deg <- perX13(AirPassengers, "restricted", backend = "native",
               speclist = list(mode = "pseudo_additive", log = FALSE,
                               seasonal = rep("s3x3", 12L), trend_length = 13L))
 deg$run()
-expect_false("td.ftest.sa" %in% names(deg$output$diagnostics))
-expect_false("td.ftest.sa" %in% names(deg$result$diagnostics))
+expect_true("td.ftest.sa" %in% names(deg$output$diagnostics),
+            info = "the RAW-table input is testable even where the delivered composition collapsed")
+expect_true("td.ftest.sa" %in% names(deg$result$diagnostics))
+expect_true("td.ftest.i" %in% names(deg$output$diagnostics))
+expect_true(all(as.numeric(deg$output$finalSA) == 0) &&
+              all(as.numeric(deg$output$finalIrregular) == 0),
+            info = "the route still publishes the collapsed additive composition")
+# Wiring: still exactly the primitive on the reference-convention input
+# (levels here -- the fit's preadjustment log flag is FALSE).
+rd_deg <- x13_raw_td_input(deg)
+ref_deg <- rkalos::native_residual_trading_days_tests(rd_deg$sa, rd_deg$irregular,
+            as.integer(stats::start(deg$output$finalSA)[1L]),
+            as.integer(stats::start(deg$output$finalSA)[2L]))
+expect_identical(deg$output$diagnostics$td.ftest.sa[c("value", "pvalue")],
+                 ref_deg[["td-sa-all"]],
+                 info = "zero-composition td.ftest.sa wiring identical to the primitive on the RAW slice")
+expect_identical(deg$output$diagnostics$td.ftest.i[c("value", "pvalue")],
+                 ref_deg[["td-i-all"]],
+                 info = "zero-composition td.ftest.i wiring identical to the primitive on the RAW slice")
+# Captured words of this corner (live-recorded on the 9041 lane):
+expect_true(abs(deg$output$diagnostics$td.ftest.sa$value - 3.7271401952117116) <=
+              1e-12 * (1 + 3.7271401952117116), info = "zero-composition td-sa F tuple")
+expect_true(abs(deg$output$diagnostics$td.ftest.sa$pvalue - 0.0018323733135097459) <=
+              1e-12 * (1 + 0.0018323733135097459), info = "zero-composition td-sa p tuple")
+expect_true(abs(deg$output$diagnostics$td.ftest.i$value - 2.445666006229994) <=
+              1e-12 * (1 + 2.445666006229994), info = "zero-composition td-i F tuple")
+expect_true(abs(deg$output$diagnostics$td.ftest.i$pvalue - 0.028140083719929682) <=
+              1e-12 * (1 + 0.028140083719929682), info = "zero-composition td-i p tuple")
 m_deg <- persephone3:::diagnostic_metrics(deg)
-expect_identical(m_deg$td_sa_f$availability, "missing")
-expect_true(is.na(m_deg$td_sa_f$pvalue) && is.na(m_deg$td_sa_f$statistic))
-expect_identical(m_deg$td_sa_f$status, "Undefined")
-expect_identical(deg$diagnosticsTable()$fTestSA_td, "Undefined")
-expect_identical(deg$generateQrTable()[["Residual.TD.Effect"]], NA_character_)
-expect_true(is.na(persephone3:::diagnostic_dashboard_values(deg)$p_residual_td))
+expect_identical(m_deg$td_sa_f$availability, "available")
+expect_true(is.finite(m_deg$td_sa_f$pvalue) && is.finite(m_deg$td_sa_f$statistic))
+expect_true(m_deg$td_sa_f$status %in% c("Severe", "Bad", "Uncertain", "Good"))
+expect_identical(deg$diagnosticsTable()$fTestSA_td, m_deg$td_sa_f$status)
+expect_identical(deg$generateQrTable()[["Residual.TD.Effect"]],
+                 if (m_deg$td_sa_f$pvalue < 0.05) "Yes" else "No")
+expect_identical(deg$generateQrTable()[["Residual.TD.Effect"]], "Yes")
+expect_identical(persephone3:::diagnostic_dashboard_values(deg)$p_residual_td,
+                 m_deg$td_sa_f$pvalue)
+# the -last variants stay honestly missing (the primitive publishes the
+# shared -all/-last value under the -all keys only).
+expect_identical(m_deg$td_sa_last$availability, "missing")
+expect_identical(m_deg$td_i_last$availability, "missing")
 # refusal semantics: a native fit that lacks residuals still refuses.
 fixed <- perX13(AirPassengers, "restricted", backend = "native",
                 speclist = list(seasonal = rep("s3x3", 12L), trend_length = 13L))
@@ -389,6 +556,58 @@ if (requireNamespace("rjd3x13", quietly = TRUE) &&
       abs(auto$output$diagnostics$td.ftest.sa$value - ud3d[["diagnostics.td-sa-all"]]$value),
       2e-8 * (1 + ud3d[["diagnostics.td-sa-all"]]$value),
       abs(auto$output$diagnostics$td.ftest.i$value - ud3d[["diagnostics.td-i-all"]]$value)))
+
+  # --- rsa2c: the outlier-fold template vs the live JVM (m30 OPEN closure) ---
+  # CLOSED (2026-11-29, rkalos 9041/eb19829; native-side wiring, fold witness
+  # and tuple pins live unguarded above). The rsa2c X-11 spec runs WITHOUT a
+  # forecast extension, so -- unlike the rsa3 default-class block above -- the
+  # JVM's own td words move only 8.6e-10 (sa F) / 3.78e-09 (i F) between the
+  # two math domains (measured probe pair: bridge 1.3898108243501468 /
+  # 0.2230447794069747 and 0.9162413250026421 / 0.48535056939978694,
+  # bit-for-bit the published reference and the m31/m32 capture domain;
+  # default 1.3898108252125576 / 0.22304477906346459 and 0.91624132122533242 /
+  # 0.48535057208251409). The margins below are therefore the m31-class
+  # BRIDGE-domain input-conditioning margins (sa F 3.57e-08 / sa p 1.42e-08
+  # at the published words -- the rkalos 9041 suite pins those against its
+  # stored capture at 4e-08 / 1.5e-08) plus this block's live DEFAULT-domain
+  # JVM movement, MEASURED here at 3.65e-08 / 1.45e-08 / 3.78e-09 / 2.68e-09
+  # -- class-2 tuples with ~10% headroom, NOT the 2e-8 convention floor.
+  jd2c <- perX13(AirPassengers, "rsa2c", backend = "rjd3")
+  jd2c$run()
+  ud2c <- jd2c$output$user_defined
+  mn2c <- persephone3:::diagnostic_metrics(fit2c)
+  mj2c <- persephone3:::diagnostic_metrics(jd2c)
+  for (key in c("td_sa_all", "td_sa_f", "td_i_all")) {
+    expect_true(near(mn2c[[key]]$statistic, mj2c[[key]]$statistic),
+                info = paste0("rsa2c ", key, " statistic"))
+    expect_true(near(mn2c[[key]]$pvalue, mj2c[[key]]$pvalue),
+                info = paste0("rsa2c ", key, " pvalue"))
+  }
+  expect_true(abs(td2c$td.ftest.sa$value - ud2c[["diagnostics.td-sa-all"]]$value) <= 4e-8,
+              info = "rsa2c td-sa F within the measured JVM class margin")
+  expect_true(abs(td2c$td.ftest.sa$pvalue - ud2c[["diagnostics.td-sa-all"]]$pvalue) <= 1.6e-8,
+              info = "rsa2c td-sa p within the measured JVM class margin")
+  expect_true(abs(td2c$td.ftest.i$value - ud2c[["diagnostics.td-i-all"]]$value) <= 4.2e-9,
+              info = "rsa2c td-i F within the measured JVM class margin")
+  expect_true(abs(td2c$td.ftest.i$pvalue - ud2c[["diagnostics.td-i-all"]]$pvalue) <= 3.1e-9,
+              info = "rsa2c td-i p within the measured JVM class margin")
+  # Both lanes classify the TD effect the same way at 0.05 -- and the fix
+  # moves the native p from 0.908 (defect input) to 0.223 without crossing
+  # the gate, the display-semantics statement of the m31 dossier.
+  expect_identical(fit2c$generateQrTable()[["Residual.TD.Effect"]],
+                   jd2c$generateQrTable()[["Residual.TD.Effect"]])
+  expect_identical(jd2c$generateQrTable()[["Residual.TD.Effect"]], "No")
+  message(sprintf(paste0("rsa2c td.ftest JVM parity (live default domain): ",
+      "native sa %.16f / %.17g | jvm sa %.16f / %.17g |d| %.3g / %.3g; ",
+      "native i %.17g / %.17g | jvm i %.17g / %.17g |d| %.3g / %.3g"),
+      td2c$td.ftest.sa$value, td2c$td.ftest.sa$pvalue,
+      ud2c[["diagnostics.td-sa-all"]]$value, ud2c[["diagnostics.td-sa-all"]]$pvalue,
+      abs(td2c$td.ftest.sa$value - ud2c[["diagnostics.td-sa-all"]]$value),
+      abs(td2c$td.ftest.sa$pvalue - ud2c[["diagnostics.td-sa-all"]]$pvalue),
+      td2c$td.ftest.i$value, td2c$td.ftest.i$pvalue,
+      ud2c[["diagnostics.td-i-all"]]$value, ud2c[["diagnostics.td-i-all"]]$pvalue,
+      abs(td2c$td.ftest.i$value - ud2c[["diagnostics.td-i-all"]]$value),
+      abs(td2c$td.ftest.i$pvalue - ud2c[["diagnostics.td-i-all"]]$pvalue)))
 
   # TRAMO-SEATS: the reference field reads
   # SeatsResults.getInitialComponents() (SA and Irregular, Value), which rjd3
