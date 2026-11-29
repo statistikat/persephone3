@@ -825,6 +825,18 @@ relaxed):
   absent surfaces; slice briefs P4 (X-11 monitoring statistics) and P5
   (automatic-lane forecast standard errors, wrapper consumer-ready at
   `R/forecasts.R`) were filed to the roadmap.
+* (2026-11-29, re-measurement: origin/master `6a8cd78` bridge-math domain
+  vs `rkalos_backend` `2df4319` + rkalos 0.1.0.9040, core `3d49bcd`) the
+  preceding bullet's three surfaces have since been published natively and
+  the gap closed at their measured parity classes: `i_f` bit-identical
+  (`3ff0…`/`+0.0` words), `y_ef` worst 3.13e-13 (within its ratified
+  1e-12 tier), and the M-stat battery worst abs 5.16e-15 with worst rel
+  1.27e-14 at m10/m11 — a NEW comparison surface recorded here as its own
+  ulp-absolute class (m3/m4 bit-exact, grades equal); the class-1
+  '<= 1e-14 rel' wording above predates the battery's publication and
+  neither covers nor governs it, and no recorded budget is relaxed or
+  extended. Re-measurement found no movement in any previously recorded
+  field; full table at `tmp_opencode/m29-rsa3check/m29-rsa3check-REPORT.md`.
 
 ## Scratch evidence disposition (2026-11-25)
 
