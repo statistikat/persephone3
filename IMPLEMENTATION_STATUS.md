@@ -1,7 +1,175 @@
 # Persephone implementation status and next-work plan
 
-Updated: **2026-11-28**. The repository split is integrated on
+Updated: **2026-11-29**. The repository split is integrated on
 `rkalos_backend`. **rkalos is a required dependency**.
+
+## The recorded points$i consumer gap closes: the native forecast contract carries the published irregular forecast as a pure pass-through (2026-11-29, m26-p3pointsi consumer lane)
+
+Maintainer authorization (quoted, slice brief of 2026-11-29, "continue with
+the queued optimal items"): close the CONSUMER gap recorded honestly by the
+M15 round — "the core+backend carry the irregular-forecast pair
+`irregular_forecast(status, values)` on the envelope, but the WRAPPER's public
+result slot `points$i` stays NULL (it was not flipped from its honesty-pin)" —
+"so native results mirror the JVM's public surface — converting the recorded
+gap into capability, with honesty-pin discipline". Consumer lane
+`tmp_opencode/m26-p3pointsi`.
+
+Backend qualification (FRESH GitHub-chain install into an m26-owned lane, per
+the brief; the shared m25 libraries were consumed strictly READ-ONLY):
+`git ls-remote` witness 2026-11-29 `origin/main =
+f12159ebe3c8af81b44b107471cada5bcfcc818c`; `git merge-base --is-ancestor
+41e8514 f12159e` TRUE — the DESCRIPTION `Remotes` pin `41e8514` is NOW
+REACHABLE on GitHub (the push dependency disclosed by the m25 entry is
+DISCHARGED), and the `f12159e` tree equals the pinned tree (`git diff --stat`
+between them is empty; the merge commit restored the certified tree). Fresh
+clone of `https://github.com/statistikat/rkalos` at the pin -> tarball
+sha256 `d7ad43bc7bb6239eb46568ee73ce0239939aed5c72ba5437e53c6b9d44b99cff` ->
+TRANSPLANT gate `TRANSPLANT-IDENTICAL fail=0` (paths=14) -> lane install
+(nice -n 10, `MAKEFLAGS=-j4`, sibling lanes concurrent, loadavg-bracketed).
+Lane probe: rkalos `0.1.0.9039`, core `27db83f5399bad73b2c756ccec7459ed769bae3a`,
+`identical(capabilities(), m25-lane capabilities)` TRUE — zero advertise bit.
+Binary continuity: the rebuilt `rkalos.so` sha differs from the certified m25
+lane's (compiler-embedded build paths — expected); the NUMERICAL continuity
+is proven behaviorally by the movers audit below (every non-mover file
+byte-identical in counts, zero fails).
+
+HOST DISCLOSURE (2026-11-29): reference R library relocated
+`/data/home/R -> /data/home/kowa/R` mid-round (parent notice, live-verified:
+the old path no longer exists; the new one carries rjd3*/rJava). All JVM /
+oracle-lane seedings use `/data/home/kowa/R/x86_64-pc-linux-gnu-library/4.5`.
+The only transcript ever pointed at the old path was the FIRST JVM-probe
+attempt, which died in `pkgload::load_imports` BEFORE loading any package —
+no data was consumed there; every retained probe, parity and trio transcript
+uses the relocated library.
+
+Live enumeration (all sites at 72e6e46; full table in
+`m26-p3pointsi-ledger-draft.md`): the suppression was ONE wrapper point —
+`R/forecasts.R native_automatic_forecasts` (no `i` in `points`; reason string
+"The fit supplies no final irregular forecast table."). The JVM route
+(`forecasts_from_output`) maps `user_defined$i_f` by component name. The
+effects chart (`fitted_plot_series` -> `plotSeasIrrCal`) is the only consumer
+whose surface moves (audited: main chart, spectrum, hierarchical, hchart,
+summary, QR/dashboard modules key by explicit names or ignore the field; the
+TRAMO and restricted routes build their own contracts). Gap pins:
+`test-native-x13-iforecast.R:76-79`; consequential chart arms
+`test-native-charts.R:63-94`; the `test-parity.R`/`test-native-forecasts.R`
+M15 pins were confirmed to pin the ENVELOPE pair (STAY verbatim);
+`test-parity.R`'s availability all-available arm had EXCLUDED `i_f`;
+`tools/verify-{nojava,lifecycle}.R` carry NO i_f pin (re-verified); the
+fixture `requested-outputs.csv` `i_f` row records the USERDEFINED-REQUEST
+passthrough (still `not_implemented` — the native route serves the pair
+AUTOMATICALLY, never by request; kept verbatim). Docs: roxygen `Forecasts`
+section + hand-synced `man/persephone.Rd` (the only Rd with the section),
+NEWS; the M15 gap rows carry dated closure POINTERS (not deleted).
+
+Live reads (probes `m26-p3pointsi-probe-{native,after,jvm,parity}.log`;
+bridge flags `-XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_dexp
+-XX:DisableIntrinsic=_dlog`, JAVA_HOME 21, space-separated): the reference
+public surface is `identical(points$i, user_defined$i_f)` — a dim-less ts on
+the D12a tsp `(1961, 1961.9166666666667, 12)`, twelve words
+`3ff0000000000000`, SE row `not_provided`, scales `factor`, and the reference
+effects chart has always served `s,i,cal,s_f,i_f,cal_f`. Status mapping,
+live-probed, never guessed: `available` -> values on the D12a domain;
+`no_requested_predictions` (zero horizon) -> the JVM keeps the WHOLE contract
+NULL and publishes NO `user_defined$i_f` at all (x11.fcasts = 0 live read) —
+native already answered identically, and does unchanged (the early NULL return
+means the slot is never reachable at zero horizon); refusal/21-I -> the JVM
+has no product-level refusal analog on the qualified routes (the native core
+gate returns status `unsupported:... (21-I)` with NO pair and no fit product;
+the wrapper spec wall refuses calendar updates with the recorded verbatim
+message), so refusal maps to slot-absent — never a fabricated series. The
+defensive non-available pair status maps to a reason string.
+
+Wrapper (`R/forecasts.R`): on `status == "available"` the pair's numeric
+vector is dated by `attributes(points$i) <- list(tsp = tsp(tables$d12a),
+class = "ts")` — the SAME attribute form the rkalos boundary uses for its
+dated tables (dim-less ts, which the contract validator requires and which
+the jvm slot also carries). PASS-THROUGH WITNESS (bit tier, live): on the
+automatic lane `identical(as.numeric(slot), as.numeric(pair$values))` and
+`identical(hexof(slot), hexof(pair$values))` TRUE — twelve
+`3ff0000000000000` (frozen M15 recording, log fit); the stock estimated
+`rsa0` lane carries twelve `0000000000000000` (+0.0 sign witness, same
+provenance); the admitted `rsa4` slot travels with the fit; the other five
+contract points stay identical to the dated tables; serialize round-trip and
+`identical(fc, result$forecasts)` TRUE. Admissibility PARITY VERDICT:
+full-object `identical()` of the native slot vs the LIVE jvm slot at BOTH
+qualified parity sites (default horizon AND fcasts=6/bcasts=3,
+`m26-p3pointsi-probe-parity.log`) — the constant words, tsp and dim-less ts
+shape agree bit-for-bit; the guarded parity arm in `test-native-forecasts.R`
+runs this identity in the bridge pass. No recomputation, no tolerance moved.
+
+Per-site pin retirement (old -> new; honesty arms retire into positive
+assertions, nothing deleted into silence):
+
+| site | old | new |
+|---|---|---|
+| `test-native-x13-iforecast.R` wrapper block | `expect_null(auto$forecasts$points$i)` + `avail[["i_f"]] == "unavailable"` | 8 positive arms (ts shape + dim-less, D12a tsp, BIT hex of the frozen 1.0 words, pass-through identity to the envelope pair, contract availability row + empty reason, envelope `i_f` row `available`) + the estimated-slot `+0.0` hex sign pin |
+| `test-native-x13-iforecast.R` narratives | "stays honestly unprovided" header, "consumer gap recorded honestly" block | closure narratives with probe provenance (retired premise quoted in place) |
+| `test-native-forecasts.R` | (M15 envelope-pair pins STAY) | + ts/BIT/D12a-tsp slot arms; the guarded bridge parity block now requests `i_f` and pins `expect_identical(fc$points$i, ref$user_defined$i_f)` (FULL-OBJECT BIT identity — constants) |
+| `test-parity.R` | M15 envelope pins STAY; `avail` all-available arm excluded `i_f` | +3 arms: slot present, slot words == pair words bit-for-bit, D12a tsp; `i_f` JOINS the all-available set (dated retirement comment) |
+| `test-native-charts.R` effects block | `fc_labels` = 2 series; dygraph extensions `data[[5]]/[[6]]`; `hc_effects[4:5]` lengths `c(12,12)` | 3 extensions `s_f,i_f,cal_f` (the reference lane's long-standing surface, live-read); `data[[5]]..[[7]]` with the i_f readback bit-exactly equal to the contract slot; `hc_effects[4:6]` lengths `rep(12,3)` |
+| roxygen + `man/persephone.Rd` | generic contract sentence (untrue for native `i` until now) | dated native `i` documentation (pass-through placeholder, never recomputed) |
+| `IMPLEMENTATION_STATUS.md` M15 rows | "the WRAPPER consumption is a separate future landing"; "wrapper product arm's honest state (slot NULL...)" | dated closure POINTERS appended in place (rows kept verbatim) |
+
+Trio (wired tree; fresh GitHub-chain lane; single-thread native;
+`nice -n 10`; loadavg START 11.54 -> lane exits 9.81/7.22/7.52; per-file logs
+`out/{native,passA,passB}-final.log`; harness = m25 `run-trio.R` copied
+verbatim incl. the `startup.timeout` 200 s formals override RECORDED by the
+72e6e46-era ledger ("the dashboard files run under a harness-only
+startup.timeout formals override (200 s, applied identically to both sides of
+the movers audit)" — no product-code edit; the dashboard rows
+native-dashboard 19/0 and test-dashboard 43/0 are byte-identical to the
+certified rows):
+
+| lane | 72e6e46-era certified | m26 FINAL (wired) |
+|---|---|---|
+| native | 20 files / 4633 / fail 0 | 20 / 4644 / fail 0 |
+| pass A | 42 / 6693 / fail 0 | 42 / 6707 / fail 0 |
+| pass B | 6 / 5849 / fail 0 | 6 / 5853 / fail 0 |
+
+Movers audit (`m26-p3pointsi-compare-trio.py` vs the certified
+`m25-p3admit/out/*-final.log`): movers = EXACTLY the authorized edit set,
+ZERO extras — native {charts 96->97, forecasts 71->74, iforecast 40->47}
+(17 identical tuples); pass A {same three + parity 420->423} (38 identical);
+pass B {forecasts 87->91: the 3 unconditional slot arms + the 1 guarded
+full-object parity arm} (5 identical). SUPERSESSION: this m26 trio is the new
+certified baseline; the m25 trio is superseded by
+`m26-p3pointsi/out/{native,passA,passB}-final.log`.
+
+Verifies (isolated Java-free union libraries, 471 entries, six forbidden
+packages absent, empty-profile isolation as the m25 entry documents; base =
+`git archive 72e6e46` -> `base-tree`, final = the wired working tree; base
+and final both ran the INSTALLED package): `verify-nojava --native` exit 0
+BOTH eras, 3 PASS lines each, transcripts BYTE-IDENTICAL base->final (both
+`bb83be6858e2094ab052e26ed76d4a824ef97446555778461c9ce539eb6efa89` — the
+verify tools contain no i_f pin, as enumerated);
+`verify-lifecycle` exit 0 BOTH eras, `LIFECYCLE STEPS=41 GAPS=0` both. The
+lifecycle base->final diff is FOUR lines: the isolated-library path name, the
+callr child libPaths echo, the ephemeral launcher port, and the dashboard
+single-panel HTML `157012 -> 157332` bytes — the last one an INTENDED render
+delta: the native effects-chart panel now carries the `i_f` extension series
+(the authorized public-surface change; the reference lane always rendered it).
+Transcripts `out/verify-{nojava,lifecycle}-{base,final}.log`. Verify-lane
+disclosures: the first driver launch used the `R` launcher, which swallowed
+the script path (`ARGUMENT ... __ignored__`) and no-op'd to exit 0 — caught
+by transcript inspection, replaced by `Rscript`, superseded; the first real
+union seeding missed the base-recommended packages (the tools override
+`.Library`), fixed by seeding the R 4.5.1 base library too (471 entries, the
+m25-era 470-class topology), superseded. Neither affected any earlier
+conclusion; both happened inside this slice's scratch.
+
+Wired tree tarball: `m26-p3pointsi/out/tree-final.tar.xz` (archive of the
+tracked files of the wired tree; sha256 recorded in
+`out/tree-final-sha256.txt` and quoted in the landing commit message); the
+changed files are byte-identical to the workspace.
+
+Residuals (recorded, not swept): the effects-chart series-count evolution is
+now certified but NOT separately JVM-pinned in a chart test (the reference
+chart surface was live-read this round; the native-vs-jvm BIT claim lives in
+the forecast-contract parity arm); the defensive pair-status reason string is
+unreachable in 9039 golds (recorded, honest by construction); the dashboard
+HTML byte delta is environment-plus-render (no stable-count pin exists —
+none added).
 
 ## The pinned automatic templates rsa4/rsa5c are admitted to the native automatic backend: the 21-I deferral honesty pins retire as presence pins (2026-11-28, m25-p3admit lane, ruling (c))
 
@@ -179,7 +347,7 @@ JVM, `m15-p3if-feature-native.log` Java-free lane; no invention):
 | user-visible surface | reference lane (rjd3, live read) | native lane (this round) | note |
 |---|---|---|---|
 | i_f series | `user_defined$i_f` — ts over the D12a domain (12 points at 1961-1962 on `rsa3`), every word `3ff0000000000000` = 1.0; `rsa0` answers `0000000000000000` = +0.0 | envelope pair `x$output$irregular_forecast` (`status`, `values`) — the core entry's member names, values bit-identical to the same constant words | envelope fields are never renamed by the wrapper |
-| forecast contract slot | served as `forecasts$points$i`; availability rows `i`/points `available`, field `i_f` `available` | `points$i` stays honestly NULL, field `i_f` stays `"unavailable"` — the WRAPPER consumption is a separate future landing (the 9035 ledger: nothing existing changes) | recorded honestly in the new file; retired pins asserted a missing CORE surface — that premise is gone |
+| forecast contract slot | served as `forecasts$points$i`; availability rows `i`/points `available`, field `i_f` `available` | `points$i` stays honestly NULL, field `i_f` stays `"unavailable"` — the WRAPPER consumption is a separate future landing (the 9035 ledger: nothing existing changes) | recorded honestly in the new file; retired pins asserted a missing CORE surface — that premise is gone. **CLOSED 2026-11-29 (m26-p3pointsi, top entry): the wrapper slot now carries the pair by pass-through; both columns above are the live native state** |
 | status arms | (no separate status node) | `"available"` / `"no_requested_predictions"` (zero horizon, empty vector) verbatim; `"unavailable"` is the entry's defensive arm, never fabricated; refusals carry no pair (21-I verified) | |
 | constant semantics | 1.0 under the JVM DecompositionMode predicate (Multiplicative OR LogAdditive), +0.0 otherwise (Additive, PseudoAdditive) | same predicate, live-verified at this boundary (log_additive → 1.0, pseudo_additive → +0.0, level arm → +0.0) | engine-vs-JVM claim is the core's thirteen-case double-JVM replay (144/144 words BIT, 9035 entry) |
 
@@ -214,7 +382,9 @@ byte pattern pins the +0.0 sign), constant semantics by mode (log_additive
 zero-horizon `"no_requested_predictions"` + empty vector — direct AND through
 the wrapper (`forecasts` stays honestly NULL) —, the wrapper product arm's
 honest state (slot NULL, `i_f` string `"unavailable"`, narrative corrected to
-a CONSUMER gap), refusal absence (21-I core status verbatim, no pair; wrapper
+a CONSUMER gap — **closed 2026-11-29 by the m26-p3pointsi landing: these arms
+retired into the presence/shape/bit-tier positive pins, see the top entry**),
+refusal absence (21-I core status verbatim, no pair; wrapper
 `rsa4` refusal), and the cross-backend note vs the reference constants
 (the reference manufactures 1.0/0.0 verbatim — word-exact, no tolerance).
 

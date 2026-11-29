@@ -1,5 +1,23 @@
 # persephone3 (development version)
 
+* 2026-11-29 (m26 consumer slice): the native forecast contract's irregular
+  slot `$forecasts$points$i` is populated. The published X-13 irregular
+  forecast pair (`irregular_forecast`: `status`, `values`) already travelled
+  on the native fit envelopes (rkalos >= 0.1.0.9035); the wrapper now maps it
+  onto the public slot by pure pass-through -- the entry's words flow
+  untouched, dated only by the finals trend-forecast (D12a) timestamp --
+  mirroring the reference backend, where rjd3 feeds `points$i` from
+  `user_defined$i_f` (the constant placeholder: 1.0 under the JVM
+  DecompositionMode predicate for Multiplicative/LogAdditive fits, +0.0
+  otherwise). The native slot is a dim-less ts identical to the live jvm slot
+  at the qualified parity sites; the zero horizon keeps returning `NULL`
+  (the reference lane shows no `i_f` there either); refusals carry no pair.
+  The effects chart (`plotSeasIrrCal`) consequently gains the irregular
+  forecast extension series on the native automatic lane -- the reference
+  lane's long-standing chart surface. The honesty pins recording the wrapper
+  gap (slot NULL, availability `i_f` `"unavailable"`) retire into presence,
+  shape and bit-tier value assertions; see `IMPLEMENTATION_STATUS.md`.
+
 * 2026-11-28 (21-I stage 3, maintainer ruling (c)): the pinned automatic
   templates `rsa4` and `rsa5c` are admitted to the native automatic backend
   (rkalos >= 0.1.0.9039, core 27db83f; DESCRIPTION Imports/Remotes raised

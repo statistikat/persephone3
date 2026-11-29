@@ -64,6 +64,11 @@ run? If \code{FALSE} (the default), the output will be returned invisibly.
 
 After a successful fit, \verb{$forecasts$points$y} contains original-series
 forecasts; other named components are \code{t}, \code{sa}, \code{s}, \code{i} and \code{cal}.
+On the native X-13 route \code{i} carries the engine's published irregular
+forecast — the constant placeholder the reference backend serves as
+\code{user_defined$i_f} — passed through unchanged onto the finals
+trend-forecast domain for every positive-horizon automatic or estimated
+fit; the wrapper never recomputes it.
 The direct model's same contract is available through \verb{$forecastsDirect}.
 Each field retains its own time domain: a backend may supply fewer calendar
 forecasts or standard errors than original-series forecasts. The contract's

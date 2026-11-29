@@ -47,6 +47,18 @@ expect_identical(length(ifc$values), length(raw$finals$tables$d12a),
                  info = "count equals the D12a-domain count")
 expect_identical(as.numeric(stats::start(raw$finals$tables$d12a)), c(1961, 1),
                  info = "the pair lands on the D12a domain")
+# M26 (2026-11-29, m26-p3pointsi): the pair now also feeds the public slot --
+# points$i is the pass-through of the pair's words, dated by the D12a
+# timestamp (R/forecasts.R; the reference serves the same product as
+# user_defined$i_f). Slot words BIT-identical to the same six live-recorded
+# 1.0 constants, slot domain equal to the trend-forecast domain. Full
+# consumer battery: inst/tinytest/test-native-x13-iforecast.R.
+expect_true(stats::is.ts(fc$points$i), info = "product slot is a ts")
+expect_identical(as.numeric(fc$points$i),
+                 unname(hex_doubles(rep("3ff0000000000000", 6L))),
+                 info = "slot words BIT-identical to the live recording")
+expect_identical(stats::tsp(fc$points$i), tsp(raw$finals$tables$d12a),
+                 info = "the slot is dated on the D12a domain")
 # M13 P5 (rkalos 0.1.0.9033, core 69f83be): the automatic lane publishes the
 # original-series forecast standard errors and the wrapper consumes the
 # envelope pair by name (R/forecasts.R native_automatic_forecasts). Presence
@@ -126,7 +138,7 @@ if (requireNamespace("rjd3x13", quietly = TRUE) &&
     persephone3:::oracle_domain_allows("bridge", "test-native-forecasts.R")) {
   ref <- rjd3x13::x13_fast(AirPassengers,
     spec = rjd3x13::set_x11(rjd3x13::x13_spec("rsa3"), fcasts = 6, bcasts = 3),
-    userdefined = c("y", "s", "cal", paste0(names(expected), "_f")))
+    userdefined = c("y", "s", "cal", "i_f", paste0(names(expected), "_f")))
   for (key in c("y", "s", "cal")) {
     observed <- old$components[[key]]
     reference <- ref$user_defined[[key]]
@@ -141,4 +153,12 @@ if (requireNamespace("rjd3x13", quietly = TRUE) &&
     # The existing application level-series tolerance for AirPassengers.
     expect_true(max(abs(fc$points[[key]] - target)) <= 1e-8)
   }
+  # M26 (2026-11-29): the irregular-forecast slot at BIT tier. The reference
+  # manufactures user_defined$i_f as constants over the D12a domain and the
+  # native route passes the core's constants through untouched (no
+  # transcendental math on either lane), so the parity claim is FULL-OBJECT
+  # identity, not a tolerance -- live-verified in the bridge domain
+  # (tmp_opencode/m26-p3pointsi/m26-p3pointsi-probe-parity.log).
+  expect_identical(fc$points$i, ref$user_defined$i_f,
+                   info = "native points$i is identical to the reference's i_f")
 }

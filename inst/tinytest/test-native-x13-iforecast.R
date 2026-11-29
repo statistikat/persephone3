@@ -9,10 +9,11 @@
 # the same product as the envelope pair "irregular_forecast" under the core
 # entry's own member names (status, values), reachable verbatim on the fit
 # envelope (x$output) and the result's raw echo (result$raw); the wrapper
-# product slot points$i stays honestly unprovided on the native route (the
-# consumption is a separate future landing — the 9035 core ledger: "consumers
-# read it by name and nothing existing changes"; the reference-lane
-# availability shape is i points "available" / field i_f "available"). The
+# product slot points$i carries that pair since the m26-p3pointsi landing
+# (2026-11-29) — the consumer gap recorded by the 9035 round closed as
+# capability, pure pass-through (the entry's words, dated by the D12a
+# timestamp; the reference-lane availability shape is i points "available" /
+# field i_f "available", now reproduced natively). The
 # ENGINE's claim against
 # the JVM lives in the core: the thirteen-case double-JVM panel with BIT
 # claims for all 144 published words (rkalos ledger, 9035 entry). The words
@@ -65,18 +66,40 @@ recorded_rsa0 <- rep(ZERO, 12L)
 expect_identical(hexof(fe$values), recorded_rsa0,
                  info = "estimated words are the core entry, live-recorded (+0.0 sign)")
 expect_identical(as.numeric(fe$values), unname(hex_doubles(recorded_rsa0)))
+expect_identical(hexof(est$forecasts$points$i), recorded_rsa0,
+                 info = "the estimated lane's product slot carries the same +0.0 words")
 
-# --- The wrapper product arm, honestly recorded (retired narrative fixed) ---
-# The i_f-unavailable pins retired with the 9035 landing asserted a MISSING
-# CORE SURFACE. That premise is gone: the core publishes the pair and it lands
-# on both envelopes (pinned above). What remains unprovided is the WRAPPER
-# product slot — the native route has not yet wired points$i (the reference
-# parity slot served by user_defined$i_f on the rjd3 backend, header read);
-# this is a consumer gap, recorded honestly, never fabricated:
-expect_null(auto$forecasts$points$i, info = "wrapper product slot stays unprovided")
+# --- The wrapper product slot: wired, the recorded gap retired to positive --
+# The 9035 round recorded the WRAPPER consumption as an honest gap: slot NULL,
+# field i_f "unavailable" (the arms `expect_null(auto$forecasts$points$i)` and
+# the "unavailable" string, retired here into positive assertions — nothing
+# deleted into silence). native_automatic_forecasts now maps the pair onto the
+# public contract by PURE PASS-THROUGH: the entry's words flow untouched, the
+# numeric vector is only dated by the D12a timestamp (the same attribute form
+# the rkalos boundary uses for its dated tables). The reference shape was read
+# live first (tmp_opencode/m26-p3pointsi/m26-p3pointsi-probe-jvm.log: rjd3
+# serves identical(points$i, user_defined$i_f), a dim-less ts over the D12a
+# tsp), and the native slot is then IDENTICAL to the live jvm slot as a full
+# object at both qualified parity sites (m26-p3pointsi-probe-parity.log —
+# default horizon and fcasts = 6). The constant words are the same frozen
+# live recordings pinned above (1.0 = 3ff0000000000000; provenance M15).
+i_slot <- auto$forecasts$points$i
+expect_true(stats::is.ts(i_slot), info = "product slot is a ts (the reference shape)")
+expect_null(dim(i_slot), info = "dim-less ts, as every contract point is")
+expect_identical(stats::tsp(i_slot), stats::tsp(d12a),
+                 info = "the slot is dated on the D12a domain")
+expect_identical(hexof(i_slot), recorded_auto,
+                 info = "slot words are the frozen 1.0 recording, BIT-exact")
+expect_identical(as.numeric(i_slot), as.numeric(fa$values),
+                 info = "pass-through: the slot's words are the envelope pair's words")
+fc_avail <- auto$forecasts$availability
+expect_identical(fc_avail$points[fc_avail$component == "i"], "available",
+                 info = "the contract availability tracks the product slot")
+expect_identical(fc_avail$point_reason[fc_avail$component == "i"], "",
+                 info = "the retired 'no irregular forecast table' reason is gone")
 avail <- stats::setNames(auto$result$availability$state, auto$result$availability$field)
-expect_identical(avail[["i_f"]], "unavailable",
-                 info = "the product availability string tracks the product slot")
+expect_identical(avail[["i_f"]], "available",
+                 info = "the product availability string now reads available")
 
 # --- Constant semantics by mode, recorded live on the automatic lane --------
 rsa3_direct <- function(...) {
@@ -124,6 +147,9 @@ expect_identical(zero$irregular_forecast$status, "no_requested_predictions")
 expect_identical(zero$irregular_forecast$values, numeric())
 # ... and stays verbatim through the wrapper (the product contract honestly
 # carries no forecasts for a zero horizon; the pair answer is the engine's).
+# The reference lane agrees at the product level (live read 2026-11-29,
+# m26-p3pointsi-probe-jvm.log: rjd3 with x11.fcasts = 0 keeps forecasts NULL
+# and publishes NO user_defined$i_f at all — there is no slot to populate).
 zw <- perX13(AirPassengers, "rsa3", backend = "native")
 zw$run()
 zw$updateParams(forecast = 0L)

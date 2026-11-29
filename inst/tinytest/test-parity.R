@@ -628,6 +628,18 @@ local({
   expect_identical(length(ifc_auto$values),
                    length(res$raw$finals$tables$d12a),
                    info = "count equals the D12a-domain count")
+  # M26 (2026-11-29, m26-p3pointsi): the recorded consumer gap closed -- the
+  # public slot now carries the pair by pure pass-through (R/forecasts.R:
+  # the entry's words, dated by the D12a timestamp; nothing recomputed).
+  # Witness: the slot's as.numeric words are the envelope pair's words
+  # bit-for-bit, on the D12a domain; consumer battery and retired pins:
+  # inst/tinytest/test-native-x13-iforecast.R.
+  expect_true(!is.null(fc_auto$points$i), info = "product slot populated natively")
+  expect_identical(as.numeric(fc_auto$points$i), as.numeric(ifc_auto$values),
+                   info = "the slot's words are the envelope pair's words, bit-for-bit")
+  expect_identical(stats::tsp(fc_auto$points$i),
+                   stats::tsp(res$raw$finals$tables$d12a),
+                   info = "the slot is dated on the D12a domain")
   # M13 P5 (2026-11-28): the automatic lane's y SE is available. Presence
   # pins only — no SE numerics hand-pinned here: the core entry replays 144
   # predictions against the dual-JVM evidence at <= 1e-12 relative (worst
@@ -642,13 +654,16 @@ local({
   expect_true(all(fc_auto$availability$standard_errors[fc_auto$availability$component != "y"] ==
                     "unavailable"))
   avail <- stats::setNames(res$availability$state, res$availability$field)
+  # M26 (2026-11-29): "i_f" joins the all-available set -- the wrapper slot
+  # populates, so the field row tracks it (retires the field's "unavailable"
+  # state recorded by the M15 round).
   expect_true(all(avail[c("y", "t", "sa", "i", "s", "cal", "y_f", "t_f",
-                          "sa_f", "s_f", "cal_f")] == "available"))
+                          "sa_f", "s_f", "i_f", "cal_f")] == "available"))
   expect_identical(avail[["y_ef"]], "available")
   # M15: status verbatim (retires the former availability arm
   # expect_identical(avail[["i_f"]], "unavailable") -- the "no core surface"
-  # premise is gone; the wrapper PRODUCT slot's honest state now travels in
-  # test-native-x13-iforecast.R).
+  # premise is gone; the wrapper PRODUCT slot's recorded consumer gap closed
+  # with the M26 landing above and in test-native-x13-iforecast.R).
   expect_identical(ifc_auto$status, "available", info = "i_f status verbatim")
   sa <- res$components$sa
   expect_identical(as.integer(stats::frequency(sa)), 12L)

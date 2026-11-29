@@ -63,9 +63,14 @@ for (obj in list(fixed, automatic)) {
   effects <- plotSeasIrrCal(obj, plotEngine = "dygraph", annualComparison = 1L)
   labels <- c("Seasonal Component", "Irregular Component", "Calendar Effects")
   # With the automatic lane's default forecast horizon the effects chart adds
-  # the two forecast extension series (seasonal, calendar) and extends the
-  # dygraph axis; the fixed route keeps the observed-only chart.
-  fc_labels <- c("Forecasts Seasonal Comp.", "Forecasts Calendar Eff.")
+  # the forecast extension series and extends the dygraph axis; the fixed
+  # route keeps the observed-only chart. M26 (2026-11-29): the irregular
+  # forecast joins the extensions once points$i populates, bringing the
+  # native chart to the reference lane's long-standing surface (live read:
+  # rjd3 serves the effect series s,i,cal,s_f,i_f,cal_f --
+  # tmp_opencode/m26-p3pointsi/m26-p3pointsi-probe-jvm.log).
+  fc_labels <- c("Forecasts Seasonal Comp.", "Forecasts Irregular Comp.",
+                 "Forecasts Calendar Eff.")
   is_auto <- identical(obj, automatic)
   expect_identical(effects$x$attrs$labels[-1L],
                    if (is_auto) c(labels, fc_labels) else labels)
@@ -84,13 +89,18 @@ for (obj in list(fixed, automatic)) {
   }
   if (is_auto) {
     # The extension series carry the dated forecast tables (12 points each);
-    # on the dygraph they follow the three observed columns (data[[5]]/[[6]]).
+    # on the dygraph they follow the three observed columns. M26 (2026-11-29):
+    # data[[5]]..[[7]] are s_f, i_f, cal_f -- the irregular one is the
+    # contract slot read back unchanged (pass-through constants, so the
+    # chart-level witness is exact, no tolerance).
     win <- (length(dates) + 1L):length(eff_dates)
     expect_identical(as.numeric(effects$x$data[[5L]])[win],
                      as.numeric(obj$output$finals$tables$d16a))
     expect_identical(as.numeric(effects$x$data[[6L]])[win],
+                     as.numeric(obj$forecasts$points$i))
+    expect_identical(as.numeric(effects$x$data[[7L]])[win],
                      as.numeric(obj$output$finals$tables$d18a))
-    expect_identical(lengths(lapply(hc_effects[4:5], function(s) s$data)), c(12L, 12L))
+    expect_identical(lengths(lapply(hc_effects[4:6], function(s) s$data)), rep(12L, 3L))
   }
   expect_identical(obj$result$components$y, obj$output$preadjustment$tables$a1)
   for (type in c("original", "sa", "irregular")) {

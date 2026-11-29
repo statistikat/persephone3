@@ -43,6 +43,11 @@
 #' @section Forecasts:
 #' After a successful fit, `$forecasts$points$y` contains original-series
 #' forecasts; other named components are `t`, `sa`, `s`, `i` and `cal`.
+#' On the native X-13 route `i` carries the engine's published irregular
+#' forecast — the constant placeholder the reference backend serves as
+#' `user_defined$i_f` — passed through unchanged onto the finals
+#' trend-forecast domain for every positive-horizon automatic or estimated
+#' fit; the wrapper never recomputes it.
 #' The direct model's same contract is available through `$forecastsDirect`.
 #' Each field retains its own time domain: a backend may supply fewer calendar
 #' forecasts or standard errors than original-series forecasts. The contract's

@@ -138,8 +138,31 @@ native_automatic_forecasts <- function(fit, observed) {
   } else if (!is.null(fit$series_forecast_stdev_status)) {
     reasons$y <- paste("X-13 forecast uncertainty:", fit$series_forecast_stdev_status)
   }
+  # The published irregular forecast enters the public contract as points$i,
+  # mirroring the reference backend, where rjd3 serves user_defined$i_f as the
+  # constant placeholder over the finals trend-forecast (D12a) domain and the
+  # forecast contract maps it by component name (live-verified 2026-11-29,
+  # tmp_opencode/m26-p3pointsi/m26-p3pointsi-probe-jvm.log: identical
+  # (points$i, user_defined$i_f), a dim-less ts on the D12a tsp). Pure
+  # pass-through: the core entry's words flow untouched -- only the pair's
+  # numeric vector is dated by the D12a timestamp (the same attribute form the
+  # rkalos boundary uses for its dated tables); nothing is recomputed and the
+  # pair is never renamed. A refusal carries no pair and the zero horizon never
+  # reaches this function (empty contract above); a non-available pair status
+  # -- the entry's defensive arm -- keeps an honest reason, never a series.
+  i_reason <- "The fit supplies no final irregular forecast table."
+  ifc <- fit$irregular_forecast
+  if (!is.null(ifc) && identical(ifc$status, "available")) {
+    if (length(ifc$values) != fit$effective_forecast)
+      stop("Incomplete X-13 irregular forecast table.", call. = FALSE)
+    points$i <- ifc$values
+    attributes(points$i) <- list(tsp = stats::tsp(tables$d12a), class = "ts")
+    i_reason <- NULL
+  } else if (!is.null(ifc)) {
+    i_reason <- paste("X-13 irregular forecast:", ifc$status)
+  }
   new_forecast_contract(points, standard_errors = errors, observed = observed, mode = mode,
-                        point_reasons = list(i = "The fit supplies no final irregular forecast table."),
+                        point_reasons = list(i = i_reason),
                         error_reasons = reasons)
 }
 
