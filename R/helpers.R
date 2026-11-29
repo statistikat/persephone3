@@ -46,15 +46,31 @@ sa_templates <- function(method = c("x13", "tramoseats")) {
   )
 }
 
+# 'rsa2' ist kein X-13-Preset: die Referenz beantwortet den Namen nur durch
+# partielles Matching ("rsa2c"), nativ wird er verschmaeht. Die m33-Entscheidung
+# haelt daran fest und fuegt den Hinweis statt eines Alias ein.
+template_rsa2_hint <- function(template, method) {
+  if (length(template) != 1L || !identical(template, "rsa2") ||
+      !identical(method, "x13")) {
+    return("")
+  }
+  paste0("Note: 'rsa2' is not an X-13 preset. The reference answers the name only ",
+         "through partial matching to 'rsa2c' (the rjd3x13 wrapper, its own gate ",
+         "and the JVM's X13Spec.fromString all fold 'rsa2' to 'rsa2c'); the ",
+         "native menu never contained it. Use template = \"rsa2c\" for X-13; ",
+         "TRAMO/SEATS has its own 'rsa2' via perTramo().")
+}
+
 # expliziter Exakt-Check (match.arg wuerde partiell matchen: "rsa5" -> "rsa5c")
 check_template <- function(template, method) {
   allowed <- sa_templates(method)
   if (length(template) != 1L || !(template %in% allowed)) {
     stop(sprintf(
-      "Invalid template '%s' for method '%s'. Allowed values: %s",
+      "Invalid template '%s' for method '%s'. Allowed values: %s%s",
       template,
       method,
-      paste(allowed, collapse = ", ")
+      paste(allowed, collapse = ", "),
+      template_rsa2_hint(template, method)
     ))
   }
   template

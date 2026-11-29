@@ -1,7 +1,93 @@
 # Persephone implementation status and next-work plan
 
-Updated: **2026-11-29**. The repository split is integrated on
+Updated: **2026-11-30**. The repository split is integrated on
 `rkalos_backend`. **rkalos is a required dependency**.
+
+## The rsa2c admission is confirmed and 'rsa2' is declined for the X-13 menu as a refusal WITH a hint (2026-11-30, m33 ruling round)
+
+Maintainer ruling (2026-11-30, on the proposed disposition table, quoted
+decision: "take it"): (1) rsa2c ADMISSION CONFIRMED on its own merits --
+the m30 profile (at-or-better-than every recorded class; ll/AICc/a1/
+a6-a9/residuals/theta/beta-theta/AO coefficient/D18/D18a/i_f/cal
+bit-exact, tables <= 3.638e-12, finals <= 6.82e-13, y_ef 1.030e-13) plus
+the m31 TD closure discharge the gate the m30 entry set ("may now
+proceed on its own merits"); zero surface change -- rsa2c has been in
+the menu, the fixed-structure backend, the auto-admission suite and the
+reports since the M4-gap/M5b/M6 eras. (2) 'rsa2' DECLINED for the X-13
+menu with reasons pinned: X-13 HAS NO RSA2 preset; the reference answers
+the name only through three layers of partial matching (wrapper
+match.arg, rjd3x13's gate, the JVM's X13Spec.fromString, reflection-
+proven identical() to fromString("rsa2c") -- m30), and sa_templates()$x13
+never contained it on EITHER side, so parity means refusing, not
+aliasing; the TRAMO/SEATS menu legitimately carries its own rsa2
+(perTramo, unchanged). (3) The refusals become refusal-WITH-HINT
+(option taken). (4) The JDemetra+ GUI's metadata-built RSA2 selection is
+CLASSIFIED as a spec-surface gap (rsa4/rsa5c maintainer-discretion
+class, deferred; revisit only with demand or a raw-spec channel).
+
+Code (this commit, p3-only; no rkalos/pykalos/kalos chain, no DESCRIPTION
+move -- the 9041 floor and the eb19829 Remotes stay as certified at m31):
+`R/helpers.R` gains `template_rsa2_hint()` (fires only on the exact pair
+template == "rsa2" && method == "x13"), appended AFTER the message in
+`check_template`'s stop and into the trailing detail slot of
+`backend_native_check_template`'s final qualified-routes refusal --
+appended, never inserted: every substring pinned verbatim by
+test-backend.R ("outside the qualified X-13 routes"),
+test-native-auto-admission.R and test-specification-updates.R
+("Invalid template") stays in place ahead of the hint. The reference
+backend's own match.arg fold (perX13 rjd3 path) is deliberately KEPT --
+it reproduces the reference's behavior; it is now disclosed by pin, not
+silence.
+
+New `inst/tinytest/test-rsa2-refusal.R`, pre-registered at +11
+expectations (the initial +10 was corrected to +11 when the fold
+disclosure pin was added, before execution): menus exact on both sides
+(3), generic-gate refusal with hint wording (3), return contract for the
+exact names (2), native-ladder refusal with hint (2), reference-fold
+disclosure (1). DISCRIMINATION WITNESSED BOTH WAYS: wired lane 11/0;
+baseline (git archive HEAD, same file, same rkalos 9041) fails EXACTLY
+at expectations 5, 6, 10 (file lines 32/33/45; 11/3) -- and the first
+draft was caught NON-discriminating during this very witness (matching
+bare "rsa2c" passes on baseline because both refusal messages already
+list the menu; the pins now match the hint's own wording
+"is not an X-13 preset"/"perTramo"). Lane records:
+`tmp_opencode/m33-rsa2hint/{base-pin-witness.log,full-suite-wired2.log,
+full-suite-base.log}`.
+
+Suite (default-domain lane with the bridge capture flags exported, rkalos
+0.1.0.9041 lane + stub shinycssloaders rebuilt with the caption formal
+per the m25 disclosure; the certified trio harness was not re-run this
+round -- the change is wrapper-message-only and the wired-vs-baseline
+suite comparison is the equivalence witness): WIRED 37 files / 3063
+expectations / fail 0 vs BASELINE 37 / 3063 / fail 3 -- per-file diff
+(mv-wired.txt vs mv-base.txt) EXACTLY one mover, the new file
+(identical 11-expectation row shape; fail 0 wired, fail 3 baseline by
+construction), every other row byte-equal across the two lanes.
+Harness disclosure: the six pass-B bridge-roster files (forecasts,
+tramoseats rsa1/rsa3/rsafull, x11-mstats, x13-estimated) HARD-STOP the
+oracle capture-domain guard under this single-pass driver exactly as
+designed (the certified split-pass invocation via
+tools/run-oracle-bridge-pass.R owns them; the guard refused a
+cross-domain comparison LOUDLY on both lanes -- symmetric exclusion,
+not a silent skip, and none of the six consumes either refusal message;
+test-parity.R, which does hold td and envelope arms, ran clean in the
+default domain on both lanes).
+
+Disclosure (host environment, this round): the first p3 install attempt
+ran WITHOUT an explicit --library while Rprofile.site force-overrode the
+library path, so it removed the previously installed
+`/data/home/kowa/R/x86_64-pc-linux-gnu-library/4.5/persephone3` copy
+before failing on dependencies; the removal is install-script collateral
+(`* removing` is R CMD INSTALL's rollback of the failed staged install),
+no data or repo state was lost. Repair executed with this round: the
+stub `shinycssloaders` (caption formal, identity spinner) installed into
+the user library -- the host itself lacks the real package since the
+purge the m25 entry disclosed -- and persephone3 at THIS commit
+installed into the user library with an explicit --library (verified
+loadable, version 0.1.0, core 3d49bcd via rkalos 9041 visible there).
+Two misplaced scratch artifacts were moved back out of the repo (a stray
+install log; an empty `lib-base/` directory that git does not track --
+the empty dir remains, untracked, for manual removal).
 
 ## The TD F-test learns the reference's input series: rkalos 9041's RAW-table attach reaches the product, the m30 RSA2c OPEN finding closes at measured class-2 margins, and the pseudo_additive fail-soft retires to presence (2026-11-29, m31-p3tdfix consumer lane)
 

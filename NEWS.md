@@ -1,5 +1,19 @@
 # persephone3 (development version)
 
+* 2026-11-30 (m33 admission ruling): `rsa2c` stands formally ADMITTED on
+  the native X-13 menu, and `rsa2` is DECLINED as an X-13 template name --
+  by ruling, not by omission. X-13 has no RSA2 preset: the reference
+  answers that name only through partial matching to `rsa2c` (wrapper
+  `match.arg`, rjd3x13's gate, and the JVM's `X13Spec.fromString`,
+  reflection-proven identical to `rsa2c`), and neither side's
+  `sa_templates()$x13` ever contained it. Both exact-match gates now
+  refuse `rsa2` WITH a hint naming `rsa2c` and the TRAMO/SEATS route
+  (`perTramo()` keeps its own genuine `rsa2`); the reference backend
+  keeps the reference's `match.arg` fold, pinned as a disclosure in
+  `test-rsa2-refusal.R`. The JDemetra+ GUI's metadata-built "RSA2"
+  selection remains a classified spec-surface gap (maintainer-discretion
+  class), not a preset the native menu may alias.
+
 * 2026-11-29 (m31 consumer slice): the residual trading-day F-tests
   (`diagnostics.td.ftest.sa`/`td.ftest.i`) now test the reference's OWN
   input series. The pre-9041 native X-13 routes handed the shared machine

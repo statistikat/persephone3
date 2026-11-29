@@ -132,7 +132,7 @@ backend_native_check_template <- function(template, method = "x13") {
                                  paste(template, collapse = ", "),
                                  if (method != "x13")
                                    paste0("The native entry points are ", native_backend_entry, ". ")
-                                 else ""))
+                                 else template_rsa2_hint(name, method)))
 }
 
 # The automatic-fit gate: schema v2, the automatic entry qualified, the legacy
