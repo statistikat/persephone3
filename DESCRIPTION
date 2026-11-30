@@ -23,7 +23,7 @@ LazyData: true
 Depends: R (>= 4.1.0)
 Imports:
     R6,
-    rkalos (>= 0.1.0.9054),
+    rkalos (>= 0.1.0.9055),
     highcharter,
     dygraphs,
     plotly,
