@@ -205,6 +205,7 @@ backend_fit <- function(ts, spec, context = NULL, userdefined = NULL,
     if (method == "tramoseats") return(backend_native_tramo_fit(ts, spec, context, userdefined))
     return(backend_native_fit(ts, spec, context, userdefined))
   }
+  validate_rjd3_history(ts, spec, method)
   fun <- backend_rjd3_function(paste0("rjd3", method),
                               if (method == "x13") "x13_fast" else "tramoseats_fast")
   fun(ts = ts, spec = spec, context = context, userdefined = userdefined)

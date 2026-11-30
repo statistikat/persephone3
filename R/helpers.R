@@ -76,6 +76,19 @@ check_template <- function(template, method) {
   template
 }
 
+validate_rjd3_history <- function(ts, spec, method) {
+  frequency <- stats::frequency(ts)
+  minimum <- max(8, 3 * frequency)
+  if (length(ts) >= minimum) return(invisible(NULL))
+  basic <- if (method == "x13") spec$regarima$basic else spec$tramo$basic
+  if (isTRUE(basic$preliminaryCheck)) {
+    label <- if (method == "x13") "X-13" else "TRAMO-SEATS"
+    stop(sprintf("The Java %s preliminary check requires at least %g observations at frequency %g (received %d).",
+                 label, minimum, frequency, length(ts)), call. = FALSE)
+  }
+  invisible(NULL)
+}
+
 # Methode ist die R6-Klasse und laesst sich an bestehenden Objekten nicht
 # aendern; iterate = TRUE kann sie daher nicht umschreiben.
 check_component_method <- function(components, method, iterate = FALSE) {

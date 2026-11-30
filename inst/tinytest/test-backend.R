@@ -97,11 +97,29 @@ local({
   expect_false(inherits(normalized, "JD3_X13_RSLTS"))
 })
 
+local({
+  short <- stats::window(AirPassengers, end = c(1950, 6))
+  for (template in c("rsa0", "rsa1", "rsa2c", "rsa3", "rsa4", "rsa5c")) {
+    fit <- perX13(short, template, backend = "native")
+    expect_error(fit$run(), "at least 36 observations for three seasonal cycles", info = template)
+  }
+  fit <- perTramo(short, "rsa0", backend = "native")
+  fit$run()
+  expect_identical(stats::tsp(fit$adjusted), stats::tsp(short))
+  expect_error(perTramo(short, "rsa1", backend = "native")$run(),
+               "at least 24 complete finite monthly observations")
+})
+
 # The optional adapter is checked against direct calls rather than mock fits.
 # Native-only CI runs the contracts above and skips only this reference section.
 if (all(vapply(c("rjd3toolkit", "rjd3x13", "rjd3tramoseats"),
                requireNamespace, logical(1), quietly = TRUE))) {
   message("Test rjd3 adapter parity for monthly and quarterly fits")
+  short <- stats::window(AirPassengers, end = c(1950, 6))
+  for (factory in list(perX13, perTramo)) {
+    fit <- factory(short, "rsa0", backend = "rjd3")
+    expect_error(fit$run(), "preliminary check requires at least 36 observations")
+  }
   for (method in c("x13", "tramoseats")) {
     for (freq in c(12, 4)) {
       series <- if (freq == 12) AirPassengers else stats::aggregate(AirPassengers, nfrequency = 4)

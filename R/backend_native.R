@@ -589,6 +589,13 @@ backend_native_fit <- function(ts, spec, context, userdefined) {
     backend_native_refusal("seasonal-adjustment fitting", "x13", "userdefined",
       "user-defined output variables are an rjd3 descriptor-pool feature; ")
   }
+  if (inherits(spec, c("persephone_native_estimated_spec", "persephone_native_auto_spec"))) {
+    minimum <- 3 * stats::frequency(ts)
+    if (length(ts) < minimum) {
+      stop(sprintf("Native X-13 %s requires at least %g observations for three seasonal cycles (received %d).",
+                   toupper(spec$template), minimum, length(ts)), call. = FALSE)
+    }
+  }
   if (inherits(spec, "persephone_native_estimated_spec")) {
     backend_validate_native_spec(spec, "x13", ts)
     fit <- rkalos::native_x13_estimated_fit(ts, spec$template)
