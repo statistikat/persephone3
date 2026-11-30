@@ -25,18 +25,9 @@
 # flag-closure audit, divergence bounds and residuals: the admission package
 # kalos/docs/item21-stage3-admission-package-2026-11-28.md sections 2-4.
 #
-# Recorded KNOWN DIVERGENCES (disclosed, pinned as records, never swept):
-#   * air/rsa4 borderline AO -- the native replay fires AO(1954-02) on the scan
-#     t = -3.9014901208830359 against cv = 3.8898377639404154 (margin 0.0117,
-#     0.3 % of cv) and lands AO(1951-05) + AO(1954-02); the live JVM lands
-#     AO(1951-05) only. All ATD/EAS bits and paired likelihoods agree within
-#     the pinned ulp floors; this is the outlier-side face of dossier risk R1,
-#     not a wiring defect (decision-bits.csv rsa4/air row: divergent;
-#     rsa5c/air row: exact).
-#   * Easter round-flip margin: the rsa5c/tdeff best-sequence -1 -> 0 -> -1
-#     keeps raw-AICC margins 2.0876 / 21.0521 / 0.768981; the 0.768981 shape is
-#     pinned by exact event-stream replay, NOT by corpus agreement, and no
-#     wrapper bit is asserted on it here.
+# The rsa4/air difference recorded in the admission package was traced to
+# the missing mean in the second outlier scan. The checks below pin parity
+# for that case. The rsa5c/tdeff Easter round flip is a core replay fixture.
 local({
   cap <- persephone3:::backend_capabilities("native")
   expect_identical(cap$native_x13_fit_automatic, TRUE)
@@ -120,29 +111,25 @@ local({
   # clustering flows: the td2 (rsa4) and td7 (rsa5c) requests leave DIFFERENT
   # regression-test shapes on the same series (the rkalos slice-2 witness at
   # the raw layer; inert clustering would make them identical).
-  expect_identical(regtest_tstats(rsa4), 5L)
+  expect_identical(regtest_tstats(rsa4), 3L)
   expect_identical(regtest_tstats(rsa5c), 8L)
   # Outlier decisions on AirPassengers (position 29 = 1951-05, 62 = 1954-02):
-  # AO(1951-05) is the shared >= 0.1-margin decision both templates and the
-  # live JVM land. AO(1954-02) lands for rsa4 only (the disclosed borderline,
-  # t = -3.90149 vs cv = 3.88984); its ABSENCE for rsa5c matches the JVM
-  # (decision-bits rsa5c/air is the exact row, native_n_outliers = 1).
+  # Both templates select the May 1951 AO. With the mean in the RSA4 scan,
+  # the February 1954 candidate falls below the critical value as in Java.
   p4 <- outlier_positions(rsa4); p5 <- outlier_positions(rsa5c)
   expect_true(29L %in% p4, info = "AO(1951-05) present (rsa4, shared with the JVM)")
   expect_true(29L %in% p5, info = "AO(1951-05) present (rsa5c, shared with the JVM)")
-  expect_true(62L %in% p4, info = "the recorded borderline AO(1954-02) lands (rsa4)")
+  expect_false(62L %in% p4, info = "AO(1954-02) stays out with the mean (rsa4, = JVM)")
   expect_false(62L %in% p5, info = "AO(1954-02) stays out under td7 (rsa5c, = JVM)")
 })
 
 # --- decision bits (native) on the AirPassengers shape ----------------------
-# Frozen reference: decision-bits.csv rsa4/rsa5c air rows -- native orders
-# 0 1 0 0 1 1, log TRUE. (rsa3 selects 0 1 1 0 1 1: the detectors change the
-# regression and the model order follows -- a real template delta, pinned.)
+# AirPassengers orders and log selection for each automatic template.
 local({
   ord <- function(res) { m <- res$provenance$model
     expect_true(m$log, info = "log selected on air")
     c(m$p, m$d, m$q, m$bp, m$bd, m$bq) }
-  expect_identical(ord(rsa4$result), c(0L, 1L, 0L, 0L, 1L, 1L))
+  expect_identical(ord(rsa4$result), c(0L, 1L, 1L, 0L, 1L, 1L))
   expect_identical(ord(rsa5c$result), c(0L, 1L, 0L, 0L, 1L, 1L))
   expect_identical(ord(rsa3$result), c(0L, 1L, 1L, 0L, 1L, 1L))
 })
@@ -184,20 +171,20 @@ local({
     "unsupported:x13 automatic fit defers calendar/easter/TD/user detection (21-I)")
 })
 
-# --- recorded known-divergence constants (documentation, never swept) -------
-local({
-  expect_equal(3.9014901208830359 - 3.8898377639404154, 0.01165235694262048,
-               tolerance = 1e-12, info = "air/rsa4 borderline AO margin (0.3 % of cv) recorded")
-})
-
-# --- oracle decision-bit arm vs the live JVM (exact-match row only) ---------
-# rsa5c/air is an EXACT native-vs-JVM decision-bit match (every ATD/EAS margin
-# above the 0.1 floor; decision-bits.csv row exact). rsa4/air is the disclosed
-# borderline-AO divergence and is NOT pinned against the JVM here. Live-JVM
-# decision-bit comparisons follow the default-math-domain convention
+# --- live JVM comparison ---------------------------------------------------
+# Live-JVM comparisons follow the default-math-domain convention
 # (test-native-td-parity.R); the skipped native lane has no rjd3x13.
 if (requireNamespace("rjd3x13", quietly = TRUE) &&
     persephone3:::oracle_domain_allows("default", "test-native-auto-admission.R")) {
+  local({
+    jvm <- rjd3x13::x13_fast(AirPassengers, spec = rjd3x13::x13_spec("rsa4"),
+                           userdefined = "sa")
+    sa <- jvm$user_defined$sa
+    expect_identical(c(start(rsa4$adjusted), end(rsa4$adjusted), frequency(rsa4$adjusted)),
+                     c(start(sa), end(sa), frequency(sa)))
+    expect_true(max(abs(as.numeric(rsa4$adjusted) - as.numeric(sa))) <= 1e-8,
+                info = "rsa4/air adjusted series agrees with the live JVM")
+  })
   local({
     jvm <- rjd3x13::x13_fast(AirPassengers, spec = rjd3x13::x13_spec("rsa5c"))
     d <- jvm$preprocessing$description
