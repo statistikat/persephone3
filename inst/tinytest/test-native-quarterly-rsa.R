@@ -23,7 +23,8 @@ for (series in inputs) {
       expect_identical(length(result$forecasts$points$y), horizon, info = id)
       expect_identical(frequency(result$forecasts$points$y), 4, info = id)
       errors <- result$forecasts$standard_errors$y
-      expect_identical(tsp(errors), tsp(result$forecasts$points$y), info = id)
+      expect_identical(length(errors), 4L, info = id)
+      expect_identical(start(errors), start(result$forecasts$points$y), info = id)
       expect_true(all(is.finite(errors) & errors > 0), info = id)
       expect_identical(frequency(result$diagnostics$residuals$tsres), 4, info = id)
     }
@@ -51,7 +52,8 @@ for (method in names(calendar_presets)) {
     expect_identical(tsp(calendar), tsp(quarter), info = paste(method, preset))
     expect_true(any(abs(calendar - 1) > 0.01), info = paste(method, preset))
     future <- fit$result$forecasts$points$cal
-    expect_identical(tsp(future), tsp(fit$result$forecasts$points$y), info = paste(method, preset))
+    expect_identical(length(future), 4L, info = paste(method, preset))
+    expect_identical(start(future), start(fit$result$forecasts$points$y), info = paste(method, preset))
     expect_true(any(abs(future - 1) > 0.01), info = paste(method, preset))
   }
 }

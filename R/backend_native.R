@@ -223,6 +223,7 @@ backend_native_default_spec <- function(method, template, freq) {
         sprintf("frequency %d is outside the qualified native domain; ", freq))
     return(structure(list(method = method, template = template, frequency = as.integer(freq),
                           backcast = 0L, forecast = -2L),
+                     default_forecast_window = TRUE,
                      class = c("persephone_native_tramo_spec", "persephone_native_spec")))
   }
   if (template %in% c("rsa0", "rsa1", "rsa2c")) {
@@ -269,6 +270,7 @@ backend_native_update_spec <- function(spec, spec_list, method) {
       backend_native_refusal("specification updates", method, "tramo_seats_fit.templates",
                              paste0(toupper(spec$template), " accepts forecast and backcast counts; "))
     spec[names(spec_list)] <- spec_list
+    if ("forecast" %in% names(spec_list)) attr(spec, "default_forecast_window") <- NULL
     return(spec)
   }
   if (inherits(spec, "persephone_native_estimated_spec")) {

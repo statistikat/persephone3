@@ -166,10 +166,13 @@ tramoseatsSingle <- R6::R6Class(
 #'   explicit selection, Java optional).
 #'   Native TRAMO-SEATS supports RSA0 through RSA5 and RSAfull on complete finite monthly or quarterly
 #'   series with a decomposable fitted model. RSA3 fits automatic orders with seasonal-controller restarts, fourth-pass mean refits and subsequent identification rounds after a rejected reference comparison. RSAfull also selects stock trading-day, leap-year and Easter regressors. Set forecast and backcast via
-#'   speclist or updateParams. Positive counts specify months and negative counts
-#'   specify years. The defaults are two years of forecasts and zero backcasts.
+#'   speclist or updateParams. Positive counts specify periods and negative counts
+#'   specify years. By default, SEATS returns two years of forecasts and zero
+#'   backcasts. The calendar forecast and original-series preprocessing forecast
+#'   errors cover the first year. For native fits, an explicit forecast count
+#'   sets the window for these two outputs as well.
 #'   Native fits additionally record, in \code{result$provenance}, the integer
-#'   month counts \code{effective_backcast} and \code{effective_forecast}: the
+#'   period counts \code{effective_backcast} and \code{effective_forecast}: the
 #'   horizons the SEATS kernel actually ran (rkalos >= 0.1.0.9040; pure
 #'   pass-through, never recomputed from the request).
 #'   The result includes fitted components, point forecasts and conditional

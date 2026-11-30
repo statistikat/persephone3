@@ -28,11 +28,11 @@ for (id in names(cases)) {
   lines <- cases[[id]]
   input <- tokens(lines[2L])
   x <- stats::ts(helper$fixture_hex_doubles(input[-seq_len(4L)]), start = as.integer(input[2:3]), frequency = 12)
-  obj <- perTramo(x, "rsa1", backend = "native")
+  obj <- perTramo(x, "rsa1", backend = "native", speclist = list(forecast = -2L))
   obj$run()
   fitted <- obj$result
   expect_identical(fitted$provenance$template, "rsa1", info = id)
-  # Effective-horizon echo, default request 0/-2 -> kernel states 0L/24L
+  # The two-year override reaches the kernel as 24 periods.
   # (LIVE-recorded on all 12 cases, m28-p3echo capture).
   expect_identical(fitted$provenance[c("effective_backcast", "effective_forecast")],
                    list(effective_backcast = 0L, effective_forecast = 24L), info = id)

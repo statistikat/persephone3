@@ -7,6 +7,7 @@ records <- readLines(path)
 cases <- split(records, cumsum(startsWith(records, "case ")))
 keys <- c(Series = "y", Trend = "t", SeasonallyAdjusted = "sa", Seasonal = "s", Irregular = "i")
 domain <- function(value) c(start(value), end(value), frequency(value))
+first_year <- function(value) window(value, end = time(value)[frequency(value)])
 count <- 0L
 for (case in cases) {
   input <- strsplit(case[2L], " ", fixed = TRUE)[[1L]]
@@ -20,10 +21,10 @@ for (case in cases) {
   # the envelope carries the kernel's own integer counts, never recomputed.
   expect_identical(x$result$provenance[c("effective_backcast", "effective_forecast")],
                    x$output[c("effective_backcast", "effective_forecast")], info = case[1L])
-  expect_identical(x$forecasts$standard_errors$y, x$output$series_forecast_stdev, info = case[1L])
-  expect_identical(x$forecasts$availability$standard_errors[1L], "available", info = case[1L])
+  expect_identical(x$forecasts$standard_errors$y, first_year(x$output$series_forecast_stdev), info = case[1L])
+  expect_identical(x$forecasts$availability$standard_errors[1L], "partial_horizon", info = case[1L])
   expect_identical(x$result$components$cal, 0 * series)
-  expect_identical(x$forecasts$points$cal, 0 * x$forecasts$points$y)
+  expect_identical(x$forecasts$points$cal, first_year(0 * x$forecasts$points$y))
   for (line in case[startsWith(case, "merged ")]) {
     row <- strsplit(line, " ", fixed = TRUE)[[1L]]
     key <- keys[[row[2L]]]
@@ -44,8 +45,8 @@ expect_false(diagnosticsTable(x)$logTransform)
 expect_identical(x$getRegressors()$value, x$output$model$mean_coefficient)
 expect_identical(nrow(x$getOutliers()), 0L)
 expect_true(any(grepl("TRAMO / SEATS", capture.output(summary(x)), fixed = TRUE)))
-expect_identical(x$forecasts$standard_errors$y, x$output$series_forecast_stdev)
-expect_identical(x$forecasts$availability$standard_errors[1L], "available")
+expect_identical(x$forecasts$standard_errors$y, first_year(x$output$series_forecast_stdev))
+expect_identical(x$forecasts$availability$standard_errors[1L], "partial_horizon")
 expect_identical(length(x$result$seats_forecast_standard_errors$y), 24L)
 expect_false(identical(x$forecasts$standard_errors$y, x$result$seats_forecast_standard_errors$y))
 # The original-series chart draws intervals from the fitted TRAMO model.
@@ -87,6 +88,11 @@ expect_identical(ov$result$provenance$effective_backcast, 3L)
 expect_identical(ov$result$provenance$effective_forecast, 12L)
 expect_identical(ov$result$provenance[c("effective_backcast", "effective_forecast")],
                  ov$output[c("effective_backcast", "effective_forecast")])
+ov$updateParams(backcast = 0L, forecast = -2L)
+ov$run()
+expect_identical(length(ov$forecasts$points$cal), 24L)
+expect_identical(ov$forecasts$standard_errors$y, ov$output$series_forecast_stdev)
+expect_false(identical(ov$result$provenance$request_fingerprint, saved$provenance$request_fingerprint))
 
 h <- perHts(a = AirPassengers, b = AirPassengers, method = "tramoseats",
             template = "rsa0", backend = "native")
@@ -98,12 +104,12 @@ expect_equal(h$forecastsIndirect$points$y, 2 * saved$forecasts$points$y, toleran
 expect_true(all(vapply(h$forecastsIndirect$standard_errors, is.null, logical(1))))
 
 if (requireNamespace("rjd3tramoseats", quietly = TRUE)) {
-  reference <- perTramo(AirPassengers, "rsa0", backend = "rjd3", userdefined = c("y_ef(24)", "cal_f(24)"))
+  reference <- perTramo(AirPassengers, "rsa0", backend = "rjd3")
   reference$run()
   expect_identical(as.numeric(saved$components$cal), as.numeric(reference$output$user_defined$cal))
   expect_identical(domain(saved$components$cal), domain(reference$output$user_defined$cal))
-  expect_identical(saved$forecasts$points$cal, reference$output$user_defined[["cal_f(24)"]])
-  target_se <- reference$output$user_defined[["y_ef(24)"]]
+  expect_identical(saved$forecasts$points$cal, reference$forecasts$points$cal)
+  target_se <- reference$forecasts$standard_errors$y
   expect_identical(domain(saved$forecasts$standard_errors$y), domain(target_se))
   expect_true(all(abs(saved$forecasts$standard_errors$y - target_se) <= 2e-8 * (1 + abs(target_se))))
   for (key in unname(keys)) {

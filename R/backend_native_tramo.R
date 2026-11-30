@@ -62,6 +62,16 @@ normalize_native_tramo_result <- function(fit, spec, ts) {
   }
   points <- rows(fit$merged, "Forecast")
   if (length(points)) points$cal <- if (stock_calendar) fit$calendar_effect_forecast else neutral_calendar(points$y)
+  default_window <- isTRUE(attr(spec, "default_forecast_window", exact = TRUE))
+  if (default_window) {
+    # The Java cal_f and y_ef descriptors cover one year by default.
+    first_year <- function(value) {
+      if (length(value) <= spec$frequency) return(value)
+      stats::window(value, end = stats::time(value)[spec$frequency])
+    }
+    points$cal <- first_year(points$cal)
+    errors$y <- first_year(errors$y)
+  }
   forecasts <- new_forecast_contract(points, errors, observed = ts,
     mode = if (multiplicative) "Multiplicative" else "Additive", error_reasons = reason)
   availability <- data.frame(
@@ -75,7 +85,8 @@ normalize_native_tramo_result <- function(fit, spec, ts) {
   if (length(model$phi)) model$coefficients$ar <- model$phi
   if (length(model$bphi)) model$coefficients$sar <- model$bphi
   fingerprint <- native_text_fingerprint(paste(c("tramoseats", spec$template, stats::start(ts),
-                                                  spec$backcast, spec$forecast), collapse = "/"))
+                                                  spec$backcast, spec$forecast,
+                                                  if (default_window) "default"), collapse = "/"))
   # Effective-horizon echo (m28-p3echo, rkalos >= 0.1.0.9040): the SEATS kernel
   # states on every TRAMO-path fit, as integer month counts, what it actually
   # ran (defaults 0/24; a negative request horizon is already converted

@@ -23,7 +23,7 @@ expect_identical(as.integer(start(native$forecasts$points$sa)), c(2015L, 3L))
 expect_identical(length(native$forecasts$points$sa), 24L)
 
 if (requireNamespace("rjd3tramoseats", quietly = TRUE)) {
-  ref <- perTramo(series, "rsa0", backend = "rjd3", userdefined = "cal_f(24)")
+  ref <- perTramo(series, "rsa0", backend = "rjd3")
   ref$run()
   grid <- function(x) c(start(x), end(x), frequency(x))
   for (key in c("y", "t", "sa", "s", "i", "cal")) {
@@ -32,7 +32,7 @@ if (requireNamespace("rjd3tramoseats", quietly = TRUE)) {
     expect_identical(as.numeric(actual), as.numeric(expected), info = key)
     expect_identical(grid(actual), grid(expected), info = key)
     actual <- native$forecasts$points[[key]]
-    expected <- if (key == "cal") ref$output$user_defined[["cal_f(24)"]] else ref$forecasts$points[[key]]
+    expected <- ref$forecasts$points[[key]]
     expect_identical(as.numeric(actual), as.numeric(expected), info = key)
     expect_identical(grid(actual), grid(expected), info = key)
   }
