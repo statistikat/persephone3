@@ -39,6 +39,7 @@ persephoneSingle <- R6::R6Class(
     #' @description run the model
     #' @param verbose wether to display outputs after the run
     run = function(verbose = FALSE) {
+      validate_rjd3_history(private$ts_internal, private$params_internal, self$method)
       output <- private$runFun(ts = private$ts_internal,
                                spec = private$params_internal,
                                context = private$context_internal,
