@@ -176,26 +176,41 @@ local({
 # (test-native-td-parity.R); the skipped native lane has no rjd3x13.
 if (requireNamespace("rjd3x13", quietly = TRUE) &&
     persephone3:::oracle_domain_allows("default", "test-native-auto-admission.R")) {
+  # rjd3 delivers each ARIMA slot as NULL or a value/type matrix with one
+  # parameter per column.
+  n_coef <- function(x) if (is.null(x)) 0L else
+    if (!is.null(dim(x))) as.integer(ncol(x)) else length(x)
+  jvm_orders <- function(arima) {
+    c(n_coef(arima$phi), as.integer(arima$d), n_coef(arima$theta),
+      n_coef(arima$bphi), as.integer(arima$bd), n_coef(arima$btheta))
+  }
   local({
     jvm <- rjd3x13::x13_fast(AirPassengers, spec = rjd3x13::x13_spec("rsa4"),
                            userdefined = "sa")
+    d <- jvm$preprocessing$description
+    m <- rsa4$result$provenance$model
+    expect_identical(c(m$p, m$d, m$q, m$bp, m$bd, m$bq), jvm_orders(d$arima),
+                     info = "rsa4/air ARIMA orders agree with the live JVM")
+    expect_identical(m$log, isTRUE(d$log), info = "rsa4/air log decision agrees")
+    outliers <- Filter(function(v) v$type %in% c("AO", "LS", "TC", "SO"), d$variables)
+    expect_identical(m$variables$name, vapply(outliers, function(v) v$name, character(1)),
+                     info = "rsa4/air final outliers agree with the live JVM")
     sa <- jvm$user_defined$sa
     expect_identical(c(start(rsa4$adjusted), end(rsa4$adjusted), frequency(rsa4$adjusted)),
                      c(start(sa), end(sa), frequency(sa)))
-    expect_true(max(abs(as.numeric(rsa4$adjusted) - as.numeric(sa))) <= 1e-8,
-                info = "rsa4/air adjusted series agrees with the live JVM")
+    reference <- as.numeric(sa)
+    error <- abs(as.numeric(rsa4$adjusted) - reference)
+    relative_error <- max(error / pmax(1, abs(reference)))
+    comparison <- sprintf("rsa4/air versus live JVM, max absolute error %.12g, max relative error %.12g",
+                          max(error), relative_error)
+    cat(comparison, "\n", sep = "")
+    expect_true(relative_error <= 1e-8, info = comparison)
   })
   local({
     jvm <- rjd3x13::x13_fast(AirPassengers, spec = rjd3x13::x13_spec("rsa5c"))
     d <- jvm$preprocessing$description
-    # rjd3 delivers each ARIMA slot as NULL or a value/type matrix (one
-    # parameter per column); the parameter count is the column count.
-    n_coef <- function(x) if (is.null(x)) 0L else
-      if (!is.null(dim(x))) as.integer(ncol(x)) else length(x)
-    jvm_orders <- c(n_coef(d$arima$phi), as.integer(d$arima$d), n_coef(d$arima$theta),
-                    n_coef(d$arima$bphi), as.integer(d$arima$bd), n_coef(d$arima$btheta))
     m <- rsa5c$result$provenance$model
-    expect_identical(c(m$p, m$d, m$q, m$bp, m$bd, m$bq), jvm_orders,
+    expect_identical(c(m$p, m$d, m$q, m$bp, m$bd, m$bq), jvm_orders(d$arima),
                      info = "rsa5c/air decision bits agree with the live JVM (exact row)")
     expect_identical(m$log, isTRUE(d$log), info = "log decision agrees")
     # Live-JVM witness for the admitted detectors landing on air (recorded
