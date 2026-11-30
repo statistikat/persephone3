@@ -15,7 +15,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -91,6 +90,8 @@ jobs:
           coverage <- covr::package_coverage(quiet = FALSE)
           print(coverage)
           covr::to_cobertura(coverage, filename = "coverage.xml")
+          cat(sprintf("R test coverage **%.2f%%**\n", covr::percent_coverage(coverage)),
+              file = Sys.getenv("GITHUB_STEP_SUMMARY"), append = TRUE)
         shell: Rscript {0}
 
       - name: Retain the coverage report
@@ -99,12 +100,3 @@ jobs:
           name: r-coverage
           path: coverage.xml
           if-no-files-found: error
-
-      - name: Upload coverage to Codecov
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: codecov/codecov-action@v5
-        with:
-          use_oidc: true
-          files: coverage.xml
-          disable_search: true
-          fail_ci_if_error: true

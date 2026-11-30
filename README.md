@@ -11,7 +11,7 @@ output: github_document
 [![](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://www.tidyverse.org/lifecycle/#experimental)
 [![](https://img.shields.io/github/languages/code-size/statistikat/persephone3.svg)](https://github.com/statistikat/persephone3)
 [![](https://img.shields.io/github/last-commit/statistikat/persephone3.svg)](https://github.com/statistikat/persephone3/commits/master)
-[![Codecov test coverage](https://codecov.io/gh/statistikat/persephone3/branch/master/graph/badge.svg)](https://app.codecov.io/gh/statistikat/persephone3?branch=master)
+[![R test coverage workflow](https://github.com/statistikat/persephone3/actions/workflows/test-coverage.yaml/badge.svg?branch=master)](https://github.com/statistikat/persephone3/actions/workflows/test-coverage.yaml?query=branch%3Amaster)
 
 
 Object oriented wrapper around the seasonal adjustment packages in the [rjdverse](https://github.com/rjdverse/).
