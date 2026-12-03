@@ -13,6 +13,8 @@ name: test-coverage
 jobs:
   test-coverage:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       PERSEPHONE_REQUIRE_ORACLE: 'true'
@@ -89,10 +91,11 @@ jobs:
 
       - name: Test coverage
         run: |
-          covr::codecov(
-            error = TRUE,
-            quiet = FALSE
-          )
+          coverage <- covr::package_coverage(quiet = FALSE)
+          print(coverage)
+          covr::to_cobertura(coverage, filename = "coverage.xml")
+          cat(sprintf("R test coverage **%.2f%%**\n", covr::percent_coverage(coverage)),
+              file = Sys.getenv("GITHUB_STEP_SUMMARY"), append = TRUE)
         shell: Rscript {0}
 
       - name: Oracle bridge-domain pass (x86-64)
@@ -103,3 +106,10 @@ jobs:
           Rscript -e 'remotes::install_local(".", upgrade = "never", force = TRUE, dependencies = FALSE)'
           Rscript tools/run-oracle-bridge-pass.R
         shell: bash
+
+      - name: Retain the coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: r-coverage
+          path: coverage.xml
+          if-no-files-found: error

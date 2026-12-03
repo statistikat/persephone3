@@ -19,6 +19,14 @@ expect_true(
 )
 expect_equal(objX13$method, "x13")
 
+local({
+  short <- stats::window(AirPassengers, end = c(1950, 6))
+  for (factory in list(perX13, perTramo)) {
+    fit <- factory(short, "rsa0", backend = "rjd3")
+    expect_error(fit$run(), "preliminary check requires at least 36 observations")
+  }
+})
+
 message("Test single series - different templates")
 
 # Test with different templates
