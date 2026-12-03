@@ -1,5 +1,9 @@
 # persephone3 (development version)
 
+* Updated the native seasonal-adjustment backend to rkalos 0.1.0.9058 and
+  Kalos `70826de`, including parallel X-13 calendar and ARMA candidate fitting
+  and parallel scoring for eligible X-13 and TRAMO outlier scans.
+
 * 2026-11-30 (m33 admission ruling): `rsa2c` stands formally ADMITTED on
   the native X-13 menu, and `rsa2` is DECLINED as an X-13 template name --
   by ruling, not by omission. X-13 has no RSA2 preset: the reference
