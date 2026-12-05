@@ -109,7 +109,7 @@ data(AirPassengers, package = "datasets")
 tsAir1 <- perTramo(AirPassengers, "rsa1")
 tsAir2 <- perTramo(AirPassengers, "rsa1")
 # Generate a hierarchicalTimeSeries object
-htAir <- perHts(tsAir1=tsAir1, tsAir1=tsAir1)
+htAir <- perHts(tsAir1 = tsAir1, tsAir2 = tsAir2)
 # Plot before run of persephone object
 plot(htAir, drawPoints = TRUE)
 htAir$run()
@@ -130,7 +130,7 @@ plot(htUKgas)
 # Monthly data
 data(AirPassengers, package = "datasets")
 # Generate a persephoneSingle object, in this case an x13Single object
-obj <- perX13(AirPassengers, "rsa1")
+obj <- perX13(AirPassengers, "rsa1", backend = "rjd3")
 # Plot before run of persephoneSingle object
 plot(obj, drawPoints = TRUE)
 obj$run()

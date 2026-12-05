@@ -1,7 +1,7 @@
 library(persephone3)
 
 # Trim observations to start in different quarters and retain their real dates.
-quarterly <- aggregate(AirPassengers, nfrequency = 4)
+quarterly <- stats::aggregate(AirPassengers, nfrequency = 4)
 inputs <- list(quarterly, window(quarterly, start = c(1951, 2)),
                window(quarterly, start = c(1950, 3)),
                window(quarterly, start = c(1950, 4)))

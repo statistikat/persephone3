@@ -26,7 +26,7 @@ fitted_plot_series <- function(x) {
 #' # Monthly data
 #' data(AirPassengers, package = "datasets")
 #' # Generate a persephoneSingle object, in this case an x13Single object
-#' obj <- perX13(AirPassengers, "rsa1")
+#' obj <- perX13(AirPassengers, "rsa1", backend = "rjd3")
 #' # Plot before run of persephoneSingle object
 #' plot(obj, drawPoints = TRUE)
 #' obj$run()
