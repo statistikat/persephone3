@@ -59,6 +59,7 @@ reference:
   - title: "Main Functions"
     contents:
       - starts_with("per")
+      - releaseSnapshot
   - title: "Dashboard"
     contents:
       - starts_with("dashboard")

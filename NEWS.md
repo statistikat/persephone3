@@ -1,5 +1,9 @@
 # persephone3 (development version)
 
+* `releaseSnapshot()` captures a dated fit for later review. `compareReleases()`
+  aligns two releases, flags growth sign reversals, compares fitted models and
+  reports a revision bridge for new observations, revised history and settings.
+
 * rkalos 0.1.0.9059 estimates supplied coefficients with its native Kalos
   RegARIMA likelihood. Native X-13 and TRAMO-SEATS accept dated regressors through
   `perX13()`, `perTramo()`, and `perTd()`. Pass a monthly or quarterly
