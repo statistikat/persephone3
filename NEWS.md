@@ -1,6 +1,7 @@
 # persephone3 (development version)
 
-* Native X-13 and TRAMO-SEATS accept dated trading-day regressors through
+* rkalos 0.1.0.9059 estimates supplied coefficients with its native Kalos
+  RegARIMA likelihood. Native X-13 and TRAMO-SEATS accept dated regressors through
   `perX13()`, `perTramo()`, and `perTd()`. Pass a monthly or quarterly
   time-series matrix, the output of `genTd()`, or a prepared `td_context()`.
   Supply future regressor values for forecasts that include their effects.

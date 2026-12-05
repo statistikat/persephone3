@@ -55,3 +55,24 @@ for (constructor in list(perX13, perTramo)) {
   components <- fit$result$components
   expect_equal(components$sa + components$s, signal, tolerance = 1e-8)
 }
+
+# The wrapper exposes the same estimates, covariance and forecasts as direct
+# rkalos callers get for the same dated design and template.
+for (method in c("x13", "tramoseats")) {
+  if (method == "x13") {
+    direct <- rkalos::native_x13_estimated_fit(AirPassengers, td = td)
+    object <- perX13(AirPassengers, "rsa0", td = td, td.test = "None", backend = "native")
+  } else {
+    direct <- rkalos::native_tramoseats_fit(AirPassengers, td = td)
+    object <- perTramo(AirPassengers, "rsa0", td = td, td.test = "None", backend = "native")
+  }
+  object$run()
+  expect_identical(object$output$external_regression$table, direct$external_regression$table)
+  expect_identical(object$output$external_regression$covariance, direct$external_regression$covariance)
+  expect_identical(object$output$finalSA, direct$finalSA)
+  forecast_y <- function(fit) {
+    if (method == "x13") return(fit$preadjustment$tables$a1a)
+    fit$merged$values[[which(fit$merged$component == "Series" & fit$merged$information == "Forecast")]]
+  }
+  expect_identical(forecast_y(object$output), forecast_y(direct))
+}
