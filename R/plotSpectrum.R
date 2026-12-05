@@ -81,10 +81,11 @@ plotSpectrum <- function(
     ...
 ) {
   stopifnot(inherits(x, "persephone"))
-  if (missing(plotEngine) && identical(x$result$backend, "native")) plotEngine <- "hc"
+  layout <- match.arg(layout)
+  if (missing(plotEngine) && identical(x$result$backend, "native") &&
+      length(tsType) == 1L && length(plotType) == 1L && layout == "overplot") plotEngine <- "hc"
   plotEngine <- match.arg(plotEngine)
   if (plotEngine == "hc") return(plotSpectrumHc(x, tsType, plotType, maxobs, main, n.freq, order))
-  layout <- match.arg(layout)
 
   if (plotEngine == "plotly") {
     plotSpectrumPlotly(

@@ -397,32 +397,12 @@ plotSeasIrrCalPlotly <- function(
     main <- "Seasonal Comp., Irregular Comp. and Calendar Eff."
   }
 
-  ud <- x$output$user_defined
-  # the forecasts are drawn in the colour of their component, as a dashed
-  # line; colsBase maps every column to the colour of its component
-  matCols <- c(
-    s = "Seasonal Component", i = "Irregular Component",
-    cal = "Calendar Effects", s_f = "Seasonal Component",
-    i_f = "Irregular Component", cal_f = "Calendar Effects"
-  )
-  labels <- c(
-    s = "Seasonal Component", i = "Irregular Component",
-    cal = "Calendar Effects", s_f = "Forecasts Seasonal Comp.",
-    i_f = "Forecasts Irregular Comp.", cal_f = "Forecasts Calendar Eff."
-  )
-  keep <- c("s", "i")
-  if (!is.null(ud$cal)) {
-    keep <- c(keep, "cal")
-  }
-  if (forecasts && !is.null(ud$s_f) && !is.null(ud$i_f)) {
-    keep <- c(keep, "s_f", "i_f")
-    if (!is.null(ud$cal) && !is.null(ud$cal_f)) {
-      keep <- c(keep, "cal_f")
-    }
-  }
-  ud <- ud[intersect(keep, names(ud))]
-  keep <- intersect(keep, names(ud))
-  ts <- do.call(cbind, ud[keep])
+  series <- effect_chart_series(x, forecasts)
+  keep <- names(series)
+  labels <- effect_chart_labels
+  # Forecasts share their observed component's colour.
+  matCols <- stats::setNames(labels[sub("_f$", "", keep)], keep)
+  ts <- do.call(cbind, series)
   colnames(ts) <- keep
   d <- dyData(ts, smooth = smooth, smooth_cols = keep)
 
