@@ -1,5 +1,13 @@
 # persephone3 (development version)
 
+* `perAuto()` screens monthly and quarterly indicators for seasonality, fits an
+  automatic X-13 or TRAMO-SEATS specification and reports the evidence for
+  adjustment or review. For flagged monthly native X-13 calendar fits, it can
+  select a finer weekday model or TRAMO-SEATS after checking two earlier
+  endpoints. Inspect `$fallback$attempts` for the fit and growth checks, or
+  set `fallback = "none"` to reproduce the first fit. Pass a previous release
+  to inspect growth revisions.
+
 * `releaseSnapshot()` captures a dated fit for later review. `compareReleases()`
   aligns two releases, flags growth sign reversals, compares fitted models and
   reports a revision bridge for new observations, revised history and settings.

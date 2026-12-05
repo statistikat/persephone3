@@ -79,6 +79,34 @@ obj$plot()
 
 ![](man/figures/README-unnamed-chunk-1-1.png)
 
+## Automatic adjustment and panel testing
+
+`perAuto()` accepts one monthly or quarterly numeric `ts`. Its status is
+`adjusted`, `unadjusted` or `review`. For a pilot, inspect the reasons and
+any fallback attempts alongside the adjusted levels.
+
+```r
+result <- persephone3::perAuto(AirPassengers, calendar = "test")
+result$status
+result$reasons
+result$fallback$attempts
+```
+
+To test a panel, install the package from this checkout with `R CMD INSTALL .`
+after installing its dependencies. Save your inputs as a named list of time
+series, for example `saveRDS(list(passengers = AirPassengers), "panel.rds")`.
+From the same checkout run:
+
+```sh
+Rscript tools/run-perauto-panel.R panel.rds decisions.csv --calendar=test
+```
+
+Each CSV row identifies the series, its observation span, decision, reasons and
+selected specification. Use `--calendar=test` when stock calendar effects are
+plausible across the panel, `--calendar=none` when they are inapplicable, or
+omit the option to leave the choice for review. The [adjustment policy](AUTOMATIC_SEASONAL_ADJUSTMENT.md)
+describes the diagnostic thresholds, fallback order and endpoint checks.
+
 ## Native X-13
 
 The native backend is the default since 2026-11-25, so the `backend = "native"`
