@@ -16,6 +16,7 @@
 #' @param annualComparison integer corresponding to the month or quarter which
 #'   should be highlighted in the plot for every year
 #'
+#' @inheritParams plotSeasIrrCal
 #' @return Returns an object of class `dygraphs`
 #'
 #' @examples

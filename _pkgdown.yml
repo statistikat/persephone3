@@ -66,13 +66,18 @@ reference:
       - createDashboard
   - title: "Diagnostic & Utilities"
     contents:
+      - backend_capabilities
       - diagnosticsTable
       - eaDist_approx
       - eaDist_exact
       - fixModel
       - fixOutlier
       - genTd
+      - td_context
       - generateQrTable
+      - getOutlierTable
+      - getQualityTable
+      - getTradingDaysTable
       - is.persephone
       - iterate
       - print.persephoneOutliers
@@ -93,12 +98,15 @@ reference:
       - plotSeasIrrCal
       - plotSeasIrrCalDygraph
       - plotSeasIrrCalHc
+      - plotSeasIrrCalPlotly
       - plotSpectrum
       - plotSpectrumGgplot
       - plotSpectrumHc
+      - plotSpectrumPlotly
       - plotSiRatios
       - plotSiRatiosGgplot
       - plotSiRatiosHc
+      - plotSiRatiosPlotly
   - title: "Internal Functions"
     contents:
       - generate_diagnostics_table

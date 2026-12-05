@@ -29,6 +29,10 @@ each point, in addition to a line going through the point.}
 
 \item{annualComparison}{integer corresponding to the month or quarter which
 should be highlighted in the plot for every year}
+
+\item{smooth}{logical flag or \code{"spline"} specifying if the series should be
+drawn as smoothed lines (monotone piecewise cubic interpolation, or the
+overshooting not-a-knot cubic spline for \code{"spline"})}
 }
 \value{
 Returns an object of class \code{dygraphs}
