@@ -94,6 +94,13 @@ generate_Qr_List <- function(x) {
     else if (!custom_calendar) moving_holiday <- FALSE
   }
 
+  if (!is.null(x$output$preprocessing) && hasLeapYear(x)) leap_year <- TRUE
+  external <- x$output$external_regression$table
+  if (NROW(external)) {
+    ntd <- sum(external$type == "TD")
+    if (any(external$type == "EASTER")) moving_holiday <- TRUE
+    if (any(isUserLeapRow(external))) leap_year <- TRUE
+  }
   original <- x$ts
   adjusted <- x$adjustedDirect
   max_adj <- NA_real_

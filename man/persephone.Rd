@@ -92,10 +92,10 @@ unavailable. Before fitting or with no available horizon, the result is NULL.
   \if{html}{\out{<div class="r6-active-bindings">}}
   \describe{
     \item{\code{backend}}{Effective computation backend, fixed at construction.
-    Migration (M7 cutover, decision 397cfe8): every constructor since the
-    backend feature records the engine, so the \code{rjd3} fallback below is
-    reached only by objects serialized before any engine was recorded; those
-    were built in the rjd3-only era and therefore keep \code{rjd3}.}
+Migration (M7 cutover, decision 397cfe8): every constructor since the
+backend feature records the engine, so the \code{rjd3} fallback below is
+reached only by objects serialized before any engine was recorded;
+those were built in the rjd3-only era and therefore keep \code{rjd3}.}
 
     \item{\code{specification}}{Versioned specification envelope; raw params remain available.}
 
@@ -148,6 +148,7 @@ standard errors are retained when supplied by the computation backend.}
     \item \href{#method-persephone-plotSpectrum}{\code{persephone$plotSpectrum()}}
     \item \href{#method-persephone-print}{\code{persephone$print()}}
     \item \href{#method-persephone-diagnosticsTable}{\code{persephone$diagnosticsTable()}}
+    \item \href{#method-persephone-summary}{\code{persephone$summary()}}
     \item \href{#method-persephone-iterate}{\code{persephone$iterate()}}
     \item \href{#method-persephone-generateQrTable}{\code{persephone$generateQrTable()}}
     \item \href{#method-persephone-fixModel}{\code{persephone$fixModel()}}
@@ -205,6 +206,8 @@ abstract. Only initialize derived classes.
   spec = NULL,
   context = NULL,
   userdefined = NULL,
+  td = NULL,
+  user = NULL,
   iterate = FALSE,
   component = "",
   ...
@@ -219,6 +222,13 @@ abstract. Only initialize derived classes.
       \item{\code{spec}}{a specification object to use as starting point}
       \item{\code{context}}{a list of external regressors (calendar or other) to be used for estimation}
       \item{\code{userdefined}}{character vector of user-defined output variables}
+      \item{\code{td}}{trading day regressors, see \code{\link[=perTd]{perTd()}}; the regressors are
+merged into the current context and the trading days spec block is set
+to \code{"UserDefined"}. \code{NULL} (the default) leaves the trading day
+specification unchanged.}
+      \item{\code{user}}{further user-defined regressors for the regression model,
+see \code{\link[=perX13]{perX13()}}; they are merged into the current context and added to
+the regression model. \code{NULL} (the default) leaves that unchanged.}
       \item{\code{iterate}}{logical, whether to iterate (for hierarchical objects)}
       \item{\code{component}}{character, component id for hierarchical objects}
       \item{\code{...}}{additional arguments passed to \code{x13_spec()} or \code{tramoseats_spec()}}
@@ -257,7 +267,7 @@ see plot method for persephoneSingle or hierarchicalTimeSeries objects}
 \if{html}{\out{<a id="method-persephone-hchart"></a>}}
 \if{latex}{\out{\hypertarget{method-persephone-hchart}{}}}
 \subsection{\code{persephone$hchart()}}{
-  visualize the results of an adjustment
+  Draw an interactive Highcharts plot of the adjustment.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{persephone$hchart(...)}
@@ -266,8 +276,7 @@ see plot method for persephoneSingle or hierarchicalTimeSeries objects}
   \subsection{Arguments}{
     \if{html}{\out{<div class="arguments">}}
     \describe{
-      \item{\code{...}}{passed to \code{\link[=hchart]{hchart()}}
-see the hchart method for persephoneSingle or hierarchicalTimeSeries objects}
+      \item{\code{...}}{Arguments to \code{\link[highcharter:hchart]{highcharter::hchart()}}.}
     }
     \if{html}{\out{</div>}}
   }
@@ -277,7 +286,7 @@ see the hchart method for persephoneSingle or hierarchicalTimeSeries objects}
 \if{html}{\out{<a id="method-persephone-plotResiduals"></a>}}
 \if{latex}{\out{\hypertarget{method-persephone-plotResiduals}{}}}
 \subsection{\code{persephone$plotResiduals()}}{
-  visualize residuals
+  Plot residuals from the fitted model.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{persephone$plotResiduals(...)}
@@ -286,7 +295,7 @@ see the hchart method for persephoneSingle or hierarchicalTimeSeries objects}
   \subsection{Arguments}{
     \if{html}{\out{<div class="arguments">}}
     \describe{
-      \item{\code{...}}{passed to \code{\link[=plotResiduals]{plotResiduals()}}}
+      \item{\code{...}}{Arguments to \code{\link[=plotResiduals]{plotResiduals()}}.}
     }
     \if{html}{\out{</div>}}
   }
@@ -370,12 +379,37 @@ period
   display a persephone object in the console
 
 
-  Create the Eurostat quality report. Its Ljung.Box.p.value and
-Doornik.Hansen.p.value columns contain the residual independence and normality
-test probabilities when available.
+  create a table for the eurostat quality report
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{persephone$diagnosticsTable()}
+    \preformatted{persephone$diagnosticsTable(view = FALSE, dark = TRUE, ...)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{view, dark}}{passed to \code{\link[=diagnosticsTable]{diagnosticsTable()}}}
+      \item{\code{...}}{passed to \code{\link[=diagnosticsTable]{diagnosticsTable()}}}
+    }
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-persephone-summary"></a>}}
+\if{latex}{\out{\hypertarget{method-persephone-summary}{}}}
+\subsection{\code{persephone$summary()}}{
+  print a summary of the adjustment
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{persephone$summary(...)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{...}}{passed to \code{\link[=summary]{summary()}}}
+    }
     \if{html}{\out{</div>}}
   }
 }
@@ -405,7 +439,9 @@ test probabilities when available.
 \if{html}{\out{<a id="method-persephone-generateQrTable"></a>}}
 \if{latex}{\out{\hypertarget{method-persephone-generateQrTable}{}}}
 \subsection{\code{persephone$generateQrTable()}}{
-  create a table for the eurostat quality report
+  Create the Eurostat quality report. Its Ljung.Box.p.value and
+Doornik.Hansen.p.value columns contain the residual independence and normality
+test probabilities when available.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{persephone$generateQrTable()}

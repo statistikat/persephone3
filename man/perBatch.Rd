@@ -51,7 +51,9 @@ passed to the rjd3 specification functions internally. As alternative input to \
 
 \item{spec}{a model specification object of class JD3_X13_SPEC or JD3_TRAMOSEATS_SPEC}
 
-\item{backend}{Backend for newly created components; existing objects retain their backend.}
+\item{backend}{Backend for newly created components; existing objects retain their backend.
+The shorthands \code{outliers} and \code{arima} described in \code{\link[=perX13]{perX13()}} are accepted
+as well and reach all components.}
 }
 \description{
 Combine mutliple objects of persephone objects into a new persephone batch object.

@@ -29,3 +29,9 @@ AGENTS.md
 /src/Makevars.win
 /config.log
 /.persephone-openmp-*
+/.quarto/
+**/*.quarto_ipynb
+
+# Vortrag-Folien mit Plots confidenzpflichtiger Reihen
+/Paris2026.*
+/presentation/

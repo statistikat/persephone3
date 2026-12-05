@@ -6,8 +6,9 @@
 \usage{
 plotSpectrumGgplot(
   x,
-  tsType = c("original", "sa", "irregular", "residuals"),
-  plotType = c("arSpec", "arSpecBars", "periodogram"),
+  tsType = "original",
+  plotType = "arSpec",
+  layout = c("overplot", "panels"),
   maxobs = NULL,
   n.freq = NULL,
   order = 30,
@@ -19,13 +20,27 @@ plotSpectrumGgplot(
 \arguments{
 \item{x}{an object of class \link{persephone}.}
 
-\item{tsType}{character (\code{"original"},\code{"sa"},\code{"irregular"},\code{"residuals"})
-selecting the preferred type of time series to plot. A numeric
+\item{tsType}{character vector with one or more of
+(\code{"original"},\code{"sa"},\code{"irregular"},\code{"residuals"})
+selecting the preferred type(s) of time series to plot. If more than one
+type is given, all spectra are overlaid in a single plot (with a legend);
+except for plotType \code{"arSpecBars"}, which only supports a single series
+type. A numeric
 value (\code{1:4}) corresponding to one of these characters is also accepted.}
 
-\item{plotType}{character (\code{"arSpec"},\code{"arSpecBars"},\code{"periodogram"})
-selecting the preferred type of plot, see Details. A numeric
+\item{plotType}{character vector with one or more of
+(\code{"arSpec"},\code{"arSpecBars"},\code{"periodogram"})
+selecting the preferred type(s) of plot, see Details. If more than one
+type is given, a named list with one plot per plot type is returned (each
+one overlaying the requested series types). \code{"arSpecBars"} is only
+available for a single plotType and series type. A numeric
 value (\code{1:3}) corresponding to one of these characters is also accepted.}
+
+\item{layout}{character. \code{"overplot"} (default) overlays the spectra of all
+requested series types in a single plot (one plot per plot type).
+\code{"panels"} places every combination of plot type and series type in a
+panel of its own (a single plot object with the panels in a grid of at
+most two equally wide columns is returned, see \link{plotSpectrum}).}
 
 \item{maxobs}{maximum number of observations of the time series. If NULL,
 \code{maxobs} equals the length of the time series for plotTypes
@@ -37,7 +52,8 @@ and \code{n.freq=61} for plotType \code{"arSpecBars"}.}
 
 \item{order}{order of the AR model}
 
-\item{main}{plot title}
+\item{main}{plot title (for several plot types, it is extended by the name
+of the plot type of each plot)}
 
 \item{interactive}{If TRUE, wrap the \code{ggplot} object in \link[plotly:ggplotly]{plotly::ggplotly}
 to add basic interactivity (zoom, pan, hover tooltips). If FALSE (default),
@@ -46,7 +62,9 @@ returns a static ggplot object suitable for export.}
 \item{...}{other plotting parameters to affect the plot. Not currently used.}
 }
 \value{
-Returns an object of class \code{ggplot} or \code{plotly}. The seasonal and
+Returns an object of class \code{ggplot} or \code{plotly}, or a named list of
+such objects if several plot types are requested and
+\code{layout = "overplot"}. The seasonal and
 trading day frequencies are indicated in blue and red. For monthly data,
 the seasonal frequencies are 1/12, 2/12, ..., 6/12 and the trading day
 frequencies are 0.348 and 0.432. For quarterly data, the seasonal
@@ -83,7 +101,7 @@ this case.
 # Monthly Data Example
 data(AirPassengers, package = "datasets")
 # Generate a persephone object, in this case an x13Single object
-obj <- perX13(AirPassengers, "rsa5c", backend = "rjd3")
+obj <- perX13(AirPassengers, "rsa5c")
 obj$run()
 
 # Plot the AR-Spectrum after run
@@ -102,10 +120,19 @@ plotSpectrumGgplot(obj, plotType="periodogram")
 # same as
 plotSpectrumGgplot(obj, plotType=3)
 
+# the spectra of the original, s.a. and irregular series overlaid in one
+# plot
+plotSpectrumGgplot(obj, tsType = c("original", "sa", "irregular"))
+
+# the spectra of the original, the s.a. and the irregular series in
+# panels (three spectra give two rows of two panels)
+plotSpectrumGgplot(obj, tsType = c("original", "sa", "irregular"),
+                   layout = "panels")
+
 # Quarterly Data Example
 data(UKgas, package = "datasets")
 # Generate a persephone object, in this case a tramoseats object
-obj2 <- perTramo(UKgas, "rsafull", backend = "rjd3")
+obj2 <- perTramo(UKgas, "rsafull")
 obj2$run()
 plotSpectrumGgplot(obj2, tsType="original")
 plotSpectrumGgplot(obj2, tsType="sa")

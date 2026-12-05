@@ -13,10 +13,11 @@ fitted_residuals <- function(x) {
 #'
 #' @param x an object of class [persephone].
 #' @param which character (`"res"`,`"acf"`,`"acf2"`, `"pacf"`,`"sreshist"`,
-#'   `"nqq"`) selecting the preferred type of plot, see Details. A numeric
-#'   value (`1:6`) corresponding to one of these characters is also accepted.
+#'   `"nqq"`, `"overview"`) selecting the preferred type of plot, see Details.
+#'   A numeric value (`1:7`) corresponding to one of these characters is also
+#'   accepted.
 #'
-#' @param main plot title
+#' @param main plot title (for `which = "overview"`: `""` omits the title)
 #' @param interactive If the return value would be a `ggplot` object, wrap it in
 #'   [plotly::ggplotly] before returning.
 #' @param ... other plotting parameters to affect the plot. Not currently used.
@@ -31,6 +32,9 @@ fitted_residuals <- function(x) {
 #' * `acf2`: autocorrelations of the squared residuals (4)
 #' * `sreshist`: histogram of standardized residuals including normal curve (5)
 #' * `nqq`: normal q-q plot of standardized residuals (6)
+#' * `overview`: residuals over time with the Q-Q plot of the standardized
+#'   residuals beside them, and the acf, the pacf and the histogram of the
+#'   standardized residuals in a second row, in one figure (7)
 #'
 #' @return Returns an object of class `dygraphs`, `ggplot` or `plotly`
 #'
@@ -44,6 +48,9 @@ fitted_residuals <- function(x) {
 #' plotResiduals(obj)
 #' # Plot the autocorrelations of the residuals
 #' plotResiduals(obj, which="acf")
+#' # Residual diagnostics (residuals, Q-Q plot, acf, pacf, density)
+#' # in one figure
+#' plotResiduals(obj, which = "overview")
 #'
 ## TO DO:
 # maybe other theme_bw()
@@ -54,7 +61,7 @@ fitted_residuals <- function(x) {
 #'
 #' @export
 plotResiduals <-   function(x, which = c("res", "acf", "acf2", "pacf",
-                                         "sreshist", "nqq"),
+                                         "sreshist", "nqq", "overview"),
                             main = NULL, interactive = TRUE, ...) {
 
   y <- NULL # nolint
@@ -64,7 +71,8 @@ plotResiduals <-   function(x, which = c("res", "acf", "acf2", "pacf",
   }
 
   if (is.numeric(which)) {
-    which <- c("res", "acf", "acf2", "pacf", "sreshist", "nqq")[which]
+    which <- c("res", "acf", "acf2", "pacf", "sreshist", "nqq",
+               "overview")[which]
   }else{
     which <- match.arg(which)
   }
@@ -75,6 +83,146 @@ plotResiduals <-   function(x, which = c("res", "acf", "acf2", "pacf",
   if (which %in% c("sreshist", "nqq") &&
       (length(residuals$ser) != 1L || !is.finite(residuals$ser) || residuals$ser <= 0))
     stop("Standardized residual plots require a positive residual standard error.", call. = FALSE)
+
+  # the panels of the overview figure as ggplots (also the basis of the
+  # single panel plots) -----------------------------------------------------
+
+  # residuals over time, bar chart in the style of the dygraph "res" plot
+  resPanel <- function() {
+    r <- fitted_residuals(x)$tsres
+    d <- data.frame(
+      date = timesToDates(as.numeric(time(r)), frequency(r)),
+      y = as.numeric(r)
+    )
+    ggplot(d, aes(x = date, y = y)) +
+      geom_col(
+        width = 0.85 * 365.25 / frequency(r),
+        fill = p3_series_colors[["Original"]]
+      ) +
+      xlab(NULL) + ylab("Residuals") +
+      theme_bw() +
+      theme(panel.grid.minor = element_blank())
+  }
+
+  # acf/pacf of the residuals as ggplot, confidence bands as in forecast()
+  acfPanel <- function(partial = FALSE, squared = FALSE, ylab_ = "ACF") {
+    r <- fitted_residuals(x)$tsres
+    if (squared) {
+      r <- r^2
+    }
+    result <- if (partial) {
+      pacf(r, plot = FALSE)
+    } else {
+      acf(r, plot = FALSE)
+    }
+    ci <- qnorm((1 + 0.95) / 2) / sqrt(result$n.used)
+    # start from lag1, and show whole numbers for lags
+    lags <- result$lag
+    acfs <- result$acf
+    if (!partial) {
+      lags <- lags[-1]
+      acfs <- acfs[-1, 1, 1]
+    } else {
+      acfs <- acfs[, 1, 1]
+    }
+    d <- data.frame(lag = lags * frequency(x$ts), acf = acfs)
+    ggplot(d, aes(x = lag, y = acf)) +
+      geom_bar(stat = "identity", width = 0.1) +
+      geom_hline(yintercept = c(-ci, ci), colour = "red",
+                 linetype = "dashed") +
+      xlab("Lag") + ylab(ylab_) +
+      theme_bw() +
+      theme(panel.grid.minor = element_blank())
+  }
+
+  # histogram of the standardized residuals with the normal curve
+  histPanel <- function() {
+    result <- fitted_residuals(x)$tsres /
+      fitted_residuals(x)$ser
+    result <- data.frame(x = as.numeric(result))
+    ggplot(result, aes(x = x)) +
+      geom_histogram(
+        binwidth = 0.5, center = 0,
+        aes(y = after_stat(density)), # nolint
+        fill = NA, color = p3_series_colors[["Original"]],
+        linewidth = 0.3
+      ) +
+      stat_function(fun = dnorm, color = "red", args = list(mean = 0, sd = 1)) +
+      xlab("Standardized Residuals") +
+      ylab("Density") +
+      theme_bw() +
+      theme(panel.grid.minor = element_blank())
+  }
+
+  # Q-Q plot of the standardized residuals against the normal distribution
+  qqPanel <- function() {
+    result <- fitted_residuals(x)$tsres /
+      fitted_residuals(x)$ser
+    result <- qqnorm(as.numeric(result), plot.it = FALSE)
+    result <- data.frame(x = result$x, y = result$y)
+    ggplot(result, aes(x = x, y = y)) +
+      # an open circle whose frame width can be set via stroke (shape 1
+      # always draws with the device default)
+      geom_point(shape = 21, fill = NA, size = 2, stroke = 0.3,
+                 color = p3_series_colors[["Original"]]) +
+      geom_abline(slope = 1, intercept = 0, color = "red") +
+      xlab("Theoretical Quantiles") +
+      ylab("Standardized Residuals") +
+      theme_bw() +
+      theme(panel.grid.minor = element_blank())
+  }
+
+  if (which == "overview") {
+    if (is.null(main)) {
+      main <- "Residual Diagnostics"
+    }
+    # main = "" omits the title of the overview
+    hasMain <- nzchar(main)
+    p_res <- suppressWarnings(plotly::ggplotly(resPanel()))
+    p_qq <- suppressWarnings(plotly::ggplotly(qqPanel()))
+    p_acf <- suppressWarnings(plotly::ggplotly(
+      acfPanel(partial = FALSE, ylab_ = "ACF")
+    ))
+    p_pacf <- suppressWarnings(plotly::ggplotly(
+      acfPanel(partial = TRUE, ylab_ = "PACF")
+    ))
+    p_hist <- suppressWarnings(plotly::ggplotly(histPanel()))
+    # the residuals twice as wide as the Q-Q plot, so that the Q-Q plot has
+    # the same width as the three panels of the second row (both rows use
+    # the same margins, which places the Q-Q plot over the density panel)
+    # the gap between the panels (subplot margin, together with the small
+    # font of the y-axis titles) is wide enough to hold the y-axis title and
+    # the tick labels of the right-hand panels without reaching into the
+    # panel on their left
+    top <- plotly::subplot(
+      p_res, p_qq, nrows = 1, widths = c(2 / 3, 1 / 3), margin = 0.03
+    )
+    bottom <- plotly::subplot(
+      p_acf, p_pacf, p_hist, nrows = 1, margin = 0.03
+    )
+    p <- plotly::subplot(top, bottom, nrows = 2, heights = c(0.5, 0.5))
+    # the panels have no titles: they are identified by their y-axis labels
+    # (subplot() drops the per-panel axis titles of the ggplots, so the
+    # labels are set on the composed figure, in a small font so that even
+    # the long ones fit into the gap)
+    p <- panelYlabs(
+      p,
+      c("Residuals", "Standardized Residuals", "ACF", "PACF", "Density"),
+      font = list(size = 11)
+    )
+    p <- p %>%
+      plotly::layout(
+        title = if (hasMain) list(text = main) else NULL,
+        margin = list(t = if (hasMain) 60 else 30)
+      ) %>%
+      # the vertical line at the position of the mouse in every panel, the
+      # highlighting of the hovered series, and a figure that fills the plot
+      # pane
+      p3_hover() %>%
+      p3_hover_highlight() %>%
+      p3_fluid_plotly()
+    return(p)
+  }
 
   if (which == "res") {
     if (is.null(main)) {
@@ -87,9 +235,10 @@ plotResiduals <-   function(x, which = c("res", "acf", "acf2", "pacf",
                 path = system.file("plotters/barchart.js",
                                    package = "dygraphs"))
     }
-    p <- dygraph(residuals$tsres, main = main) %>%
+    p <- dygraph(fitted_residuals(x)$tsres, main = main) %>%
       dySeries("V1", label = "Residual value") %>%
-      dyBarChart()
+      dyBarChart() %>%
+      p3_fluid()
 
     # if(rangeSelector){
     #   graphObj <- graphObj %>%
@@ -102,62 +251,14 @@ plotResiduals <-   function(x, which = c("res", "acf", "acf2", "pacf",
     if (is.null(main)) {
       main <- "Histogram of Standardized Residuals and Normal Curve"
     }
-
-    result <- residuals$tsres / residuals$ser
-
-    result <- data.frame(
-      date = paste0(c(floor(time(result) + .01)), "-",
-                    stringfix(c(cycle(result)), 2, "0"), "-01"),
-      x = c(result))
-
-    p <- ggplot(result,  aes(x = x)) + ## ,stat(density)
-      geom_histogram(binwidth = 0.5, center = 0,
-                     aes(y = after_stat(density)) # nolint
-      ) +
-      # ,fill=..count..
-      stat_function(fun = dnorm, color = "red", args = list(mean = 0, sd = 1)) +
-      # geom_freqpoly(binwidth = 0.5, center=0, aes(y = after_stat(density))) +
-      xlab("Standardized Residuals") +
-      ylab("Density") +
-      ggtitle(main) +
-      theme_bw()
+    p <- histPanel() + ggtitle(main)
   }
 
   if (which == "nqq") {
     if (is.null(main)) {
       main <- "Normal Q-Q Plot"
     }
-
-    # result <- residuals$tsres / residuals$ser
-    # result <- data.frame(date = paste0(
-    #   c(floor(time(result) + .01)), "-",
-    #   stringfix(c(cycle(result)), 2, "0"), "-01"),
-    #   y = c(result))
-    #
-    # p <- ggplot(result, aes(sample = y)) +
-    #   stat_qq() +
-    #   stat_qq_line(color = "red") +
-    #   xlab("Theoretical Quantiles") +
-    #   ylab("Standardized Residuals") +
-    #   ggtitle(main) +
-    #   theme_bw()
-
-    result <- as.numeric(residuals$tsres / residuals$ser)
-    result <- qqnorm(result, plot.it = FALSE)
-
-    result <- data.frame(
-      x = result$x,
-      y = result$y
-    )
-
-    p <- ggplot(result, aes(x = x, y = y)) +
-      geom_point() +
-      geom_abline(slope = 1, intercept = 0, color = "red") +
-      xlab("Theoretical Quantiles") +
-      ylab("Standardized Residuals") +
-      ggtitle(main) +
-      theme_bw()
-    #stat_qq_line(color="gray50", lty=3) +
+    p <- qqPanel() + ggtitle(main)
   }
 
   if (which == "acf") {
@@ -165,7 +266,7 @@ plotResiduals <-   function(x, which = c("res", "acf", "acf2", "pacf",
       main <- "Autocorrelations of the Residuals"
     }
 
-    result <- acf(residuals$tsres, plot = FALSE)
+    result <- acf(fitted_residuals(x)$tsres, plot = FALSE)
 
     # confidence interval as in R package forecast
     ci <- 0.95 #coverage probability for confidence interval
@@ -178,7 +279,7 @@ plotResiduals <-   function(x, which = c("res", "acf", "acf2", "pacf",
 
 
     # require(forecast)
-    # ggAcf(residuals$tsres, lag.max = NULL,
+    # ggAcf(fitted_residuals(x)$tsres, lag.max = NULL,
     #       type = c("correlation", "covariance", "partial"),
     #       plot = TRUE, na.action = na.contiguous, demean=TRUE)
     #
@@ -186,7 +287,7 @@ plotResiduals <-   function(x, which = c("res", "acf", "acf2", "pacf",
     p <- ggplot(result, aes(x = lag, y = acf)) +
       geom_bar(stat = "identity", width = 0.1) +
       geom_hline(
-        yintercept = c(-ci, ci), colour = "blue",
+        yintercept = c(-ci, ci), colour = "red",
         linetype = "dashed"
       ) +
       xlab("Lag") +
@@ -200,7 +301,7 @@ plotResiduals <-   function(x, which = c("res", "acf", "acf2", "pacf",
       main <- "Autocorrelations of the Squared Residuals"
     }
 
-    result <- acf(residuals$tsres ^ 2, plot = FALSE)
+    result <- acf(fitted_residuals(x)$tsres ^ 2, plot = FALSE)
 
     # confidence interval as in R package forecast
     ci <- 0.95 #coverage probability for confidence interval
@@ -213,7 +314,7 @@ plotResiduals <-   function(x, which = c("res", "acf", "acf2", "pacf",
 
     p <- ggplot(result, aes(x = lag, y = acf)) +
       geom_bar(stat = "identity", width = 0.1) +
-      geom_hline(yintercept = c(-ci, ci), colour = "blue",
+      geom_hline(yintercept = c(-ci, ci), colour = "red",
                  linetype = "dashed") +
       xlab("Lag") +
       ylab("ACF") +
@@ -226,7 +327,7 @@ plotResiduals <-   function(x, which = c("res", "acf", "acf2", "pacf",
       main <- "Partial Autocorrelations of the Residuals"
     }
 
-    result <- pacf(residuals$tsres, plot = FALSE)
+    result <- pacf(fitted_residuals(x)$tsres, plot = FALSE)
 
     # confidence interval as in R package forecast
     ci <- 0.95 #coverage probability for confidence interval
@@ -239,7 +340,7 @@ plotResiduals <-   function(x, which = c("res", "acf", "acf2", "pacf",
 
     p <- ggplot(result, aes(x = lag, y = acf)) +
       geom_bar(stat = "identity", width = 0.1) +
-      geom_hline(yintercept = c(-ci, ci), colour = "blue",
+      geom_hline(yintercept = c(-ci, ci), colour = "red",
                  linetype = "dashed") +
       xlab("Lag") +
       ylab("PACF") +
@@ -251,7 +352,12 @@ plotResiduals <-   function(x, which = c("res", "acf", "acf2", "pacf",
 
     # p <- p + theme_bw()
 
-    p <- plotly::ggplotly(p)
+    p <- plotly::ggplotly(p) %>%
+      # the vertical line at the position of the mouse, the highlighting of
+      # the hovered series, and a plot that fills the plot pane
+      p3_hover() %>%
+      p3_hover_highlight() %>%
+      p3_fluid_plotly()
   }
 
   p

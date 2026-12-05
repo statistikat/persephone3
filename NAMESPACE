@@ -21,6 +21,9 @@ export(fixModel)
 export(fixOutlier)
 export(genTd)
 export(generateQrTable)
+export(getOutlierTable)
+export(getQualityTable)
+export(getTradingDaysTable)
 export(hc_title)
 export(hchart)
 export(hierarchicalTimeSeries)
@@ -29,6 +32,7 @@ export(iterate)
 export(multipleTimeSeries)
 export(perBatch)
 export(perHts)
+export(perTd)
 export(perTramo)
 export(perX13)
 export(persephone)
@@ -37,17 +41,25 @@ export(plotResiduals)
 export(plotSeasIrrCal)
 export(plotSeasIrrCalDygraph)
 export(plotSeasIrrCalHc)
+export(plotSeasIrrCalPlotly)
 export(plotSiRatios)
 export(plotSiRatiosGgplot)
 export(plotSiRatiosHc)
+export(plotSiRatiosPlotly)
 export(plotSpectrum)
 export(plotSpectrumGgplot)
 export(plotSpectrumHc)
+export(plotSpectrumPlotly)
+export(td_context)
 export(tramoseatsSingle)
 export(x13Single)
 import(ggplot2)
 import(htmlwidgets)
-importFrom(DT,DTOutput)
+importFrom(DT,
+  DTOutput,
+  datatable,
+  formatStyle
+)
 importFrom(R6,R6Class)
 importFrom(dygraphs,
   dyAnnotation,
@@ -63,7 +75,6 @@ importFrom(dygraphs,
 importFrom(ggplot2,autoplot)
 importFrom(graphics,plot.new)
 importFrom(highcharter,
-  "%>%",
   hc_title,
   hchart
 )
@@ -100,8 +111,14 @@ importFrom(stats,
   window
 )
 importFrom(stringr,str_count)
+importFrom(timeDate,Easter)
 importFrom(utils,
   capture.output,
+  data,
   head,
   tail
+)
+importFrom(zoo,
+  as.Date,
+  as.yearmon
 )

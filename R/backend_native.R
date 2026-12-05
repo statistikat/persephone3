@@ -630,8 +630,13 @@ backend_native_fit <- function(ts, spec, context, userdefined) {
 # echo is verbatim (pinned fail-closed matrix): outside the envelope the core
 # refuses with an explicit unsupported:/failed: status and we stop with it --
 # NEVER a fallback to the restricted fit and never a Java call.
-backend_native_auto_fit <- function(ts, spec) {
+backend_native_auto_fit <- function(ts, spec, external_td = FALSE) {
   built <- backend_native_auto_request(spec, ts)
+  if (external_td) {
+    built$args$trading_days <- FALSE
+    built$args$td_clustering <- 0L
+    built$fingerprint <- native_text_fingerprint(paste(built$fingerprint, "external_td"))
+  }
   fit <- do.call(rkalos::native_x13_fit_automatic, built$args)
   if (!identical(fit$status, "available")) {
     stop(sprintf(paste0("The native automatic fit refused the request with the verbatim core status: %s ",

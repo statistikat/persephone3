@@ -215,24 +215,3 @@ create_spectral_plot <- function(
     highcharter::hc_yAxis(title = list(text = "Spectrum")) %>%
     highcharter::hc_title(text = title, align = "left")
 }
-
-plotSpectrum_series <- function(
-  x,
-  tsType = c("original", "sa", "irregular", "residuals")
-) {
-  if (is.numeric(tsType)) {
-    tsType <- c("original", "sa", "irregular", "residuals")[tsType]
-  } else {
-    tsType <- match.arg(tsType)
-  }
-
-  fitted <- fitted_plot_series(x)
-  tsobj <- switch(tsType, original = x$ts, sa = fitted$sa, irregular = fitted$i,
-                  residuals = fitted_residuals(x)$tsres %||% x$output$regarima$residuals)
-  if (!stats::is.ts(tsobj)) {
-    stop("The fit does not supply a time series for the ", tsType, " spectrum.",
-         call. = FALSE)
-  }
-  d1 <- if (tsType %in% c("original", "sa")) diff(tsobj) else tsobj
-  list(ts = tsobj, d = d1, type = tsType)
-}

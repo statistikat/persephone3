@@ -91,6 +91,7 @@ perX13(AirPassengers)$run()
   <li><span class="pkg-link" data-pkg="persephone3" data-topic="persephone" data-id="plotSeasIrrCal"><a href='../../persephone3/html/persephone.html#method-persephone-plotSeasIrrCal'><code>persephone$plotSeasIrrCal()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="persephone3" data-topic="persephone" data-id="plotSiRatios"><a href='../../persephone3/html/persephone.html#method-persephone-plotSiRatios'><code>persephone$plotSiRatios()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="persephone3" data-topic="persephone" data-id="plotSpectrum"><a href='../../persephone3/html/persephone.html#method-persephone-plotSpectrum'><code>persephone$plotSpectrum()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="persephone3" data-topic="persephone" data-id="summary"><a href='../../persephone3/html/persephone.html#method-persephone-summary'><code>persephone$summary()</code></a></span></li>
 </ul>
 </details>}}
 \if{html}{\out{<hr>}}
@@ -121,7 +122,7 @@ This argument can also handle mts objects}
       \item{\code{method}}{specifies the method to be used for the direct adjustment of
 the aggregate series, i.e. "tramoseats" or "x13"}
       \item{\code{template}}{the name of the predefined specification template, passed
-as the \code{name} argument to \code{\link[rjd3x13:x13_spec]{rjd3x13::x13_spec()}} or \code{\link[rjd3tramoseats:tramoseats_spec]{rjd3tramoseats::tramoseats_spec()}}.
+as the \code{name} argument to \code{\link[rjd3x13:x13_spec]{rjd3x13::x13_spec()}} or \code{\link[rjd3tramoseats:tramoseats_spec]{rjd3tramoseats::tramoseats_spec()}}
 Native X-13 also accepts \code{"restricted"} with fixed seasonal filters and trend length.}
       \item{\code{context}}{a list of external regressors (calendar or other) to be used for estimation,
 passed as the \code{context} argument of \code{\link[rjd3x13:x13_fast]{rjd3x13::x13_fast()}} or \code{\link[rjd3tramoseats:tramoseats_fast]{rjd3tramoseats::tramoseats_fast()}}}

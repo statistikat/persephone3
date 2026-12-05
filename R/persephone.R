@@ -90,6 +90,13 @@ persephone <- R6::R6Class(
     #' @param speclist a list of additional arguments for customizing the model specifications
     #' @param spec a specification object to use as starting point
     #' @param context a list of external regressors (calendar or other) to be used for estimation
+    #' @param td trading day regressors, see [perTd()]; the regressors are
+    #'   merged into the current context and the trading days spec block is set
+    #'   to `"UserDefined"`. `NULL` (the default) leaves the trading day
+    #'   specification unchanged.
+    #' @param user further user-defined regressors for the regression model,
+    #'   see [perX13()]; they are merged into the current context and added to
+    #'   the regression model. `NULL` (the default) leaves that unchanged.
     #' @param userdefined character vector of user-defined output variables
     #' @param iterate logical, whether to iterate (for hierarchical objects)
     #' @param component character, component id for hierarchical objects
@@ -100,20 +107,27 @@ persephone <- R6::R6Class(
       spec = NULL,
       context = NULL,
       userdefined = NULL,
+      td = NULL,
+      user = NULL,
       iterate = FALSE,
       component = "",
       ...
     ) {
       changes <- specification_changes(speclist, list(...))
       validate_update_context(context, userdefined)
+      request <- prepare_external_regressors(private$ts_internal, self$method, self$backend,
+        td, user, if (missing(context)) private$context_internal else context, changes)
+      changes <- request$changes
       proposed <- prepare_specification_update(
         private$params_internal, self$method, frequency(private$ts_internal),
         self$backend, template, spec, changes, series = private$ts_internal)
       # Validation/setters above must succeed before any state is changed.
+      if (length(request$vars)) proposed <- spec_add_usrdefvars(proposed, request$vars)
       private$params_internal <- proposed
+      if (!is.null(td)) private$td_requested_internal <- TRUE
       if (!is.null(template)) private$template_internal <- template
       if (!is.null(spec)) private$template_internal <- NULL
-      if (!missing(context)) private$context_internal <- context
+      private$context_internal <- request$context
       if (!missing(userdefined)) private$userdefined <- union(userdefined, userdefined_default)
       invisible(proposed)
     },
@@ -123,14 +137,11 @@ persephone <- R6::R6Class(
     plot = function(...) {
       plot(self, ...)
     },
-    #' @description visualize the results of an adjustment
-    #' @param ...  passed to [hchart()]
-    #'   see the hchart method for persephoneSingle or hierarchicalTimeSeries objects
-    hchart = function(...) {
-      hchart(self, ...)
-    },
-    #' @description visualize residuals
-    #' @param ... passed to [plotResiduals()]
+    #' @description Draw an interactive Highcharts plot of the adjustment.
+    #' @param ... Arguments to [highcharter::hchart()].
+    hchart = function(...) highcharter::hchart(self, ...),
+    #' @description Plot residuals from the fitted model.
+    #' @param ... Arguments to [plotResiduals()].
     plotResiduals = function(...) {
       plotResiduals(self, ...)
     },
@@ -165,8 +176,15 @@ persephone <- R6::R6Class(
     },
     #' @description display a persephone object in the console
     #' @description create a table for the eurostat quality report
-    diagnosticsTable = function() {
-      self$iterate(generate_diagnostics_table, asTable = TRUE)
+    #' @param view,dark passed to [diagnosticsTable()]
+    #' @param ... passed to [diagnosticsTable()]
+    diagnosticsTable = function(view = FALSE, dark = TRUE, ...) {
+      diagnosticsTable(self, view = view, dark = dark, ...)
+    },
+    #' @description print a summary of the adjustment
+    #' @param ... passed to [summary()]
+    summary = function(...) {
+      summary(self, ...)
     },
     #' @description see [perHts]
     #' @param fun see [perHts]
@@ -315,6 +333,9 @@ persephone <- R6::R6Class(
     output_internal = NULL,
     context_internal = NULL,
     userdefined = NULL,
+    # whether the trading day spec block was set (for the warning in
+    # check_td_output())
+    td_requested_internal = FALSE,
     # spec_internal = NULL,
     printTable = function(prefix) {
       # cbind(

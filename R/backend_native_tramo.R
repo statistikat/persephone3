@@ -37,7 +37,7 @@ normalize_native_tramo_result <- function(fit, spec, ts) {
   validate_native_tramo_spec(spec, ts)
   multiplicative <- identical(fit$mode, "multiplicative")
   neutral_calendar <- function(series) 0 * series + as.integer(multiplicative)
-  stock_calendar <- spec$template %in% c("rsa2", "rsa4", "rsa5", "rsafull")
+  stock_calendar <- !is.null(fit$external_regression) || spec$template %in% c("rsa2", "rsa4", "rsa5", "rsafull")
   components <- list(y = fit$series, t = fit$finalTrend, sa = fit$finalSA,
                      s = fit$finalSeasonal, i = fit$finalIrregular, cal = if (stock_calendar) fit$calendar_effect else neutral_calendar(fit$series))
   fields <- c(y = "Series", t = "Trend", sa = "SeasonallyAdjusted", s = "Seasonal", i = "Irregular")

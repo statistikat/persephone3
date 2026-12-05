@@ -41,6 +41,12 @@ ht2
     \item{\code{components}}{The subseries. Reconstruct the hierarchy to replace
 components; changing model settings or direct/indirect choices is allowed.}
 
+    \item{\code{groups}}{Named list of aggregate definitions.}
+
+    \item{\code{cl_weights}}{Chain-link factors by series.}
+
+    \item{\code{ref_year}}{Reference year for chain-linked aggregates.}
+
     \item{\code{weights}}{Aligned weights for weighted means (NULL for sums).
 Reconstruct the hierarchy to change weights after construction.}
 
@@ -75,6 +81,11 @@ unavailable without covariance; see the contract's availability table.}
 
     \item{\code{forecastsIndirect}}{Forecast contract from fully indirect leaf
 adjustment, preserving each hierarchy level's aggregation weights.}
+
+    \item{\code{adjustedDirect}}{see \link{perHts}}
+
+    \item{\code{forecastsDirect}}{The direct model's forecast contract. Original-series
+standard errors are retained when supplied by the computation backend.}
   }
   \if{html}{\out{</div>}}
 }
@@ -83,8 +94,14 @@ adjustment, preserving each hierarchy level's aggregation weights.}
   \itemize{
     \item \href{#method-hierarchicalTimeSeries-initialize}{\code{hierarchicalTimeSeries$new()}}
     \item \href{#method-hierarchicalTimeSeries-run}{\code{hierarchicalTimeSeries$run()}}
+    \item \href{#method-hierarchicalTimeSeries-qualityTable}{\code{hierarchicalTimeSeries$qualityTable()}}
     \item \href{#method-hierarchicalTimeSeries-print}{\code{hierarchicalTimeSeries$print()}}
     \item \href{#method-hierarchicalTimeSeries-iterate}{\code{hierarchicalTimeSeries$iterate()}}
+    \item \href{#method-hierarchicalTimeSeries-getSeries}{\code{hierarchicalTimeSeries$getSeries()}}
+    \item \href{#method-hierarchicalTimeSeries-getAdjustedDirect}{\code{hierarchicalTimeSeries$getAdjustedDirect()}}
+    \item \href{#method-hierarchicalTimeSeries-getAdjustedIndirect}{\code{hierarchicalTimeSeries$getAdjustedIndirect()}}
+    \item \href{#method-hierarchicalTimeSeries-getUnchainedIndirect}{\code{hierarchicalTimeSeries$getUnchainedIndirect()}}
+    \item \href{#method-hierarchicalTimeSeries-getForecastsIndirect}{\code{hierarchicalTimeSeries$getForecastsIndirect()}}
     \item \href{#method-hierarchicalTimeSeries-getComponent}{\code{hierarchicalTimeSeries$getComponent()}}
     \item \href{#method-hierarchicalTimeSeries-updateParams}{\code{hierarchicalTimeSeries$updateParams()}}
     \item \href{#method-hierarchicalTimeSeries-generateQrTable}{\code{hierarchicalTimeSeries$generateQrTable()}}
@@ -104,6 +121,7 @@ adjustment, preserving each hierarchy level's aggregation weights.}
   <li><span class="pkg-link" data-pkg="persephone3" data-topic="persephone" data-id="plotSeasIrrCal"><a href='../../persephone3/html/persephone.html#method-persephone-plotSeasIrrCal'><code>persephone$plotSeasIrrCal()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="persephone3" data-topic="persephone" data-id="plotSiRatios"><a href='../../persephone3/html/persephone.html#method-persephone-plotSiRatios'><code>persephone$plotSiRatios()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="persephone3" data-topic="persephone" data-id="plotSpectrum"><a href='../../persephone3/html/persephone.html#method-persephone-plotSpectrum'><code>persephone$plotSpectrum()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="persephone3" data-topic="persephone" data-id="summary"><a href='../../persephone3/html/persephone.html#method-persephone-summary'><code>persephone$summary()</code></a></span></li>
 </ul>
 </details>}}
 \if{html}{\out{<hr>}}
@@ -122,6 +140,12 @@ adjustment, preserving each hierarchy level's aggregation weights.}
   userdefined = NULL,
   spec = NULL,
   weights = NULL,
+  groups = NULL,
+  td = NULL,
+  user = NULL,
+  cl_weights = NULL,
+  ref_year = NULL,
+  adjustment = c("both", "direct", "indirect"),
   iterate = TRUE,
   speclist = NULL,
   backend = NULL
@@ -163,6 +187,39 @@ weights, aggregation is a weighted mean. Named inputs are aligned by
 component name. A short weight series must cover the first observation;
 its final value is carried forward only after its last supplied period.
 Parent weights can be inherited as sums of weighted child groups.}
+      \item{\code{groups}}{named list that defines the aggregation structure: one
+entry per aggregate series with the names of its sub-series, e.g.
+\code{list(C20_21 = c("C20", "C21"), C = c("C20", "C21", "C22"))}. All
+series (the sub-series and the aggregates) have to be supplied in
+\code{...}/\code{list}. Aggregates are always built from their leaf series, so
+an aggregate that is itself a sub-series of another aggregate is
+replaced by its own sub-series; pass only the series that should be
+aggregated directly to get another structure.}
+      \item{\code{td}}{trading day regressors, see \code{\link[=perTd]{perTd()}} and the \code{td} argument of
+\code{\link[=perX13]{perX13()}}. Either a single regressor set (a calendar, precomputed
+regressors, the output of \code{\link[=genTd]{genTd()}} or a \code{\link[=td_context]{td_context()}} list) that is
+used for all series, or a named list of them with one entry per series.
+Sub-series that are not named in the list are adjusted without
+user-defined trading day regressors.}
+      \item{\code{user}}{further user-defined regressors of the regression model (no
+trading days), see the \code{user} argument of \code{\link[=perX13]{perX13()}}. Either a single
+set of regressors (a \code{ts}/\code{mts} object or a named list of them) used
+for the aggregate series and all sub-series, or a named list with one
+set per series. As in \code{td}, the names of the list are read as series
+names when one of them names a series.}
+      \item{\code{cl_weights}}{chain linking factors of the chain linked series, an
+\code{mts} object with one column per series (or a named list of \code{ts}
+objects). The factors are the levels of the chain linking, i.e. the
+chain linked series is the unchained series multiplied by its factor.
+Series without a column are treated as not chain linked (factor 1).}
+      \item{\code{ref_year}}{the base year the indirectly adjusted chain linked
+aggregates are re-referenced to (their mean in this year is set to 100).
+Required when \code{cl_weights} is given.}
+      \item{\code{adjustment}}{how the aggregate series are adjusted: \code{"both"} (the
+default) performs the direct and the indirect adjustment, \code{"direct"}
+only the direct adjustment and \code{"indirect"} only the indirect one (the
+seasonal adjustment of the aggregate series themselves is skipped,
+which saves a lot of computing time for many aggregates).}
       \item{\code{iterate}}{logical, if TRUE apply the given ... spec/params also to all components.
 For plain ts/mts components, method and template are inherited only if iterate is TRUE.}
       \item{\code{speclist}}{a list of additional arguments for customizing the model specifications,
@@ -194,10 +251,22 @@ be returned invisibly}
 }
 
 \if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-hierarchicalTimeSeries-qualityTable"></a>}}
+\if{latex}{\out{\hypertarget{method-hierarchicalTimeSeries-qualityTable}{}}}
+\subsection{\code{hierarchicalTimeSeries$qualityTable()}}{
+  print a hierarchical timeseries to screen
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{hierarchicalTimeSeries$qualityTable()}
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
 \if{html}{\out{<a id="method-hierarchicalTimeSeries-print"></a>}}
 \if{latex}{\out{\hypertarget{method-hierarchicalTimeSeries-print}{}}}
 \subsection{\code{hierarchicalTimeSeries$print()}}{
-  print a hierarchical timeseries to screen
+  Print the hierarchy.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{hierarchicalTimeSeries$print()}
@@ -240,10 +309,115 @@ simultaneously
 }
 
 \if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-hierarchicalTimeSeries-getSeries"></a>}}
+\if{latex}{\out{\hypertarget{method-hierarchicalTimeSeries-getSeries}{}}}
+\subsection{\code{hierarchicalTimeSeries$getSeries()}}{
+  extract a component series
+
+
+  names of the series of the object
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{hierarchicalTimeSeries$getSeries(aggregates = FALSE)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{aggregates}}{if TRUE, only the names of the aggregate series}
+      \item{\code{componentId}}{the id of a component}
+    }
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-hierarchicalTimeSeries-getAdjustedDirect"></a>}}
+\if{latex}{\out{\hypertarget{method-hierarchicalTimeSeries-getAdjustedDirect}{}}}
+\subsection{\code{hierarchicalTimeSeries$getAdjustedDirect()}}{
+  the directly adjusted aggregate series
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{hierarchicalTimeSeries$getAdjustedDirect(agg = NULL)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{agg}}{the name of an aggregate series (\code{groups} mode). If it is
+omitted, the single aggregate of the object is returned.}
+    }
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-hierarchicalTimeSeries-getAdjustedIndirect"></a>}}
+\if{latex}{\out{\hypertarget{method-hierarchicalTimeSeries-getAdjustedIndirect}{}}}
+\subsection{\code{hierarchicalTimeSeries$getAdjustedIndirect()}}{
+  the indirectly adjusted aggregate series (the chain linking
+factors and the re-referencing are taken into account if they are given)
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{hierarchicalTimeSeries$getAdjustedIndirect(agg = NULL)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{agg}}{the name of an aggregate series (\code{groups} mode). If it is
+omitted, the single aggregate of the object is returned.}
+    }
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-hierarchicalTimeSeries-getUnchainedIndirect"></a>}}
+\if{latex}{\out{\hypertarget{method-hierarchicalTimeSeries-getUnchainedIndirect}{}}}
+\subsection{\code{hierarchicalTimeSeries$getUnchainedIndirect()}}{
+  the unchained indirectly adjusted aggregate series, i.e. the
+indirectly adjusted aggregate before it is chain linked again (step 3 of
+the indirect adjustment of chain linked series)
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{hierarchicalTimeSeries$getUnchainedIndirect(agg = NULL)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{agg}}{the name of an aggregate series}
+    }
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-hierarchicalTimeSeries-getForecastsIndirect"></a>}}
+\if{latex}{\out{\hypertarget{method-hierarchicalTimeSeries-getForecastsIndirect}{}}}
+\subsection{\code{hierarchicalTimeSeries$getForecastsIndirect()}}{
+  the indirectly adjusted forecasts of the aggregate series
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{hierarchicalTimeSeries$getForecastsIndirect(agg = NULL)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{agg}}{the name of an aggregate series (\code{groups} mode). If it is
+omitted, the single aggregate of the object is returned.}
+    }
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
 \if{html}{\out{<a id="method-hierarchicalTimeSeries-getComponent"></a>}}
 \if{latex}{\out{\hypertarget{method-hierarchicalTimeSeries-getComponent}{}}}
 \subsection{\code{hierarchicalTimeSeries$getComponent()}}{
-  extract a component series
+  Extract the component at a path.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{hierarchicalTimeSeries$getComponent(componentId)}
@@ -252,7 +426,7 @@ simultaneously
   \subsection{Arguments}{
     \if{html}{\out{<div class="arguments">}}
     \describe{
-      \item{\code{componentId}}{the id of a component}
+      \item{\code{componentId}}{Path of the component.}
     }
     \if{html}{\out{</div>}}
   }
@@ -273,7 +447,9 @@ simultaneously
   template = NULL,
   spec = NULL,
   context = NULL,
-  userdefined = NULL
+  userdefined = NULL,
+  td = NULL,
+  user = NULL
 )}
     \if{html}{\out{</div>}}
   }
@@ -288,6 +464,13 @@ simultaneously
       \item{\code{spec}}{Complete replacement specification; mutually exclusive with template.}
       \item{\code{context}}{Replacement regressor/calendar context when supplied.}
       \item{\code{userdefined}}{Replacement additional output requests when supplied.}
+      \item{\code{td}}{trading day regressors, see \code{\link[=perTd]{perTd()}}; the regressors are
+merged into the current context and the trading days spec block is set
+to \code{"UserDefined"}. \code{NULL} (the default) leaves the trading day
+specification unchanged.}
+      \item{\code{user}}{further user-defined regressors for the regression model,
+see \code{\link[=perX13]{perX13()}}; they are merged into the current context and added to
+the regression model. \code{NULL} (the default) leaves that unchanged.}
     }
     \if{html}{\out{</div>}}
   }

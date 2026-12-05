@@ -29,7 +29,7 @@
 #'
 #' @export
 plotSeasIrrCalDygraph <- function(x, main=NULL, forecasts=TRUE, rangeSelector=TRUE,
-                    drawPoints=FALSE, annualComparison=NULL){
+                    drawPoints=FALSE, annualComparison=NULL, smooth=FALSE){
 
   series <- effect_chart_series(x, forecasts)
 
@@ -58,7 +58,7 @@ plotSeasIrrCalDygraph <- function(x, main=NULL, forecasts=TRUE, rangeSelector=TR
 
   colors <- c(s = "rgb(0,128,0)", i = "rgb(0,0,128)", cal = "rgb(128,0,0)")
   ts <- do.call(cbind, series)
-  graphObj <- dygraph(ts, main = main)
+  graphObj <- dygraph(if (isSmoothed(smooth)) dyData(ts, smooth) else ts, main = main)
   for (key in names(series)) {
     graphObj <- dySeries(graphObj, if (length(series) == 1L) "V1" else key,
                          label = unname(effect_chart_labels[key]),
@@ -99,6 +99,5 @@ font-size: 10px;
   graphObj <- graphObj %>%
     dyCSS(cssString)
 
-  graphObj
-
+  p3_fluid(dygraphs::dyHighlight(graphObj, highlightCircleSize = 0))
 }

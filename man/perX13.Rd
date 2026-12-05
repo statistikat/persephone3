@@ -11,6 +11,9 @@ perX13(
   userdefined = NULL,
   speclist = NULL,
   ...,
+  td = NULL,
+  user = NULL,
+  spec = NULL,
   backend = NULL
 )
 }
@@ -63,12 +66,54 @@ Supported spec-blocks and their corresponding functions:
 \item \code{benchmarking} → \code{\link[rjd3toolkit:set_benchmarking]{rjd3toolkit::set_benchmarking}}
 }
 
-The package offers convenient options for setting certain parameters to improve usability.
-Documentation pending.}
+The package offers two convenient shorthands among these arguments:
+\itemize{
+\item \code{outliers} takes the outliers as a character vector of type and date,
+\code{c("AO1953.7", "LS1954.6")}, and is converted to \code{addout.type} and
+\code{addout.date}.
+\item \code{arima} takes the six orders as a vector, \code{c(0, 1, 1, 0, 1, 1)}, or as a
+string, \code{"(0 1 1)(0 1 1)"} — the format in which \code{\link[=summary]{summary()}} prints the
+model, so that it can be copied back directly. It stands for \code{arima.p},
+\code{arima.d}, \code{arima.q}, \code{arima.bp}, \code{arima.bd} and \code{arima.bq} (which must
+not be used as well) and disables \code{automdl} unless \code{automdl.enabled} is
+given explicitly, since the automatic model selection overrides fixed
+orders.
+}}
 
-\item{backend}{Backend name, or NULL to use option persephone.backend (defaulting to native when
-  unset; rjd3 remains fully supported through explicit selection, Java
-  optional).
+\item{td}{trading day regressors to be used as user-defined regression
+variables. Either a national calendar of class \code{JD3_CALENDAR} created with
+\code{\link[rjd3toolkit:national_calendar]{rjd3toolkit::national_calendar()}}, from which the regressors are computed
+with \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}} (default grouping; for other groupings
+pass \code{\link[=td_context]{td_context()}} with \code{groups}, or the output of
+\code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}} directly), the output of \code{\link[=genTd]{genTd()}} (the
+centered day regressors \verb{[[3]][, 1:6]} are then used), a precomputed
+\code{mts} object, or a list as returned by \code{\link[=td_context]{td_context()}}. The regressors are
+registered in
+\code{context} and the trading days spec block is set to \code{option = "UserDefined"}, see \code{\link[=perTd]{perTd()}}. Arguments \verb{td.*} given in \code{...} or \code{speclist}
+override the automatically generated ones. Regressors that are not
+significant under the residual trading day test (\code{td.test = "Add"}, the
+default) are removed from the estimated model; \code{run()} warns when this
+affects all regressors of \code{td}.}
+
+\item{user}{further user-defined regressors for the regression model, e.g.
+the leap year regressor \code{genTd()[[3]][, "lpYear", drop = FALSE]}. A
+\code{ts}/\code{mts} object with one regressor per column or a named list of such
+objects; the regressors are named by their column names (the name of a
+list element is used when a regressor has none) and must have the frequency
+of \code{ts} and cover its full span. Keep the column name by subsetting with
+\code{drop = FALSE} or by naming the list element: an unnamed regressor is
+called "user1", "user2", ... in the output and in \code{summary()}. They are registered in \code{context} and added to the regression model
+with \code{\link[rjd3toolkit:add_usrdefvar]{rjd3toolkit::add_usrdefvar()}}, and their coefficients are shown by
+\link[=summary.persephone]{summary}. Can be combined with \code{td}, which then
+estimates the trading day regressors and these regressors in one model.}
+
+\item{spec}{an existing model specification (\code{JD3_X13_SPEC}, e.g. the
+\code{params} of a run object or the result of \code{\link[=fixModel]{fixModel()}}/\code{\link[=fixOutlier]{fixOutlier()}}): it
+replaces the \code{template} and is still updated by \code{speclist}/\code{...}.}
+
+\item{backend}{Backend name, or NULL to use option persephone.backend
+(defaulting to native when unset; rjd3 remains fully supported through
+explicit selection, Java optional).
 The native backend qualifies the restricted fixed-coefficient X-13 fit
 through \code{template = "restricted"} (rkalos gating contract
 \code{capabilities()$native_x13_fit_restricted}) and the automatic X-13 fit
@@ -78,14 +123,16 @@ is a pinned decode table of the JDemetra+ specification
 \code{capabilities()$fit}. rsa4 and rsa5c additionally run the automatic
 trading-day detection (CEDM ATD machine, TD2 clustering for rsa4, TD7 for
 rsa5c) and the Easter detection battery at the core's pinned defaults
-(21-I stage-3 admission, 2026-11-28); calendar and user-variable detection
-remain deferred and are never requested. For the native
+(21-I stage-3 admission, 2026-11-28); calendar and user-variable
+detection remain deferred and are never requested. For the native
 automatic routes the horizons default to the
 JDemetra+ template's own: forecast one year (\code{-1}) and
 backcast zero. Supply whole numbers through speclist or updateParams. Positive
 counts specify observations and negative counts specify years. The forecasts field
 returns dated original, trend, adjusted, seasonal and calendar points.
-All native RSA templates accept complete monthly or quarterly series. RSA0, RSA1 and RSA2c estimate airline coefficients and select X-11 filters, with one year of forecasts. Other native templates fail explicitly with
+All native RSA templates accept complete monthly or quarterly series.
+RSA0, RSA1 and RSA2c estimate airline coefficients and select X-11
+filters, with one year of forecasts. Other native templates fail explicitly with
 the violated scope field(s) named. See the examples in the README for a
 restricted run.}
 }
@@ -133,6 +180,11 @@ obj <- perX13(AirPassengers, "rsa3", backend = "rjd3",
 obj$run()
 obj$output
 
+# the same ARIMA model in one argument, in the format of the summary()
+# output (the explicit arima.* arguments and the shortcut must not be mixed)
+obj <- perX13(AirPassengers, "rsa3", arima = "(1 2 0)(1 1 0)")
+obj$run()
+
 # set some additional parameters when initializing the object
 # by using the rjd3 parameters for setting outliers
 obj2 <- perX13(AirPassengers, "rsa3", backend = "rjd3",
@@ -145,6 +197,21 @@ obj2 <- perX13(AirPassengers, "rsa3", backend = "rjd3",
                arima.bp = 1, arima.bd = 1, arima.bq = 0)
 obj2$run()
 obj2$output
+
+# user-defined trading day regressors, see also perTd()
+library(rjd3toolkit)
+AT <- national_calendar(list(special_day("NEWYEAR"), fixed_day(1, 6),
+                             special_day("EASTERMONDAY")))
+obj3 <- perX13(AirPassengers, "rsa3", td = AT)
+obj3$run()
+obj3$output$diagnostics$td.ftest
+
+# trading days and the leap year regressor of genTd() in one model
+tdAT <- genTd(freq = 12, firstYear = 1949, lastYear = 1961, hd = "01-01")
+obj4 <- perX13(AirPassengers, "rsa3", td = tdAT[[3]][, 1:6, drop = FALSE],
+               user = tdAT[[3]][, 7, drop = FALSE])
+obj4$run()
+summary(obj4)
 
 }
 \references{

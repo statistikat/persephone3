@@ -4,11 +4,11 @@
 \name{persephone3-package}
 \alias{persephone3}
 \alias{persephone3-package}
-\title{persephone3: Object-Oriented Wrappers for the Seasonal Adjustment Functionality of the JDemetra+ R Ecosystem rjdverse}
+\title{persephone3: Object-Oriented Seasonal Adjustment with a Native Engine and the JDemetra+ Reference Backend}
 \description{
 \if{html}{\figure{logo.png}{options: style='float: right' alt='logo' width='120'}}
 
-This package is an object oriented wrapper around the R Packages rjd3x13 and rjd3tramoseats, which performs time series adjustments with the java library JDemetra+.
+An object-oriented interface to seasonal adjustment. The default backend is the native engine provided by 'rkalos', which runs without Java; the reference backend built on the 'rjd3' packages ('rjd3x13', 'rjd3tramoseats') and the Java library 'JDemetra+' remains fully supported through explicit selection with 'backend = "rjd3"'. The package focuses on batch processing, hierarchical time series and interactive visualizations.
 }
 \seealso{
 Useful links:

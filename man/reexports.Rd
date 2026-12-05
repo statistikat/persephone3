@@ -16,6 +16,8 @@ below to see their documentation.
 \describe{
   \item{ggplot2}{\code{\link[ggplot2:autoplot]{autoplot()}}}
 
-  \item{highcharter}{\code{\link[highcharter:\%>\%]{\%>\%}}, \code{\link[highcharter:hc_title]{hc_title()}}, \code{\link[highcharter:hchart]{hchart()}}}
+  \item{highcharter}{\code{\link[highcharter:hc_title]{hc_title()}}, \code{\link[highcharter:hchart]{hchart()}}}
+
+  \item{magrittr}{\code{\link[magrittr:\%>\%]{\%>\%}}}
 }}
 

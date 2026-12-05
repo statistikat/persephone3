@@ -119,7 +119,7 @@ diagnostic_metrics <- function(x) {
     seasonality = category(list(seasonality_path)),
     residual_qs = metric("diagnostics.seas-sa-qs", c("diagnostics", "seas.qstest.sa")),
     residual_f = metric("diagnostics.seas-sa-f", c("diagnostics", "seas.ftest.sa")),
-    td_regression = metric("regression.td-ftest", rule = "regression_td"),
+    td_regression = metric("regression.td-ftest", c("external_regression", "joint"), rule = "regression_td"),
     td_sa_all = metric("diagnostics.td-sa-all", c("diagnostics", "td.ftest.sa")),
     td_sa_last = metric("diagnostics.td-sa-last"),
     td_i_all = metric("diagnostics.td-i-all", c("diagnostics", "td.ftest.i")),

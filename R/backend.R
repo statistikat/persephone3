@@ -202,6 +202,8 @@ backend_fit <- function(ts, spec, context = NULL, userdefined = NULL,
   }
   spec <- backend_spec_parameters(spec, method, backend)
   if (backend == "native") {
+    if (inherits(context, "persephone_native_regressors"))
+      return(native_external_fit(ts, spec, context, userdefined, method))
     if (method == "tramoseats") return(backend_native_tramo_fit(ts, spec, context, userdefined))
     return(backend_native_fit(ts, spec, context, userdefined))
   }

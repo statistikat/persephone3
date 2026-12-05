@@ -6,9 +6,10 @@
 \usage{
 plotSpectrum(
   x,
-  plotEngine = c("hc", "ggplot"),
-  tsType = c("original", "sa", "irregular", "residuals"),
-  plotType = c("arSpec", "arSpecBars", "periodogram"),
+  plotEngine = c("plotly", "ggplot", "hc"),
+  tsType = "original",
+  plotType = "arSpec",
+  layout = c("overplot", "panels"),
   maxobs = NULL,
   main = NULL,
   n.freq = NULL,
@@ -20,22 +21,43 @@ plotSpectrum(
 \arguments{
 \item{x}{an object of class \link{persephone}.}
 
-\item{plotEngine}{character. Either \code{"hc"} (default, interactive highcharter plots)
-or \code{"ggplot"} (static ggplot2 plots).}
+\item{plotEngine}{character. Either \code{"plotly"} (default, interactive
+plotly plots) or \code{"ggplot"} (static ggplot2 plots).}
 
-\item{tsType}{character (\code{"original"},\code{"sa"},\code{"irregular"},\code{"residuals"})
-selecting the preferred type of time series to plot. A numeric
-value (\code{1:4}) corresponding to one of these characters is also accepted.}
+\item{tsType}{character vector with one or more of
+(\code{"original"},\code{"sa"},\code{"irregular"},\code{"residuals"})
+selecting the preferred type(s) of time series to plot. If more than one
+type is given, all spectra are overlaid in a single plot (with a legend);
+except for plotType \code{"arSpecBars"}, which only supports a single series
+type. A numeric value (\code{1:4}) corresponding to one of these characters is
+also accepted.}
 
-\item{plotType}{character (\code{"arSpec"},\code{"arSpecBars"},\code{"periodogram"})
-selecting the preferred type of plot. A numeric value (\code{1:3})
-corresponding to one of these characters is also accepted.}
+\item{plotType}{character vector with one or more of
+(\code{"arSpec"},\code{"arSpecBars"},\code{"periodogram"})
+selecting the preferred type(s) of plot. If more than one type is given,
+a named list with one plot per plot type is returned (each one overlaying
+the requested series types). \code{"arSpecBars"} is only available for a single
+plotType and series type. A numeric value (\code{1:3}) corresponding to one of
+these characters is also accepted.}
+
+\item{layout}{character. \code{"overplot"} (default) overlays the spectra of all
+requested series types in a single plot (one plot per plot type).
+\code{"panels"} places every combination of plot type and series type in a
+panel of its own. The panels form a grid of at most two equally wide
+columns and as many rows as needed (two spectra side by side, three
+in two rows, six in three rows), each panel with a frame and with the
+height:width ratio a plot of a single panel would have;
+a single plot object is returned (not a list). Panels need more than
+one plot: with a single series type and plot type there is only one
+panel, so \code{"panels"} only adds the frame.}
 
 \item{maxobs}{maximum number of observations of the time series. If \code{NULL},
 \code{maxobs} equals the length of the time series for plotTypes
 \code{"arSpec"} and \code{"periodogram"} and \code{maxobs=96} for plotType \code{"arSpecBars"}.}
 
-\item{main}{plot title}
+\item{main}{plot title (\code{""}: no title; for several plot types, it is
+extended by the name
+of the plot type of each plot)}
 
 \item{n.freq}{the number of frequencies, i.e. the number of points at which
 to plot. If \code{NULL}, \code{n.freq=301} for plotTypes \code{"arSpec"} and \code{"periodogram"}
@@ -44,23 +66,35 @@ and \code{n.freq=61} for plotType \code{"arSpecBars"}.}
 \item{order}{order of the AR model.}
 
 \item{interactive}{if \code{plotEngine="ggplot"}, whether to wrap in plotly for
-basic interactivity. Ignored for highcharter plots.}
+basic interactivity. Ignored for \code{plotEngine="plotly"}.}
 
 \item{...}{other parameters passed to the underlying plot function.}
 }
 \value{
-A highchart object (if \code{plotEngine="hc"}) or a ggplot/plotly object
-(if \code{plotEngine="ggplot"}).
+A plotly object (if \code{plotEngine="plotly"}) or a ggplot/plotly
+object (if \code{plotEngine="ggplot"}), or a named list of such plots if
+several plot types are requested and \code{layout = "overplot"}.
 }
 \description{
-Create spectral plots using either highcharter (interactive) or ggplot2 (static).
-This is a unified interface for \link{plotSpectrumHc} and \link{plotSpectrumGgplot}.
+Create spectral plots using plotly (interactive) or ggplot2 (static).
+This is a unified interface for \link{plotSpectrumPlotly} and
+\link{plotSpectrumGgplot}.
 }
 \examples{
 x <- perX13(AirPassengers)
 x$run()
-plotSpectrum(x, plotEngine = "hc")
+plotSpectrum(x, plotEngine = "plotly")
 plotSpectrum(x, plotEngine = "ggplot")
 plotSpectrum(x, plotEngine = "ggplot", interactive = TRUE)
+# the spectra of the original, s.a. and irregular series overlaid in one
+# plot
+plotSpectrum(x, tsType = c("original", "sa", "irregular"))
+# one plot per plot type (a named list): AR spectrum and periodogram
+plotSpectrum(x, tsType = c("original", "sa"),
+             plotType = c("arSpec", "periodogram"))
+# the spectra of the original, the s.a. and the irregular series in
+# panels (three spectra give two rows of two panels)
+plotSpectrum(x, tsType = c("original", "sa", "irregular"),
+             layout = "panels")
 
 }

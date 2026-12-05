@@ -112,6 +112,23 @@ The fitted object’s `$getRegressors()` method reports the calendar coefficient
 contains the observed and forecast calendar effects on the original
 series scale, and the quality report identifies the selected calendar terms.
 
+Pass a dated trading-day matrix to either native method. The six columns
+below contrast Monday through Saturday with Sunday. The series ends in 1960,
+so generating regressors through 1962 also covers the two-year forecast.
+
+```r
+td <- genTd(12, 1949, 1962, hd = c("12-25", "easter+1"))[[3]][, 1:6]
+fit <- perTramo(AirPassengers, "rsa0", td = td, td.test = "None")
+fit$run()
+getTradingDaysTable(fit)
+```
+
+`td.test = "None"` retains all supplied columns. Native X-13 compares the models with and without the trading-day block by
+AICc at the fitted SARIMA covariance. TRAMO uses a joint F test or
+individual t tests with `"Separate_T"`. Calendar definitions passed to `perTd()`
+extend through the requested forecast. For a supplied matrix, forecasts
+that depend on missing future regressor values are returned as `NA`.
+
 For a complete monthly series, the native RSA0 route estimates the airline model
 and decomposes it with SEATS. It runs without Java and defaults to 24 forecast
 months.

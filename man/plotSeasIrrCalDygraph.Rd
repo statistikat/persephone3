@@ -10,7 +10,8 @@ plotSeasIrrCalDygraph(
   forecasts = TRUE,
   rangeSelector = TRUE,
   drawPoints = FALSE,
-  annualComparison = NULL
+  annualComparison = NULL,
+  smooth = FALSE
 )
 }
 \arguments{

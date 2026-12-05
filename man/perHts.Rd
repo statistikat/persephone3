@@ -14,6 +14,12 @@ perHts(
   speclist = NULL,
   spec = NULL,
   weights = NULL,
+  groups = NULL,
+  td = NULL,
+  user = NULL,
+  cl_weights = NULL,
+  ref_year = NULL,
+  adjustment = c("both", "direct", "indirect"),
   iterate = TRUE,
   backend = NULL
 )
@@ -67,6 +73,45 @@ totals; weights for only the non-hierarchical children retain inherited
 group totals. Mixed weighted/unweighted groups need explicit weights for
 all immediate components. Reconstruct the object to change weights or
 component series after construction.}
+
+\item{groups}{named list that defines the aggregation structure: one
+entry per aggregate series with the names of its sub-series, e.g.
+\code{list(C20_21 = c("C20", "C21"), C = c("C20", "C21", "C22"))}. All
+series (the sub-series and the aggregates) have to be supplied in
+\code{...}/\code{list}. Aggregates are always built from their leaf series, so
+an aggregate that is itself a sub-series of another aggregate is
+replaced by its own sub-series; pass only the series that should be
+aggregated directly to get another structure.}
+
+\item{td}{trading day regressors, see \code{\link[=perTd]{perTd()}} and the \code{td} argument of
+\code{\link[=perX13]{perX13()}}. Either a single regressor set (a calendar, precomputed
+regressors, the output of \code{\link[=genTd]{genTd()}} or a \code{\link[=td_context]{td_context()}} list) that is
+used for all series, or a named list of them with one entry per series.
+Sub-series that are not named in the list are adjusted without
+user-defined trading day regressors.}
+
+\item{user}{further user-defined regressors of the regression model (no
+trading days), see the \code{user} argument of \code{\link[=perX13]{perX13()}}. Either a single
+set of regressors (a \code{ts}/\code{mts} object or a named list of them) used
+for the aggregate series and all sub-series, or a named list with one
+set per series. As in \code{td}, the names of the list are read as series
+names when one of them names a series.}
+
+\item{cl_weights}{chain linking factors of the chain linked series, an
+\code{mts} object with one column per series (or a named list of \code{ts}
+objects). The factors are the levels of the chain linking, i.e. the
+chain linked series is the unchained series multiplied by its factor.
+Series without a column are treated as not chain linked (factor 1).}
+
+\item{ref_year}{the base year the indirectly adjusted chain linked
+aggregates are re-referenced to (their mean in this year is set to 100).
+Required when \code{cl_weights} is given.}
+
+\item{adjustment}{how the aggregate series are adjusted: \code{"both"} (the
+default) performs the direct and the indirect adjustment, \code{"direct"}
+only the direct adjustment and \code{"indirect"} only the indirect one (the
+seasonal adjustment of the aggregate series themselves is skipped,
+which saves a lot of computing time for many aggregates).}
 
 \item{iterate}{logical, if TRUE apply the given spec/params also to all components recursively
 (only takes effect when a spec/parameter is supplied). Plain ts/mts components inherit

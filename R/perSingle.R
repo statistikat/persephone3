@@ -15,31 +15,54 @@ persephoneSingle <- R6::R6Class(
   public = list(
     #' @description create a new single object
     #' @param ts a time series object
-    #' @param template passed as the `spec` argument of [rjd3x13::x13_fast()] or
-    #'   [rjd3tramoseats::tramoseats_fast()]
-    #' @param context passed as the `context` argument of [rjd3x13::x13_fast()] or
-    #'   [rjd3tramoseats::tramoseats_fast()], a list of external regressors (calendar or other) to be used for estimation
-    #' @param userdefined passed as the `userdefined` argument of [rjd3x13::x13_fast()] or
-    #'   [rjd3tramoseats::tramoseats_fast()]
+    #' @param template passed as the `spec` argument of [x13_fast()] or
+    #'   [tramoseats_fast()]
+    #' @param context passed as the `context` argument of [x13_fast()] or
+    #'   [tramoseats_fast()], a list of external regressors (calendar or other) to be used for estimation
+    #' @param td trading day regressors for the regression model. Either a
+    #'   national calendar of class `JD3_CALENDAR`
+    #'   ([rjd3toolkit::national_calendar()]), from which the regressors are
+    #'   computed with [rjd3toolkit::calendar_td()], a precomputed `mts` object
+    #'   (e.g. `genTd()[[3]][, 1:6]`), or a list as returned by
+    #'   [td_context()]. The regressors are added to `context` and the trading
+    #'   days spec block is set to `"UserDefined"` (see [perTd()]). `td.*`
+    #'   arguments in `...` or `speclist` override the generated defaults.
+    #' @param user user-defined regressors for the regression model that are
+    #'   not trading days, e.g. the leap year regressor
+    #'   (`genTd()[[3]][, "lpYear", drop = FALSE]`). A `ts`/`mts` object with
+    #'   one regressor per column, or a named list of such objects; the
+    #'   regressors must have the frequency of `ts` and cover its full span.
+    #'   They are added to `context` and to the regression model (with
+    #'   [rjd3toolkit::add_usrdefvar()]) and shown in
+    #'   [summary][summary.persephone()]. Together with `td` this estimates the
+    #'   trading days and further regressors in one model.
+    #' @param userdefined passed as the `userdefined` argument of [x13_fast()] or
+    #'   [tramoseats_fast()]
     #' @param speclist a list of additional arguments for customizing the model specifications,
     #' passed to the rjd3 specification functions internally. As alternative input to `...`.
-    #' @param ... passed to [rjd3x13::x13_spec()] or [rjd3tramoseats::tramoseats_spec()] if no speclist parameter is set.
+    #' @param spec an existing model specification (class `JD3_X13_SPEC` or
+    #'   `JD3_TRAMOSEATS_SPEC`, e.g. the `params` of a run object or an
+    #'   [fixModel()]/[fixOutlier()] result): it replaces the template and is
+    #'   still updated by `speclist`/`...`
+    #' @param ... passed to [x13_spec()] or [tramoseats_spec()] if no speclist parameter is set.
     #' @param backend Backend name, or NULL to use option persephone.backend
     #'   (defaulting to native when unset; rjd3 remains fully supported through
     #'   explicit selection, Java optional).
-    initialize = function(ts, template = "rsa3", context = NULL, userdefined = NULL, speclist = NULL, ..., backend = NULL) {
+    initialize = function(ts, template = "rsa3", context = NULL, userdefined = NULL, speclist = NULL, ..., td = NULL, user = NULL, spec = NULL, backend = NULL) {
       private$backend_internal <- resolve_backend(backend)
       private$template_internal <- template
       private$ts_internal <- ts
       private$tsp_internal <- tsp(ts)
-      private$context_internal <- context
+      changes <- specification_changes(speclist, list(...))
+      request <- prepare_external_regressors(ts, self$method, self$backend,
+        td, user, context, changes)
+      private$context_internal <- request$context
+      private$td_requested_internal <- !is.null(td)
       private$userdefined <- union(userdefined, userdefined_default)
-      # wollen wir speclist falls vorhanden doch in slot abspeichern?
-      private$params_internal <- private$updateFun(name = template,
-                                                   freq = frequency(private$ts_internal),
-                                                   init_spec = private$params_internal,
-                                                   spec_list = speclist,
-                                                   ...)
+      private$params_internal <- private$updateFun(name = template, freq = frequency(ts),
+        init_spec = spec, spec_list = request$changes)
+      if (length(request$vars))
+        private$params_internal <- spec_add_usrdefvars(private$params_internal, request$vars)
     },
     #' @description run the model
     #' @param verbose wether to display outputs after the run
@@ -48,6 +71,7 @@ persephoneSingle <- R6::R6Class(
                                spec = private$params_internal,
                                context = private$context_internal,
                                userdefined = private$userdefined)
+      if (self$backend == "rjd3") output <- check_td_output(output, private$td_requested_internal)
       normalized <- normalize_backend_result(output, self$method, self$backend,
                                               self$specification, private$ts_internal)
       private$output_internal <- output

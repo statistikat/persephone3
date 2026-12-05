@@ -459,11 +459,14 @@ getRegressors <- function(x) {
   if (is.null(x$output)) stop("No results from run available.\n")
   if (identical(x$result$backend, "native")) {
     rows <- native_regression_records(x$result)
-    if (is.null(rows) || !nrow(rows)) return(NULL)
-    out <- rows[c("name", "type", "value")]
-    out$stde <- out$t <- out$pvalue <- NA_real_
+    external <- x$output$external_regression
+    if (!NROW(rows) && is.null(external)) return(NULL)
+    out <- if (NROW(rows)) rows[c("name", "type", "value")] else NULL
+    if (NROW(out)) out[c("stde", "t", "pvalue")] <- NA_real_
+    if (!is.null(external)) out <- rbind(out, external$table)
+    if (!NROW(out)) return(NULL)
     return(structure(out, class = c("persephoneRegressors", "data.frame"),
-                     unavailable = c("stde", "t", "pvalue")))
+                     ftests = external$joint, unavailable = if (is.null(external)) c("stde", "t", "pvalue")))
   }
   stopifnot(inherits(x$output, c("JD3_X13_RSLTS", "JD3_TRAMOSEATS_RSLTS")))
   q <- x$output$preprocessing
@@ -837,3 +840,242 @@ gettsout <- function(x) {
   list(do.call(cbind, points), dates)
 }
 
+
+spec_outlier_keys <- function(params) {
+  spec <- unclass(params)
+  spec <- if (!is.null(spec$regarima)) spec$regarima else spec$tramo
+  otl <- spec$regression$outliers
+  if (length(otl) == 0) {
+    return(character(0))
+  }
+  paste(
+    vapply(otl, function(o) as.character(o$code), ""),
+    as.Date(vapply(otl, function(o) as.numeric(o$pos), numeric(1)),
+            origin = "1970-01-01")
+  )
+}
+
+#' Extract outlier information from a Persephone object
+#'
+#' This function retrieves outlier details (AO, LS, TC) from a fitted Persephone
+#' model, including coefficients, standard errors, t-statistics, and p-values.
+#'
+#' It processes the raw output from X-13ARIMA-SEATS or TRAMO/SEATS into a clean
+#' data frame with formatted dates and names.
+#'
+#' @param x A Persephone object (e.g., `x13Single` or `tramoseatsSingle`) with
+#'   completed model run
+#' @return A data frame with columns:
+#'   \item{name}{Formatted outlier name (e.g., "AO1953.7" for additive outlier)}
+#'   \item{type}{Outlier type: AO (Additive Outlier), LS (Level Shift), or TC (Transient Change)}
+#'   \item{coef.value}{Estimated coefficient value}
+#'   \item{stde}{Standard error of the coefficient}
+#'   \item{t}{T-statistic}
+#'   \item{pvalue}{Two-sided p-value}
+#'   \item{date}{Date of the outlier as Date object}
+#'   \item{coef.type}{Type of coefficient (usually "ESTIMATED")}
+#'   \item{autoout}{Logical, TRUE for outliers detected automatically by
+#'     X-13ARIMA-SEATS or TRAMO/SEATS, FALSE for outliers that were specified
+#'     manually with the `outliers` argument}
+#'   \item{recentout}{Logical, TRUE if the outlier falls into one of the last
+#'     observations of the series: the last 5 observations for monthly series,
+#'     the last 3 for quarterly series, the last 1 for all other frequencies
+#'     (e.g., annual).}
+#'
+#' @note This is an internal function used by other get* functions and diagnostics.
+#' @keywords internal
+#'
+#' @examples
+#' # obj <- perX13(AirPassengers, "rsa3")
+#' # obj$run()
+#' # getOutliers(obj)
+
+getNewOutliers <- function(x) {
+  all_outliers <- getOutliers(x)
+  if (length(all_outliers) == 1 && is.na(all_outliers)) {
+    return(data.frame(
+      name = character(0),
+      type = character(0),
+      coef.value = numeric(0),
+      stde = numeric(0),
+      t = numeric(0),
+      pvalue = numeric(0),
+      date = as.Date(character(0)),
+      coef.type = character(0),
+      autoout = logical(0),
+      recentout = logical(0)
+    ))
+  }
+  new_outliers <- all_outliers[all_outliers$autoout, , drop = FALSE]
+  rownames(new_outliers) <- NULL
+  new_outliers
+}
+
+#' Extract ARIMA regression coefficients from a Persephone object
+#'
+#' This function retrieves all regression and ARIMA coefficients from a fitted
+#' Persephone model, including outliers, trading day effects, Easter effects,
+#' and other regressors. It calculates standard errors, t-statistics, and
+#' p-values for estimated coefficients.
+#'
+#' @param x A Persephone object (e.g., `x13Single` or `tramoseatsSingle`) with
+#'   completed model run
+#' @return A data frame with columns:
+#'   \item{name}{Variable name (e.g., "AO1953.7", "td", "easter")}
+#'   \item{value}{Coefficient estimate}
+#'   \item{stde}{Standard error (NA for non-estimated types)}
+#'   \item{t}{T-statistic for estimated coefficients}
+#'   \item{pvalue}{Two-sided p-value for estimated coefficients}
+#'
+#' @note This is an internal function used by diagnostics and reporting.
+#' @keywords internal
+#'
+#' @examples
+#' # obj <- perX13(AirPassengers, "rsa3")
+#' # obj$run()
+#' # getArimaCoef(obj)
+
+getArimaCoef <- function(x) {
+  if (is.null(x$output)) {
+    stop("No results from run available.\n")
+  }
+  stopifnot(inherits(x$output, c("JD3_X13_RSLTS", "JD3_TRAMOSEATS_RSLTS")))
+  q <- x$output$preprocessing
+
+  if (length(q$description$variables) > 0) {
+    regs <- do.call(
+      "rbind",
+      lapply(q$description$variables, function(z) {
+        z$coef
+      })
+    )
+    xregs <- cbind(
+      name = unlist(rownames(regs)),
+      regs,
+      stde = NA,
+      t = NA,
+      pvalue = NA
+    )
+    rownames(xregs) <- NULL
+    stde <- sqrt(diag(q$estimation$bvar))
+    sel <- xregs$type == "ESTIMATED"
+    t <- xregs$value[sel] / stde
+    ndf <- q$estimation$likelihood$neffectiveobs -
+      q$estimation$likelihood$nparams
+    pval <- 2 * pt(abs(t), ndf, lower.tail = FALSE)
+    xregs$stde[sel] <- stde
+    xregs$t[sel] <- t
+    xregs$pvalue[sel] <- pval
+
+    otlind <- which(grepl(c("AO|LS|TC"), xregs$name))
+    otltype <- substr(xregs[otlind, ]$name, 1, 2)
+    date <- substr(xregs[otlind, ]$name, 5, 14)
+    newname <- lapply(strsplit(substr(date, 1, 7), "-"), as.numeric)
+    if (frequency(x$ts) == 12) {
+      xregs[otlind, ]$name <- lapply(newname, function(nn) {
+        paste0(nn, collapse = ".")
+      })
+    } else {
+      newname <- lapply(newname, function(nn) {
+        c(nn[1], ceiling(as.numeric(nn[2]) / 3))
+      })
+      xregs[otlind, ]$name <- lapply(newname, function(nn2) {
+        paste0(nn2, collapse = ".")
+      })
+    }
+    xregs[otlind, ]$name <- paste0(otltype, xregs[otlind, ]$name)
+
+    # colnames(xregs) <- c(
+    #   "Estimate", "Type", "Std. Error",
+    #   "T-stat", "Pr(>|t|)"
+    # )
+    xregs <- xregs[, c("name", "value", "stde", "t", "pvalue")]
+    xregs
+  } else {
+    NULL
+  }
+}
+
+
+#' Get formatted ARIMA coefficient table for printing
+#'
+#' This function provides a human-readable, formatted printout of ARIMA
+#' coefficients using R's standard coefficient matrix formatting. It is
+#' primarily used for console output and reporting.
+#'
+#' @param x A Persephone object (e.g., `x13Single` or `tramoseatsSingle`)
+#' @return Character vector of formatted coefficient table lines (invisible)
+#'
+#' @note This is an internal function for console output.
+#' @keywords internal
+#'
+#' @examples
+#' # obj <- perX13(AirPassengers, "rsa3")
+#' # obj$run()
+#' # getArimaCoef_formatted(obj)
+
+getArimaCoef_formatted <- function(x) {
+  xregs <- getArimaCoef(x)
+  if (is.null(xregs)) {
+    return(character(0))
+  }
+  xregs.print <- xregs[, c("value", "stde", "t", "pvalue")]
+  rownames(xregs.print) <- xregs$name
+  colnames(xregs.print) <- c("Estimate", "Std.Err", "Z value", "Pr(>z)")
+
+  printCoefmat(xregs.print)
+  # Capture formatted output as character vector
+  (formatted_output <- capture.output(printCoefmat(xregs.print)))
+
+  # return(list(
+  #   table = xregs.print,
+  #   formatted = formatted_output
+  # ))
+}
+
+########################################
+###         from rdj3toolkit         ###
+########################################
+# Note: .regarima_coef_table.default is a legacy function from rdj3toolkit
+# that was replaced by getArimaCoef(). Kept here for reference.
+
+#' Extract outliers and create time series for plotting
+#'
+#' This function processes outlier information from a Persephone object and
+#' creates time series objects that can be used for plotting outliers on graphs.
+#' It is primarily used internally by plot functions to display outlier events
+#' (AO, LS, TC) on time series visualizations.
+#'
+#' @param x A Persephone object (e.g., `x13Single` or `tramoseatsSingle`)
+#' @return A list with two elements:
+#'   \item{`[[1]]`}{A `ts` object with columns for each outlier type (otlAO, otlLS, otlTC).
+#'                Values at outlier dates contain the original series values,
+#'                all other dates are NA.}
+#'   \item{`[[2]]`}{A named list of Date objects, one per outlier type (AO, LS, TC),
+#'                containing the dates where outliers occurred. Used for dygraph
+#'                event annotations.}
+#'
+#' @note This is an internal function; use it only if you know what you're doing.
+#' @keywords internal
+#'
+#' @examples
+#' # obj <- perX13(AirPassengers, "rsa3")
+#' # obj$run()
+#' # otl <- gettsout(obj)
+#' # otl[[1]]  # time series with outlier values
+#' # otl[[2]]  # dates for event annotations
+
+getDiagnostics <- function(x, ..., funcs = c("getOutliers", "getArimaCoef")) {
+  # Combine default functions with additional ones
+  all_funcs <- c(funcs, c(...))
+
+  results <- list()
+
+  for (f in all_funcs) {
+    cat("\n=== ", toupper(f), " ===\n")
+    results[[f]] <- get(f)(x)
+    print(results[[f]])
+  }
+
+  invisible(results)
+}

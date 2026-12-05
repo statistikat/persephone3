@@ -69,6 +69,11 @@ dashboard_single <- function(x, file = NULL, title = "Diagnostics") {
     )
   }
 
+  series_table <- function(getter) {
+    if (inherits(x, "persephoneSingle")) return(make_table(getter(x)))
+    htmltools::tags$p("Available for individual series.")
+  }
+
   make_table <- function(df) {
     hdr <- htmltools::tags$tr(
       lapply(names(df), function(nm) htmltools::tags$th(nm))
@@ -478,6 +483,8 @@ dashboard_single <- function(x, file = NULL, title = "Diagnostics") {
     htmltools::tags$div(
       class = "dash-wrap",
       htmltools::tags$div(class = "dash-title", title),
+      p3_tabs_html(list(
+        overview = list(label = "Overview", content =
       htmltools::tags$div(
         class = "dash-grid",
 
@@ -508,7 +515,27 @@ dashboard_single <- function(x, file = NULL, title = "Diagnostics") {
             )
           )
         ),
-
+        # 9) diagnostics
+        card(
+          "Diagnostics",
+          htmltools::tags$div(
+            class = "status-box-grid",
+            metric_box("Normality", fmt_p(p_norm), st_norm, small = TRUE),
+            metric_box("Independence", fmt_p(p_indep), st_indep, small = TRUE),
+            metric_box("Combined seasonality", fmt_num(seasonality), st_seas, small = TRUE),
+            metric_box("TD regression F-test", fmt_p(p_td), st_td, small = TRUE),
+            metric_box("Residual TD F-test", fmt_p(p_residual_td), st_residual_td, small = TRUE),
+            metric_box("SeasQS", fmt_p(p_seas_qs), st_qs, small = TRUE),
+            metric_box("SeasF", fmt_p(p_seas_f), st_sf, small = TRUE)
+          ),
+          make_table(diag_df),
+          htmltools::tags$div(
+            class = "footer-note",
+            "Color rule: Good = green, Uncertain = orange, Bad/Severe = red, Undefined = grey."
+          )
+        )
+      )),
+        plots = list(label = "Plots", content = htmltools::tags$div(class = "dash-grid",
         # 2) original series
         # statt card("Original series", original_plot),
         card("Original series", original_plot()),
@@ -537,29 +564,12 @@ dashboard_single <- function(x, file = NULL, title = "Diagnostics") {
             acf_plot(), # bottom-left
             pacf_plot() # bottom-right
           )
-        ),
-
-        # 9) diagnostics
-        card(
-          "Diagnostics",
-          htmltools::tags$div(
-            class = "status-box-grid",
-            metric_box("Normality", fmt_p(p_norm), st_norm, small = TRUE),
-            metric_box("Independence", fmt_p(p_indep), st_indep, small = TRUE),
-            metric_box("Combined seasonality", fmt_num(seasonality), st_seas, small = TRUE),
-            metric_box("TD regression F-test", fmt_p(p_td), st_td, small = TRUE),
-            metric_box("Residual TD F-test", fmt_p(p_residual_td), st_residual_td, small = TRUE),
-            metric_box("SeasQS", fmt_p(p_seas_qs), st_qs, small = TRUE),
-            metric_box("SeasF", fmt_p(p_seas_f), st_sf, small = TRUE)
-          ),
-          make_table(diag_df),
-          htmltools::tags$div(
-            class = "footer-note",
-            "Color rule: Good = green, Uncertain = orange, Bad/Severe = red, Undefined = grey."
-          )
-        )
-      )
-    )
+        ))),
+        tradingdays = list(label = "Trading days", content = card("Trading day regressors and joint F test", series_table(getTradingDaysTable))),
+        outliers = list(label = "Outliers", content = card("Outlier, mean and leap year regressors", series_table(getOutlierTable))),
+        quality = list(label = "Quality", content = card("Quality", series_table(getQualityTable)))
+      ))
+    ), htmltools::tags$style(htmltools::HTML(p3TabsCss())), p3TabsJs()
   )
 
   out <- htmltools::browsable(ui)

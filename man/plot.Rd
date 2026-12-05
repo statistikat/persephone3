@@ -9,11 +9,12 @@
 \method{plot}{hierarchicalTimeSeries}(
   x,
   main = NULL,
-  rangeSelector = TRUE,
+  rangeSelector = FALSE,
+  smooth = TRUE,
   drawPoints = FALSE,
   annualComparison = NULL,
-  forecasts = TRUE,
-  showOutliers = TRUE,
+  series = NULL,
+  plotEngine = c("dygraph", "plotly"),
   ...
 )
 
@@ -22,19 +23,28 @@
   main = NULL,
   forecasts = TRUE,
   showOutliers = TRUE,
-  rangeSelector = TRUE,
+  rangeSelector = FALSE,
+  smooth = TRUE,
   drawPoints = FALSE,
   annualComparison = NULL,
+  plotEngine = c("dygraph", "plotly"),
   ...
 )
 }
 \arguments{
 \item{x}{an object of class \link{persephone}.}
 
-\item{main}{plot title}
+\item{main}{plot title (\code{""}: no title)}
 
 \item{rangeSelector}{logical flag specifying if a range selector should be
-included in the plot}
+included in the plot (default: \code{FALSE})}
+
+\item{smooth}{logical flag or \code{"spline"} specifying if the series should be
+drawn as smoothed lines instead of straight line segments (default:
+\code{TRUE}, monotone piecewise cubic interpolation between the observations,
+which cannot overshoot the data); \code{"spline"} uses the overshooting
+not-a-knot cubic spline instead. Outlier markers and
+forecast bands are never smoothed.}
 
 \item{drawPoints}{logical flag indicating if a small dot should be drawn at
 each point, in
@@ -43,20 +53,29 @@ addition to a line going through the point.}
 \item{annualComparison}{integer corresponding to the month or quarter which
 should be highlighted in the plot for every year.}
 
+\item{series}{for \code{\link[=perHts]{perHts()}} objects created with \code{groups}: the name of the
+aggregate series that is plotted. It is needed when the object has more
+than one aggregate; if it has only one, that one is plotted by default.}
+
+\item{plotEngine}{character. Either \code{"dygraph"} (default, interactive
+dygraphs plots) or \code{"plotly"} (plotly plots); both in the style of
+\code{\link[=plotSeasIrrCal]{plotSeasIrrCal()}} with smoothed lines and Highcharts colours.}
+
+\item{...}{other plotting parameters to affect the plot. Not currently used.}
+
 \item{forecasts}{logical flag indicating if forecasts should be plotted}
 
 \item{showOutliers}{logical flag specifying if outliers should be highlighted
 in the plot}
-
-\item{...}{other plotting parameters to affect the plot. Not currently used.}
 }
 \value{
-Returns an object of class \code{dygraphs}.
+Returns a \code{dygraphs} (if \code{plotEngine="dygraph"}) or \code{plotly}
+object.
 }
 \description{
-Produces a dygraph (see the
-\href{https://rstudio.github.io/dygraphs/}{online documentation} for more detail)
-for objects of class \link{persephone}.
+Produces an interactive time series plot for objects of class \link{persephone}
+with the dygraphs engine (\code{plotEngine = "dygraph"}, see the \href{https://rstudio.github.io/dygraphs/}{online documentation} for more detail) or
+with the plotly engine (\code{plotEngine = "plotly"}).
 In case of \code{persephoneSingle} objects,
 the function generates an interactive time series plot
 of the original series, the seasonally adjusted (SA) series and the trend as
@@ -64,14 +83,21 @@ well as one year forecasts with prediction intervals of the original series.
 For \code{\link[=perHts]{perHts()}} objects, the function plots the original
 aggregate series
 as well as the directly and indirectly seasonally adjusted aggregate series.
-Forecasts and 95\% prediction intervals refer to the original aggregate's
-direct model. If forecast standard errors are unavailable, only the forecast
-line is shown. Outlier markers (AO, LS, TC) refer to that same aggregate
-model, not to outliers in individual components.
 }
 \details{
 If no run has been performed on the \link{persephone} object,
 only the original (aggregate) time series is plotted.
+
+The interactive plots fill the plot pane of RStudio and Positron: a plot
+shown on its own gets the whole pane and is redrawn when the pane is
+resized, so a small pane gives a small plot and nothing has to be scrolled.
+In a knitr document (reports, vignettes) and in the dashboards the plots
+keep their own size, \code{options(persephone3.plotFill = FALSE)} switches the
+filling off everywhere, and \code{options(persephone3.plotHeight = 300)} (with
+\code{persephone3.plotWidth}) gives a plot a size of its own. While the mouse
+moves over a plot, a vertical line marks its position and the values of all
+plotted series at this date are shown together; no dots are drawn at the
+hovered points.
 }
 \examples{
 # Plotting hierarchicalTimeSeries objects
@@ -83,7 +109,7 @@ data(AirPassengers, package = "datasets")
 tsAir1 <- perTramo(AirPassengers, "rsa1")
 tsAir2 <- perTramo(AirPassengers, "rsa1")
 # Generate a hierarchicalTimeSeries object
-htAir <- perHts(tsAir1 = tsAir1, tsAir2 = tsAir2)
+htAir <- perHts(tsAir1=tsAir1, tsAir1=tsAir1)
 # Plot before run of persephone object
 plot(htAir, drawPoints = TRUE)
 htAir$run()
@@ -92,9 +118,9 @@ plot(htAir, drawPoints=TRUE)
 
 # Quarterly data
 data(UKgas, package = "datasets")
-tsUKgas1 <- perTramo(UKgas, "rsa3", backend = "rjd3")
-tsUKgas2 <- perTramo(UKgas, "rsa3", backend = "rjd3")
-htUKgas <- perHts(tsUKgas1=tsUKgas1, tsUKgas2=tsUKgas2, backend = "rjd3")
+tsUKgas1 <- perTramo(UKgas, "rsa3")
+tsUKgas2 <- perTramo(UKgas, "rsa3")
+htUKgas <- perHts(tsUKgas1=tsUKgas1, tsUKgas2=tsUKgas2)
 plot(htUKgas)
 htUKgas$run()
 plot(htUKgas)
@@ -104,9 +130,7 @@ plot(htUKgas)
 # Monthly data
 data(AirPassengers, package = "datasets")
 # Generate a persephoneSingle object, in this case an x13Single object
-# The addout.* spec-block updates below drive rjd3 specification functions,
-# so this example selects the reference backend explicitly
-obj <- perX13(AirPassengers, "rsa1", backend = "rjd3")
+obj <- perX13(AirPassengers, "rsa1")
 # Plot before run of persephoneSingle object
 plot(obj, drawPoints = TRUE)
 obj$run()
@@ -122,13 +146,13 @@ plot(obj)
 
 # Quarterly data
 data(UKgas, package = "datasets")
-obj2 <- perX13(UKgas, "rsa3", backend = "rjd3")
+obj2 <- perX13(UKgas, "rsa3")
 plot(obj2)
 obj2$run()
 plot(obj2)
 
 # Generate a persephoneSingle object, in this case a tramoseatsSingle object
-obj3 <- perTramo(UKgas, "rsa3", backend = "rjd3")
+obj3 <- perTramo(UKgas, "rsa3")
 plot(obj3)
 obj3$run()
 plot(obj3)
