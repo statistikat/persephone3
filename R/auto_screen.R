@@ -8,6 +8,10 @@ auto_constant_increments <- function(x) {
   # Measuring roundoff relative to displacement keeps the test sensitive to
   # small seasonal movements on top of a large baseline.
   x <- auto_scale_series(x)
+  # With a small slope on a large level, rounding the observations can
+  # create a recurring pattern in their differences. First check whether
+  # the observed levels agree exactly with the reconstructed straight line.
+  if (all(x == seq(x[1L], x[n], length.out = n))) return(TRUE)
   delta <- x - x[1L]
   expected <- delta[n] * ((seq_len(n) - 1) / (n - 1))
   all(abs(delta - expected) <= 2 * .Machine$double.eps * abs(delta[n]))

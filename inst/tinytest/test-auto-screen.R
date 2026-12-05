@@ -25,6 +25,21 @@ local({
     expect_identical(result$tests, c(qs = NA_real_, friedman = NA_real_))
   }
 
+  # Representing a shallow linear trend in floating point can make its
+  # first differences look seasonal in both tests.
+  for (x in list(ts(seq(100, 101, length.out = 97), start = 2000, frequency = 12),
+                 quarterly(seq(1000, 1001, length.out = 32)),
+                 quarterly(seq(1001, 1000, length.out = 32)),
+                 quarterly(seq(-.Machine$double.xmax, .Machine$double.xmax, length.out = 40)))) {
+    assessment <- perAuto(x, calendar = "none", backend = "native")
+    expect_identical(assessment$status, "unadjusted")
+    expect_true("constant_increments" %in% assessment$screen$flags)
+    expect_identical(assessment$adjusted, x)
+  }
+  fine_cycle <- quarterly(1000 + seq(0, 1, length.out = 64) +
+                            rep(c(0, 1, -1, 1) * 1e-12, 16))
+  expect_identical(screen(fine_cycle)$decision, "fit")
+
   monthly <- screen(AirPassengers)
   reference <- rkalos::tramo_seasonality(AirPassengers)
   expect_identical(monthly$decision, "fit")
