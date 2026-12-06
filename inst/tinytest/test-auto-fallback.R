@@ -55,9 +55,6 @@ local({
   expect_true(any(held$diagnostics$outliers$recentout))
   expect_identical(held$status, "review")
   expect_identical(held$fallback$attempts, list())
-  quarterly <- assess(stats::aggregate(AirPassengers, nfrequency = 4))
-  expect_identical(quarterly$status, "review")
-  expect_identical(quarterly$fallback$attempts, list())
   expect_error(assess(bg, fallback = "unknown"))
 })
 

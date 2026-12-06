@@ -20,11 +20,12 @@
 #'   the same indicator, in the same units. Reversal flags compare growth since
 #'   the preceding month or quarter on the two vintages.
 #'
-#' @param fallback The default, `"validated"`, tries native alternatives for a
-#'   monthly native X-13 RSA4 fit with quality flags and stock calendar testing.
-#'   Use `"none"` for the initial specification alone. `"with_reference_log"`
-#'   also permits a fixed-log X-13 fit using the optional rjd3 backend when
-#'   strictly positive observations produce negative adjusted levels.
+#' @param fallback The default, `"validated"`, tries native alternatives for
+#'   eligible native X-13 RSA4 fits using stock calendar testing. The rules
+#'   below depend on the frequency. Use `"none"` for the initial specification
+#'   alone. For monthly series, `"with_reference_log"` also permits a fixed-log
+#'   X-13 fit using the optional rjd3 backend when strictly positive
+#'   observations produce negative adjusted levels.
 #'
 #' @details A pair of seasonal tests is evaluated at 5 percent. Agreement on
 #'   seasonal evidence admits an automatic fit. Disagreement or missing
@@ -40,11 +41,17 @@
 #'   records unavailable diagnostics. Review the reasons, inspect the fit
 #'   and resolve domain questions before approving a production release.
 #'
-#'   With validated fallbacks, a residual trading-day flag first triggers X-13
-#'   RSA5c. TRAMO-SEATS RSA4 is the next alternative. Each candidate must pass
-#'   on the full sample and with the most recent 12 and 6 months removed.
-#'   Growth in the final month of each shorter fit must be finite and have the
-#'   same sign in the full fit. The first qualifying specification supplies the
+#'   For monthly series with quality flags, significant residual trading-day
+#'   effects trigger X-13 RSA5c before TRAMO-SEATS RSA4. Other monthly quality
+#'   flags start with TRAMO-SEATS RSA4. For quarterly series, the sole
+#'   alternative is X-13 RSA5c. It is tried when the only baseline quality
+#'   flag is a residual trading-day test with a finite p-value below 0.05.
+#'   RSA5c tests six weekday contrasts and can omit them during model selection.
+#'
+#'   Each candidate must pass the full-sample checks and two earlier refits
+#'   removing the most recent 12 and 6 months or 4 and 2 quarters. Growth over
+#'   the final period of each shorter fit must be finite and retain its sign
+#'   in the full fit. The first qualifying specification supplies the
 #'   returned fit, adjusted series, diagnostics and release comparison. Short or
 #'   long spans, recent baseline outliers, fitting failures and externally
 #'   supplied regressors stay on their original review path.
@@ -85,7 +92,7 @@ perAuto <- function(ts, method = "x13", backend = NULL,
   }
   template <- if (calendar == "test") "rsa4" else "rsa3"
   screen <- auto_screen(ts)
-  policy <- list(version = 2L, alpha = 0.05, fallback = fallback, method = method, backend = backend,
+  policy <- list(version = 3L, alpha = 0.05, fallback = fallback, method = method, backend = backend,
                  calendar = calendar, template = template, review_months = screen$review_months)
   audit <- list(baseline = policy[c("method", "template", "backend")],
                 baseline_reasons = character(), selected = NULL, attempts = list())
@@ -108,7 +115,7 @@ perAuto <- function(ts, method = "x13", backend = NULL,
     # A fallback can resolve a model-quality issue. A missing calendar decision,
     # operational error, or ambiguous recent intervention still needs review.
     eligible <- fallback != "none" && method == "x13" && backend == "native" &&
-      calendar == "test" && is.null(user) && stats::frequency(ts) == 12 &&
+      calendar == "test" && is.null(user) &&
       !length(issues) && length(candidate$reasons) > 0L && candidate$operational_ok &&
       !is.null(candidate$adjusted) &&
       identical(candidate$diagnostics$outlier_status, "available") &&
@@ -123,7 +130,7 @@ perAuto <- function(ts, method = "x13", backend = NULL,
         candidate <- selection$candidate
         spec <- selection$attempts[[selection$selected]]
         result$policy[c("method", "template", "backend")] <- spec[c("method", "template", "backend")]
-      } else {
+      } else if (length(selection$attempts)) {
         issues <- c(issues, "No fallback passed the full-sample and endpoint checks.")
       }
     }

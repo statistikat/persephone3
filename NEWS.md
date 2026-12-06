@@ -1,5 +1,11 @@
 # persephone3 (development version)
 
+* `perAuto()` now tries native X-13 RSA5c for quarterly series when residual
+  trading-day effects are the only issue with the RSA4 fit. It selects RSA5c
+  when the full fit and both shorter fits pass and quarter-on-quarter growth
+  keeps its sign at both cutoffs. The audit includes the endpoint dates,
+  growth rates and revisions.
+
 * `perAuto()` screens monthly and quarterly indicators for seasonality, fits an
   automatic X-13 or TRAMO-SEATS specification and reports the evidence for
   adjustment or review. For flagged monthly native X-13 calendar fits, it can
