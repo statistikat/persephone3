@@ -12,7 +12,8 @@ perAuto(
   td = NULL,
   user = NULL,
   previous = NULL,
-  fallback = c("validated", "none", "with_reference_log")
+  fallback = c("validated", "none", "with_reference_log"),
+  country = NULL
 )
 }
 \arguments{
@@ -43,6 +44,13 @@ below depend on the frequency. Use \code{"none"} for the initial specification
 alone. For monthly series, \code{"with_reference_log"} also permits a fixed-log
 X-13 fit using the optional rjd3 backend when strictly positive
 observations produce negative adjusted levels.}
+
+\item{country}{Optional two-letter country code, case-insensitive, for
+the quarterly national trading-day fallback with \code{calendar = "test"}.
+Bundled calendars cover CZ, DE, HR, IT, MT and RO from 2000 Q1 to
+2035 Q4. The fallback runs only when the calendar covers the fit and
+its forecast horizon. Omitting the code or supplying another country
+uses the stock fallback policy.}
 }
 \value{
 A list with \code{status} (adjusted, unadjusted, or review), \code{reasons},
@@ -50,7 +58,10 @@ original \code{input}, \code{screen} (tests and span flags), versioned \code{pol
 \code{fit}, \code{adjusted}, \code{diagnostics}, \code{fallback} and optional \code{revision}.
 The fallback record gives the original specification and reasons, the
 selected alternative (NULL if none), and the attempts. Each attempt
-records its full-sample reasons and its earlier growth comparisons. On review,
+records its full-sample reasons and its earlier growth comparisons.
+A national-calendar attempt also reports the country, selection rule,
+number of trading-day terms retained and residual trading-day p-values
+for the full sample and the tested endpoints. On review,
 \code{adjusted} contains candidate levels when available. It is NULL if the
 procedure could not produce levels. For an unadjusted result it is the
 input. A requested comparison that cannot be computed carries an
@@ -80,10 +91,16 @@ and resolve domain questions before approving a production release.
 
 For monthly series with quality flags, significant residual trading-day
 effects trigger X-13 RSA5c before TRAMO-SEATS RSA4. Other monthly quality
-flags start with TRAMO-SEATS RSA4. For quarterly series, the sole
-alternative is X-13 RSA5c. It is tried when the only baseline quality
-flag is a residual trading-day test with a finite p-value below 0.05.
+flags start with TRAMO-SEATS RSA4. For quarterly series, X-13 RSA5c
+is tried when the only baseline quality flag is a residual trading-day
+test with a finite p-value below 0.05.
 RSA5c tests six weekday contrasts and can omit them during model selection.
+If the full-sample stock RSA5c fit still has that same single flag and
+a country calendar is available, a second RSA5c fit replaces the
+stock weekday contrasts with six national contrasts. Public holidays
+count as Sundays. Each contrast is centered by quarter over 2000-2023.
+AICc selects the national terms as a block in each fit. They must be
+retained on the full sample and at both earlier endpoints.
 
 Each candidate must pass the full-sample checks and two earlier refits
 removing the most recent 12 and 6 months or 4 and 2 quarters. Growth over
