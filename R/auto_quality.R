@@ -1,3 +1,5 @@
+auto_residual_td_reason <- "Trading-day effects remain in the adjusted series."
+
 # Candidate validation under step 4 of AUTOMATIC_SEASONAL_ADJUSTMENT.md.
 auto_quality <- function(fit, x, calendar) {
   diagnostics <- list(fit_status = fit$result$status)
@@ -57,7 +59,7 @@ auto_quality <- function(fit, x, calendar) {
     if (is.na(metrics$td_sa_all$pvalue))
       reasons <- c(reasons, "Residual trading-day evidence is unavailable.")
     else if (metrics$td_sa_all$pvalue < 0.05)
-      reasons <- c(reasons, "Trading-day effects remain in the adjusted series.")
+      reasons <- c(reasons, auto_residual_td_reason)
   }
 
   outliers <- tryCatch(diagnostic_outliers(fit), error = identity)

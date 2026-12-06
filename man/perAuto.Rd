@@ -37,11 +37,12 @@ series, including its stock or flow measurement convention.}
 the same indicator, in the same units. Reversal flags compare growth since
 the preceding month or quarter on the two vintages.}
 
-\item{fallback}{The default, \code{"validated"}, tries native alternatives for a
-monthly native X-13 RSA4 fit with quality flags and stock calendar testing.
-Use \code{"none"} for the initial specification alone. \code{"with_reference_log"}
-also permits a fixed-log X-13 fit using the optional rjd3 backend when
-strictly positive observations produce negative adjusted levels.}
+\item{fallback}{The default, \code{"validated"}, tries native alternatives for
+eligible native X-13 RSA4 fits using stock calendar testing. The rules
+below depend on the frequency. Use \code{"none"} for the initial specification
+alone. For monthly series, \code{"with_reference_log"} also permits a fixed-log
+X-13 fit using the optional rjd3 backend when strictly positive
+observations produce negative adjusted levels.}
 }
 \value{
 A list with \code{status} (adjusted, unadjusted, or review), \code{reasons},
@@ -77,11 +78,17 @@ specification and outliers. The report retains the fitted model and
 records unavailable diagnostics. Review the reasons, inspect the fit
 and resolve domain questions before approving a production release.
 
-With validated fallbacks, a residual trading-day flag first triggers X-13
-RSA5c. TRAMO-SEATS RSA4 is the next alternative. Each candidate must pass
-on the full sample and with the most recent 12 and 6 months removed.
-Growth in the final month of each shorter fit must be finite and have the
-same sign in the full fit. The first qualifying specification supplies the
+For monthly series with quality flags, significant residual trading-day
+effects trigger X-13 RSA5c before TRAMO-SEATS RSA4. Other monthly quality
+flags start with TRAMO-SEATS RSA4. For quarterly series, the sole
+alternative is X-13 RSA5c. It is tried when the only baseline quality
+flag is a residual trading-day test with a finite p-value below 0.05.
+RSA5c tests six weekday contrasts and can omit them during model selection.
+
+Each candidate must pass the full-sample checks and two earlier refits
+removing the most recent 12 and 6 months or 4 and 2 quarters. Growth over
+the final period of each shorter fit must be finite and retain its sign
+in the full fit. The first qualifying specification supplies the
 returned fit, adjusted series, diagnostics and release comparison. Short or
 long spans, recent baseline outliers, fitting failures and externally
 supplied regressors stay on their original review path.

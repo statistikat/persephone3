@@ -1,8 +1,12 @@
-# End each pseudo-vintage 12 or 6 months before the observed end. Refit the
+# End each pseudo-vintage one year or half a year before the observed end. Refit the
 # same specification at each cutoff, then compare the latest common growth.
-auto_fallback_endpoints <- function(x, adjusted, evaluate, offsets = c(12L, 6L)) {
+auto_fallback_endpoints <- function(x, adjusted, evaluate, offsets = NULL) {
+  frequency <- stats::frequency(x)
+  if (is.null(offsets)) offsets <- c(frequency, frequency %/% 2L)
   periods <- tail(release_periods(x), 1L) - offsets
-  ends <- sprintf("%04d-%02d", periods %/% 12, periods %% 12 + 1)
+  years <- periods %/% frequency
+  positions <- periods %% frequency + 1L
+  ends <- sprintf(if (frequency == 4L) "%04d-Q%d" else "%04d-%02d", years, positions)
   n <- length(periods)
   checks <- data.frame(end = ends, status = rep("review", n), reasons = character(n),
                        growth_then = rep(NA_real_, n),
@@ -11,7 +15,7 @@ auto_fallback_endpoints <- function(x, adjusted, evaluate, offsets = c(12L, 6L))
                        accepted = logical(n), stringsAsFactors = FALSE)
   for (i in seq_along(periods)) {
     period <- periods[i]
-    input <- stats::window(x, end = c(period %/% 12, period %% 12 + 1))
+    input <- stats::window(x, end = c(years[i], positions[i]))
     screen <- auto_screen(input)
     if (screen$decision != "fit" || length(screen$flags)) {
       checks$reasons[i] <- paste(c(screen$reasons, screen$flags), collapse = " | ")
@@ -41,13 +45,16 @@ auto_fallback_endpoints <- function(x, adjusted, evaluate, offsets = c(12L, 6L))
 # decisions. Try the bounded, prespecified alternatives in audit order.
 auto_select_fallback <- function(x, baseline, reference_log = FALSE) {
   candidates <- list()
+  monthly <- stats::frequency(x) == 12L
   td_p <- baseline$diagnostics$engine$td_sa_all$pvalue
-  if (isTRUE(is.finite(td_p) && td_p < 0.05)) {
+  if ((monthly || identical(baseline$reasons, auto_residual_td_reason)) &&
+      isTRUE(is.finite(td_p) && td_p < 0.05)) {
     candidates$x13_rsa5c <- list(method = "x13", template = "rsa5c", backend = "native")
   }
-  candidates$tramoseats_rsa4 <- list(method = "tramoseats", template = "rsa4", backend = "native")
-  if (reference_log && all(x > 0) && any(baseline$adjusted < 0)) {
-    candidates$x13_rsa4_log <- list(method = "x13", template = "rsa4", backend = "rjd3")
+  if (monthly) {
+    candidates$tramoseats_rsa4 <- list(method = "tramoseats", template = "rsa4", backend = "native")
+    if (reference_log && all(x > 0) && any(baseline$adjusted < 0))
+      candidates$x13_rsa4_log <- list(method = "x13", template = "rsa4", backend = "rjd3")
   }
 
   attempts <- list()
@@ -58,7 +65,7 @@ auto_select_fallback <- function(x, baseline, reference_log = FALSE) {
                          backend = spec$backend, calendar = "test", fixed_log = key == "x13_rsa4_log")
     }
     full <- evaluate(x)
-    offsets <- if (!length(full$reasons) && !is.null(full$adjusted)) c(12L, 6L) else integer()
+    offsets <- if (!length(full$reasons) && !is.null(full$adjusted)) NULL else integer()
     endpoints <- auto_fallback_endpoints(x, full$adjusted, evaluate, offsets)
     accepted <- nrow(endpoints) == 2L && all(endpoints$accepted)
     attempts[[key]] <- c(spec, list(reasons = full$reasons, endpoints = endpoints, accepted = accepted))
