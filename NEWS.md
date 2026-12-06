@@ -1,5 +1,11 @@
 # persephone3 (development version)
 
+* `perAuto(x, calendar = "test", country = "CZ")` can retry a quarterly
+  RSA5c fit with national trading-day regressors when residual trading-day
+  effects are its only full-sample flag. AICc must retain the national block
+  on the full sample and at both earlier cutoffs. The audit records the
+  retained terms and the endpoint growth checks.
+
 * `perAuto()` now tries native X-13 RSA5c for quarterly series when residual
   trading-day effects are the only issue with the RSA4 fit. It selects RSA5c
   when the full fit and both shorter fits pass and quarter-on-quarter growth

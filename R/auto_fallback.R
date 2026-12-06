@@ -1,6 +1,6 @@
 # End each pseudo-vintage one year or half a year before the observed end. Refit the
 # same specification at each cutoff, then compare the latest common growth.
-auto_fallback_endpoints <- function(x, adjusted, evaluate, offsets = NULL) {
+auto_fallback_endpoints <- function(x, adjusted, evaluate, offsets = NULL, country_td = FALSE) {
   frequency <- stats::frequency(x)
   if (is.null(offsets)) offsets <- c(frequency, frequency %/% 2L)
   periods <- tail(release_periods(x), 1L) - offsets
@@ -13,6 +13,10 @@ auto_fallback_endpoints <- function(x, adjusted, evaluate, offsets = NULL) {
                        growth_final = release_growth(adjusted, periods, 1L),
                        revision_pp = rep(NA_real_, n), same_sign = rep(NA, n),
                        accepted = logical(n), stringsAsFactors = FALSE)
+  if (country_td) {
+    checks$td_retained <- rep(NA_integer_, n)
+    checks$residual_td_p <- rep(NA_real_, n)
+  }
   for (i in seq_along(periods)) {
     period <- periods[i]
     input <- stats::window(x, end = c(years[i], positions[i]))
@@ -23,6 +27,10 @@ auto_fallback_endpoints <- function(x, adjusted, evaluate, offsets = NULL) {
     }
 
     fit <- evaluate(input)
+    if (country_td) {
+      checks$td_retained[i] <- fit$td_retained
+      checks$residual_td_p[i] <- fit$diagnostics$engine$td_sa_all$pvalue %||% NA_real_
+    }
     issues <- fit$reasons
     if (!length(issues) && !is.null(fit$adjusted)) checks$status[i] <- "adjusted"
     checks$growth_then[i] <- release_growth(fit$adjusted, period, 1L)
@@ -43,13 +51,16 @@ auto_fallback_endpoints <- function(x, adjusted, evaluate, offsets = NULL) {
 
 # The caller screens eligibility and protects outstanding baseline review
 # decisions. Try the bounded, prespecified alternatives in audit order.
-auto_select_fallback <- function(x, baseline, reference_log = FALSE) {
+auto_select_fallback <- function(x, baseline, reference_log = FALSE, country = NULL) {
   candidates <- list()
   monthly <- stats::frequency(x) == 12L
   td_p <- baseline$diagnostics$engine$td_sa_all$pvalue
   if ((monthly || identical(baseline$reasons, auto_residual_td_reason)) &&
       isTRUE(is.finite(td_p) && td_p < 0.05)) {
     candidates$x13_rsa5c <- list(method = "x13", template = "rsa5c", backend = "native")
+    if (!monthly && !is.null(country))
+      candidates$x13_rsa5c_country <- c(candidates$x13_rsa5c,
+        list(calendar = "custom", country = country, td_selection = "AICc"))
   }
   if (monthly) {
     candidates$tramoseats_rsa4 <- list(method = "tramoseats", template = "rsa4", backend = "native")
@@ -60,15 +71,37 @@ auto_select_fallback <- function(x, baseline, reference_log = FALSE) {
   attempts <- list()
   for (key in names(candidates)) {
     spec <- candidates[[key]]
+    national <- identical(key, "x13_rsa5c_country")
+    td <- NULL
+    if (national) {
+      stock <- attempts$x13_rsa5c
+      if (!identical(stock$reasons, auto_residual_td_reason) ||
+          !is.finite(stock$residual_td_p) || stock$residual_td_p >= 0.05) next
+      design <- auto_country_td(x, country)
+      if (is.null(design)) next
+      td <- td_context(x, td = design, method = "x13", test = c("Add", "Joint_F"))
+    }
     evaluate <- function(input) {
-      auto_fit_candidate(input, method = spec$method, template = spec$template,
-                         backend = spec$backend, calendar = "test", fixed_log = key == "x13_rsa4_log")
+      fit <- auto_fit_candidate(input, method = spec$method, template = spec$template,
+                                backend = spec$backend, calendar = spec$calendar %||% "test",
+                                td = td, fixed_log = key == "x13_rsa4_log")
+      if (national) {
+        table <- fit$fit$output$external_regression$table
+        retained <- which(table$type == "TD")
+        fit$td_retained <- if (is.null(fit$fit)) NA_integer_ else length(retained)
+        if (!length(fit$reasons) && (!identical(table$name[retained], colnames(design)) ||
+                                     !all(is.finite(table$value[retained]))))
+          fit$reasons <- "The six national trading-day coefficients could not be verified."
+      }
+      fit
     }
     full <- evaluate(x)
     offsets <- if (!length(full$reasons) && !is.null(full$adjusted)) NULL else integer()
-    endpoints <- auto_fallback_endpoints(x, full$adjusted, evaluate, offsets)
+    endpoints <- auto_fallback_endpoints(x, full$adjusted, evaluate, offsets, country_td = national)
     accepted <- nrow(endpoints) == 2L && all(endpoints$accepted)
-    attempts[[key]] <- c(spec, list(reasons = full$reasons, endpoints = endpoints, accepted = accepted))
+    if (national) spec$td_retained <- full$td_retained
+    attempts[[key]] <- c(spec, list(reasons = full$reasons, endpoints = endpoints, accepted = accepted,
+                                    residual_td_p = full$diagnostics$engine$td_sa_all$pvalue %||% NA_real_))
     if (accepted) return(list(selected = key, candidate = full, attempts = attempts))
   }
   list(selected = NULL, candidate = NULL, attempts = attempts)

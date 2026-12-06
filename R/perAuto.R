@@ -26,6 +26,12 @@
 #'   alone. For monthly series, `"with_reference_log"` also permits a fixed-log
 #'   X-13 fit using the optional rjd3 backend when strictly positive
 #'   observations produce negative adjusted levels.
+#' @param country Optional two-letter country code, case-insensitive, for
+#'   the quarterly national trading-day fallback with `calendar = "test"`.
+#'   Bundled calendars cover CZ, DE, HR, IT, MT and RO from 2000 Q1 to
+#'   2035 Q4. The fallback runs only when the calendar covers the fit and
+#'   its forecast horizon. Omitting the code or supplying another country
+#'   uses the stock fallback policy.
 #'
 #' @details A pair of seasonal tests is evaluated at 5 percent. Agreement on
 #'   seasonal evidence admits an automatic fit. Disagreement or missing
@@ -43,10 +49,16 @@
 #'
 #'   For monthly series with quality flags, significant residual trading-day
 #'   effects trigger X-13 RSA5c before TRAMO-SEATS RSA4. Other monthly quality
-#'   flags start with TRAMO-SEATS RSA4. For quarterly series, the sole
-#'   alternative is X-13 RSA5c. It is tried when the only baseline quality
-#'   flag is a residual trading-day test with a finite p-value below 0.05.
+#'   flags start with TRAMO-SEATS RSA4. For quarterly series, X-13 RSA5c
+#'   is tried when the only baseline quality flag is a residual trading-day
+#'   test with a finite p-value below 0.05.
 #'   RSA5c tests six weekday contrasts and can omit them during model selection.
+#'   If the full-sample stock RSA5c fit still has that same single flag and
+#'   a country calendar is available, a second RSA5c fit replaces the
+#'   stock weekday contrasts with six national contrasts. Public holidays
+#'   count as Sundays. Each contrast is centered by quarter over 2000-2023.
+#'   AICc selects the national terms as a block in each fit. They must be
+#'   retained on the full sample and at both earlier endpoints.
 #'
 #'   Each candidate must pass the full-sample checks and two earlier refits
 #'   removing the most recent 12 and 6 months or 4 and 2 quarters. Growth over
@@ -61,7 +73,10 @@
 #'   `fit`, `adjusted`, `diagnostics`, `fallback` and optional `revision`.
 #'   The fallback record gives the original specification and reasons, the
 #'   selected alternative (NULL if none), and the attempts. Each attempt
-#'   records its full-sample reasons and its earlier growth comparisons. On review,
+#'   records its full-sample reasons and its earlier growth comparisons.
+#'   A national-calendar attempt also reports the country, selection rule,
+#'   number of trading-day terms retained and residual trading-day p-values
+#'   for the full sample and the tested endpoints. On review,
 #'   `adjusted` contains candidate levels when available. It is NULL if the
 #'   procedure could not produce levels. For an unadjusted result it is the
 #'   input. A requested comparison that cannot be computed carries an
@@ -81,19 +96,27 @@
 perAuto <- function(ts, method = "x13", backend = NULL,
                     calendar = c("unspecified", "none", "test"),
                     td = NULL, user = NULL, previous = NULL,
-                    fallback = c("validated", "none", "with_reference_log")) {
+                    fallback = c("validated", "none", "with_reference_log"),
+                    country = NULL) {
   method <- backend_method(method)
   backend <- resolve_backend(backend)
   calendar <- match.arg(calendar)
   fallback <- match.arg(fallback)
+  if (!is.null(country)) {
+    if (!is.character(country) || length(country) != 1L || !is.null(dim(country)) ||
+        is.na(country) || !grepl("^[A-Za-z]{2}$", country)) {
+      stop("country must be a single two-letter country code.", call. = FALSE)
+    }
+    country <- chartr("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", unname(country))
+  }
   if (!is.null(td)) {
     if (calendar == "none") stop("A trading-day design conflicts with calendar = 'none'.", call. = FALSE)
     calendar <- "custom"
   }
   template <- if (calendar == "test") "rsa4" else "rsa3"
   screen <- auto_screen(ts)
-  policy <- list(version = 3L, alpha = 0.05, fallback = fallback, method = method, backend = backend,
-                 calendar = calendar, template = template, review_months = screen$review_months)
+  policy <- list(version = 4L, alpha = 0.05, fallback = fallback, method = method, backend = backend,
+                 calendar = calendar, country = country, template = template, review_months = screen$review_months)
   audit <- list(baseline = policy[c("method", "template", "backend")],
                 baseline_reasons = character(), selected = NULL, attempts = list())
   result <- structure(list(status = screen$decision, reasons = screen$reasons, input = ts,
@@ -122,7 +145,8 @@ perAuto <- function(ts, method = "x13", backend = NULL,
       !anyNA(candidate$diagnostics$outliers$recentout) &&
       !any(candidate$diagnostics$outliers$recentout)
     if (eligible) {
-      selection <- auto_select_fallback(ts, candidate, reference_log = fallback == "with_reference_log")
+      selection <- auto_select_fallback(ts, candidate, reference_log = fallback == "with_reference_log",
+                                        country = country)
       result$fallback$attempts <- selection$attempts
       if (!is.null(selection$selected)) {
         result$fallback$selected <- selection$selected
@@ -130,6 +154,7 @@ perAuto <- function(ts, method = "x13", backend = NULL,
         candidate <- selection$candidate
         spec <- selection$attempts[[selection$selected]]
         result$policy[c("method", "template", "backend")] <- spec[c("method", "template", "backend")]
+        if (!is.null(spec$calendar)) result$policy$calendar <- spec$calendar
       } else if (length(selection$attempts)) {
         issues <- c(issues, "No fallback passed the full-sample and endpoint checks.")
       }
