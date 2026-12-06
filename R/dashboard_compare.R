@@ -10,10 +10,16 @@
 #' Creates a side-by-side comparison view of two hierarchical time series,
 #' displaying their individual diagnostics alongside a comparison panel.
 #'
-#' @param x First hierarchical time series object
-#' @param y Second hierarchical time series object
+#' @param x First fitted single-series object
+#' @param y Second fitted single-series object
 #' @param title Main title for the comparison (default: "Series Comparison")
 #' @param file Optional file path to save HTML output
+#' @param decision_refits Run same-input sensitivity fits for native automatic
+#'   X-13 models. Change a detection setting or, for a stock fit, hold the other
+#'   terms fixed while changing a calendar choice or omitting one dated outlier.
+#'   The tables report changes in published levels and period-on-period growth.
+#'   Individual term effects also use a matched refit of the original structure.
+#'   The default displays saved decisions. Set to `TRUE` to calculate the refits.
 #' @return browsable HTML UI for comparison
 #' @export
 #' @note This is an internal function; use `createDashboard(x, y)` instead for the public API.
@@ -24,9 +30,11 @@
 #' obj2$run()
 #' createDashboard(obj1, obj2)  # preferred
 #'
-dashboard_compare <- function(x, y, title = "Series Comparison", file = NULL) {
+dashboard_compare <- function(x, y, title = "Series Comparison", file = NULL, decision_refits = FALSE) {
   validate_dashboard_series(x)
   validate_dashboard_series(y)
+  if (!is.logical(decision_refits) || length(decision_refits) != 1L || is.na(decision_refits))
+    stop("decision_refits must be TRUE or FALSE.", call. = FALSE)
   # ---- required packages ----
   pkgs <- c("htmltools", "htmlwidgets", "base64enc")
   miss <- pkgs[
@@ -252,6 +260,11 @@ dashboard_compare <- function(x, y, title = "Series Comparison", file = NULL) {
           border-radius: 50%;
           margin-right: 4px;
         }
+        .model-decisions { margin: 0 14px 14px; }
+        .decision-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 14px; }
+        .model-decisions .card { overflow-x: auto; margin-bottom: 12px; }
+        .model-decisions summary { cursor: pointer; padding: 6px 0; }
+        .decision-periods { max-height: 22rem; overflow: auto; }
       "
       ))
     ),
@@ -414,7 +427,15 @@ dashboard_compare <- function(x, y, title = "Series Comparison", file = NULL) {
           )
         )
       )
-    )
+    ),
+    htmltools::tags$section(class = "model-decisions", htmltools::tags$h2("Model decisions"),
+      htmltools::tags$p("Calendar decisions are ordered by the AICc gap between the selected candidate and its closest alternative.",
+        if (decision_refits) "Each refit uses the same observations. Changing a detection setting allows downstream model selection to run again. Fixing an individual term retains the other interventions, calendar decisions and model orders. Growth changes are in percentage points per period." else
+          htmltools::tagList("To inspect changes to adjusted levels and growth, use ", htmltools::tags$code("decision_refits = TRUE"), ".")),
+      htmltools::tags$div(class = "decision-grid",
+        dashboard_decision_panel(x, "Series A", decision_refits),
+        dashboard_decision_panel(y, "Series B", decision_refits)),
+      card("Fitted outliers", dashboard_outlier_changes(x, y)))
   )
 
   out <- htmltools::browsable(ui)

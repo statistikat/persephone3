@@ -29,12 +29,6 @@ bt$run()
 bt
 }
 
-
-## ------------------------------------------------
-## Method `multipleTimeSeries$run()`
-## ------------------------------------------------
-
-perX13(AirPassengers)$run()
 }
 \section{Super class}{
 \code{\link[persephone3:persephone]{persephone}} -> \code{multipleTimeSeries}
@@ -49,6 +43,8 @@ perX13(AirPassengers)$run()
 \section{Active bindings}{
   \if{html}{\out{<div class="r6-active-bindings">}}
   \describe{
+    \item{\code{outcomes}}{Component names, status, error messages and reuse indicators for the latest run.}
+
     \item{\code{specification}}{Canonical specifications of the component series.}
 
     \item{\code{result}}{Canonical results of the component series.}
@@ -151,25 +147,26 @@ arguments in \code{...}/\code{speclist} always apply to all components.
 \if{html}{\out{<a id="method-multipleTimeSeries-run"></a>}}
 \if{latex}{\out{\hypertarget{method-multipleTimeSeries-run}{}}}
 \subsection{\code{multipleTimeSeries$run()}}{
-  run the model
+  Fit the batch and record the outcome for each component.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{multipleTimeSeries$run(verbose = FALSE)}
+    \preformatted{multipleTimeSeries$run(verbose = FALSE, resume = FALSE, stop_on_error = TRUE)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
     \if{html}{\out{<div class="arguments">}}
     \describe{
-      \item{\code{verbose}}{if \code{FALSE} (the default), the results of the run will
-be returned invisibly}
+      \item{\code{verbose}}{Passed to each component's scalar run where applicable.}
+      \item{\code{resume}}{If TRUE, reuse successful, current single-series fits from
+the previous run. A changed or replaced component is fitted again.}
+      \item{\code{stop_on_error}}{If TRUE, raise an error after all components have
+been attempted. With FALSE, failed slots in the returned list are NULL.}
     }
     \if{html}{\out{</div>}}
   }
-  \subsection{Examples}{
-    \if{html}{\out{<div class="r example copy">}}
-    \preformatted{perX13(AirPassengers)$run()
-}
-    \if{html}{\out{</div>}}
+  \subsection{Returns}{
+    A named list of ordinary component outputs, invisibly. See
+\verb{$outcomes} for component-level status and error messages.
   }
 }
 

@@ -314,7 +314,7 @@ hierarchicalTimeSeries <- R6::R6Class(
       }
       if (!is.null(private$struct)) {
         # groups mode: every series is a component and is visited exactly once
-        res <- lapply(private$nodes, function(node) {
+        res <- lapply(self$components, function(node) {
           list(value = fun(node))
         })
         return(private$convert_list(res, asTable, unnest))
@@ -346,7 +346,7 @@ hierarchicalTimeSeries <- R6::R6Class(
       if (aggregates) {
         return(private$struct$aggregates)
       }
-      names(private$nodes)
+      names(self$components)
     },
 
     #' @description the directly adjusted aggregate series
@@ -357,7 +357,7 @@ hierarchicalTimeSeries <- R6::R6Class(
         return(self$adjustedDirect)
       }
       private$check_agg(agg)
-      private$nodes[[agg]]$adjusted
+      self$components[[agg]]$adjusted
     },
 
     #' @description the indirectly adjusted aggregate series (the chain linking
@@ -370,6 +370,23 @@ hierarchicalTimeSeries <- R6::R6Class(
       }
       private$check_agg(agg)
       private$indirect_agg(agg, "adjusted")
+    },
+
+    #' @description Reconcile observed directly adjusted levels in an additive
+    #'   hierarchy. The least-squares adjustment minimizes the sum of squared
+    #'   changes across all series in their original units at each period,
+    #'   subject to the summation constraints and selected fixed totals.
+    #' @param fixed Names of aggregates to keep at their directly adjusted
+    #'   levels, or a named list of dated, published aggregate series to hold
+    #'   fixed instead. The default fixes the root totals. Use `character()`
+    #'   to let every series move. See `$directHierarchy` for the node names.
+    #' @return A list with observed `direct` and `reconciled` level matrices,
+    #'   signed `movement` (reconciled minus direct), the `fixed` aggregates,
+    #'   `groups`, and `diagnostics` comparing residual seasonality before and
+    #'   after reconciliation. Each matrix is a dated time series. The fitted
+    #'   model objects keep their original direct and indirect estimates.
+    reconcile = function(fixed = NULL) {
+      hts_reconcile(self$directHierarchy, fixed)
     },
 
     #' @description the unchained indirectly adjusted aggregate series, i.e. the
@@ -465,7 +482,7 @@ hierarchicalTimeSeries <- R6::R6Class(
         }
       }
       if (!is.null(private$struct)) {
-        nodes <- if (iterate) private$nodes else private$nodes[private$root_aggregates()]
+        nodes <- if (iterate) self$components else self$components[private$root_aggregates()]
         update_nodes(nodes, TRUE)
         update_nodes(nodes, FALSE)
         private$agg_list <- NULL
@@ -498,6 +515,26 @@ hierarchicalTimeSeries <- R6::R6Class(
 
   # ---- Active Bindings ----
   active = list(
+    #' @field directHierarchy Observed directly adjusted series, summation
+    #'   groups and root aggregate names for a fitted additive hierarchy.
+    #'   Nested nodes use slash-separated paths. Weighted means and
+    #'   chain-linked series require their own aggregation conventions.
+    directHierarchy = function() {
+      if (any(!vapply(private$group_weights, is.null, logical(1))) ||
+          !is.null(self$weights) || !is.null(private$cl_factors))
+        stop("Reconciliation requires sums in common units. This hierarchy uses weights or chain linking.",
+             call. = FALSE)
+      if (self$is_stale) stop("Run the hierarchy again after changing its model settings.", call. = FALSE)
+      if (!is.null(private$struct)) {
+        groups <- private$struct$reconciliation_groups
+        return(list(series = lapply(self$components, hts_direct_observed),
+                    groups = groups, roots = setdiff(names(groups), unlist(groups, use.names = FALSE))))
+      }
+      hts_direct_tree(self, self$components)
+    },
+    #' @field adjustmentMode The configured fitting mode ("both", "direct" or
+    #'   "indirect"). Indirect-only hierarchies skip direct aggregate fits.
+    adjustmentMode = function() private$adjustment,
     #' @field specification Canonical specification for the direct aggregate.
     specification = function() {
       new_backend_spec(self$method, private$template, frequency(private$ts_internal),
@@ -505,15 +542,15 @@ hierarchicalTimeSeries <- R6::R6Class(
     },
     #' @field result Canonical result of the direct aggregate fit.
     result = function() {
-      if (!is.null(private$struct)) return(lapply(private$nodes, function(x) x$result))
+      if (!is.null(private$struct)) return(lapply(self$components, function(x) x$result))
       private$result_internal
     },
     adjustedDirect = function() {
-      if (!is.null(private$struct)) return(lapply(private$nodes[private$struct$aggregates], function(x) x$adjusted))
+      if (!is.null(private$struct)) return(lapply(self$components[private$struct$aggregates], function(x) x$adjusted))
       super$adjustedDirect
     },
     forecastsDirect = function() {
-      if (!is.null(private$struct)) return(lapply(private$nodes[private$struct$aggregates], function(x) x$forecasts))
+      if (!is.null(private$struct)) return(lapply(self$components[private$struct$aggregates], function(x) x$forecasts))
       super$forecastsDirect
     },
     #' @field is_stale Whether the direct aggregate or a component fit has stale settings.
@@ -527,11 +564,11 @@ hierarchicalTimeSeries <- R6::R6Class(
       if (!is.null(private$struct)) {
         roots <- private$root_aggregates()
         if (length(roots) == 1L) {
-          return(private$nodes[[roots]]$ts)
+          return(self$components[[roots]]$ts)
         }
         return(do.call(
           "cbind",
-          lapply(roots, function(r) private$nodes[[r]]$ts)
+          lapply(roots, function(r) self$components[[r]]$ts)
         ))
       }
       private$check_aggregation_inputs()
@@ -540,7 +577,7 @@ hierarchicalTimeSeries <- R6::R6Class(
     #' @field params of all components and the aggregated series
     params = function() {
       if (!is.null(private$struct)) {
-        return(lapply(private$nodes, function(node) node$params))
+        return(lapply(self$components, function(node) node$params))
       }
       c(list(aggregate = private$params_internal), super$params)
     },
@@ -553,9 +590,9 @@ hierarchicalTimeSeries <- R6::R6Class(
       if (!is.null(private$struct)) {
         roots <- private$root_aggregates()
         if (length(roots) == 1L) {
-          return(private$nodes[[roots]]$params)
+          return(self$components[[roots]]$params)
         }
-        return(lapply(roots, function(r) private$nodes[[r]]$params))
+        return(lapply(roots, function(r) self$components[[r]]$params))
       }
       private$params_internal
     },
@@ -638,7 +675,6 @@ hierarchicalTimeSeries <- R6::R6Class(
   private = list(
     adjustment = "both", # one of c("both", "direct", "indirect")
     # groups mode
-    nodes = NULL, # all series (sub-series and aggregates), in topological order
     struct = NULL, # list(aggregates = , leaves = ) of the groups argument
     group_weights = NULL, # list of weights, one entry per aggregate
     cl_factors = NULL, # list of chain linking factors, one entry per series
@@ -655,11 +691,11 @@ hierarchicalTimeSeries <- R6::R6Class(
         stop("all series must have unique names", call. = FALSE)
       }
       struct <- cl_groups_structure(groups, series)
+      struct$reconciliation_groups <- groups
       # cl_groups_structure() has checked that every aggregate and every
       # sub-series is one of the supplied series
-      private$nodes <- private$topological_nodes(components, struct)
+      self$components <- private$topological_nodes(components, struct)
       private$struct <- struct
-      self$components <- private$nodes
       self$groups <- groups
       private$ref_year_cl <- private$check_ref_year(ref_year, cl_weights)
       private$cl_factors <- cl_factor_list(cl_weights, series)
@@ -668,7 +704,7 @@ hierarchicalTimeSeries <- R6::R6Class(
       private$group_weights <- private$check_group_weights(
         weights,
         struct,
-        private$nodes
+        self$components
       )
       # for one single aggregate the weights are kept in the public field as
       # in the classic mode
@@ -678,7 +714,7 @@ hierarchicalTimeSeries <- R6::R6Class(
       } else {
         NULL
       }
-      private$tsp_internal <- private$check_time_instances(private$nodes)
+      private$tsp_internal <- private$check_time_instances(self$components)
       # the base year must lie inside the span of the series (tsp_internal is
       # the tsp vector c(start, end, frequency))
       if (!is.null(private$ref_year_cl)) {
@@ -693,15 +729,15 @@ hierarchicalTimeSeries <- R6::R6Class(
       }
 
       # trading day regressors and the specification for every series
-      private$apply_td(private$nodes, private$td_list(td, series), series)
-      private$apply_user(private$nodes, private$user_list(user, series), series)
+      private$apply_td(self$components, private$td_list(td, series), series)
+      private$apply_user(self$components, private$user_list(user, series), series)
       if (!is.null(spec_list) && length(spec_list) > 0) {
         # as in the classic mode, the specification changes reach all series
         # only if iterate is TRUE, otherwise they apply to the aggregates only
         targets <- if (isTRUE(iterate)) {
-          private$nodes
+          self$components
         } else {
-          private$nodes[struct$aggregates]
+          self$components[struct$aggregates]
         }
         lapply(targets, function(node) {
           do.call(node$updateParams, c(list(iterate = TRUE), spec_list))
@@ -981,12 +1017,12 @@ hierarchicalTimeSeries <- R6::R6Class(
     run_groups = function(verbose = FALSE) {
       private$agg_list <- NULL
       indirect_only <- identical(private$adjustment, "indirect")
-      for (nm in names(private$nodes)) {
+      for (nm in names(self$components)) {
         if (indirect_only && nm %in% private$struct$aggregates) {
           # the aggregate series do not need to be adjusted themselves
           next
         }
-        private$nodes[[nm]]$run(verbose = verbose)
+        self$components[[nm]]$run(verbose = verbose)
       }
       invisible(NULL)
     },
@@ -1008,7 +1044,7 @@ hierarchicalTimeSeries <- R6::R6Class(
       leaves <- private$struct$leaves[[agg]]
       src <- if (identical(which, "forecasts")) "forecasts" else "adjusted"
       sa <- lapply(leaves, function(nm) {
-        out <- private$nodes[[nm]][[src]]
+        out <- self$components[[nm]][[src]]
         if (inherits(out, "persephone_forecasts")) out <- out$points$sa
         if (is.null(out)) {
           stop(
@@ -1328,7 +1364,21 @@ hierarchicalTimeSeries <- R6::R6Class(
 #'   (only takes effect when a spec/parameter is supplied). Plain ts/mts components inherit
 #'   method and template only if iterate is TRUE; otherwise they are created with the
 #'   method-specific defaults of [perTramo()] / [perX13()].
+#' @details After running the direct fits on an additive hierarchy, call
+#'   `ht$reconcile()` to keep its root totals fixed and make the adjusted
+#'   components sum to them. Supply aggregate names via `fixed` to choose
+#'   other totals, or a named list of published series to fix those levels.
+#'   The result includes signed movements in the original units and Qs and
+#'   Friedman residual-seasonality checks for each series before and after.
+#'   A p-value below 0.05 on either test flags residual seasonality.
 #' @examples
+#' deaths <- perHts(male = mdeaths, female = fdeaths, method = "x13",
+#'                  template = "rsa3", backend = "native")
+#' deaths$run()
+#' totals <- deaths$reconcile()
+#' totals$diagnostics
+#' head(totals$movement)
+#'
 #' \dontrun{
 #' objX13 <- perX13(AirPassengers, "rsa3")
 #'

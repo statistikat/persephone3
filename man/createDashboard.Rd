@@ -14,7 +14,8 @@ createDashboard(
   file = NULL,
   launch.browser = TRUE,
   startup.timeout = 30,
-  ...
+  ...,
+  decision_refits = FALSE
 )
 
 createDashboard_single(x, title = "Series Diagnostics", file = NULL, ...)
@@ -28,7 +29,14 @@ createDashboard_hts(
   ...
 )
 
-createDashboard_compare(x, y, title = "Series Comparison", file = NULL, ...)
+createDashboard_compare(
+  x,
+  y,
+  title = "Series Comparison",
+  file = NULL,
+  ...,
+  decision_refits = FALSE
+)
 }
 \arguments{
 \item{x}{A time series object (single series or hierarchical), for display}
@@ -44,6 +52,13 @@ createDashboard_compare(x, y, title = "Series Comparison", file = NULL, ...)
 \item{startup.timeout}{Maximum seconds to wait for the Shiny server to start.}
 
 \item{...}{Additional arguments passed to specific methods}
+
+\item{decision_refits}{Run same-input sensitivity fits for native automatic
+X-13 models. Change a detection setting or, for a stock fit, hold the other
+terms fixed while changing a calendar choice or omitting one dated outlier.
+The tables report changes in published levels and period-on-period growth.
+Individual term effects also use a matched refit of the original structure.
+The default displays saved decisions. Set to \code{TRUE} to calculate the refits.}
 }
 \value{
 For single series: browsable HTML UI. For batch/hierarchical objects:
@@ -76,6 +91,8 @@ obj1$run()
 obj2 <- perX13(AirPassengers, "rsa1")
 obj2$run()
 createDashboard(obj1, obj2, title = "rsa3 vs rsa1")
+# Include period-by-period impacts from native automatic model decisions.
+createDashboard(obj1, obj2, decision_refits = TRUE)
 
 # For hierarchical series - launches Shiny app
 # createDashboard(hts_object)

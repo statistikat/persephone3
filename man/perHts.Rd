@@ -125,7 +125,23 @@ component objects retain their recorded backend, independently of iterate.}
 Combine mutliple objects of persephone objects into a new persephone object.
 The resulting time series can perform direct and indirect adjustments.
 }
+\details{
+After running the direct fits on an additive hierarchy, call
+\code{ht$reconcile()} to keep its root totals fixed and make the adjusted
+components sum to them. Supply aggregate names via \code{fixed} to choose
+other totals, or a named list of published series to fix those levels.
+The result includes signed movements in the original units and Qs and
+Friedman residual-seasonality checks for each series before and after.
+A p-value below 0.05 on either test flags residual seasonality.
+}
 \examples{
+deaths <- perHts(male = mdeaths, female = fdeaths, method = "x13",
+                 template = "rsa3", backend = "native")
+deaths$run()
+totals <- deaths$reconcile()
+totals$diagnostics
+head(totals$movement)
+
 \dontrun{
 objX13 <- perX13(AirPassengers, "rsa3")
 

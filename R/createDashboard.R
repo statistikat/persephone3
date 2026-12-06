@@ -11,6 +11,7 @@
 #' @param launch.browser Open the batch/hierarchy dashboard in a browser.
 #' @param startup.timeout Maximum seconds to wait for the Shiny server to start.
 #' @param ... Additional arguments passed to specific methods
+#' @inheritParams dashboard_compare
 #' @return For single series: browsable HTML UI. For batch/hierarchical objects:
 #'   an invisible `callr` process, with its local URL in `attr(process, "url")`.
 #'   Call `process$kill()` to stop the app.
@@ -27,11 +28,13 @@
 #' obj2 <- perX13(AirPassengers, "rsa1")
 #' obj2$run()
 #' createDashboard(obj1, obj2, title = "rsa3 vs rsa1")
+#' # Include period-by-period impacts from native automatic model decisions.
+#' createDashboard(obj1, obj2, decision_refits = TRUE)
 #'
 #' # For hierarchical series - launches Shiny app
 #' # createDashboard(hts_object)
 createDashboard <- function(x, y = NULL, title = NULL, file = NULL,
-                            launch.browser = TRUE, startup.timeout = 30, ...) {
+                            launch.browser = TRUE, startup.timeout = 30, ..., decision_refits = FALSE) {
   # Check if comparing two series
   if (!is.null(y)) {
     # Comparison mode: two single series objects
@@ -41,7 +44,7 @@ createDashboard <- function(x, y = NULL, title = NULL, file = NULL,
     if (!(inherits(y, "x13Single") || inherits(y, "tramoseatsSingle"))) {
       stop("Second object must be x13Single or tramoseatsSingle for comparison")
     }
-    return(createDashboard_compare(x, y, title = title, file = file, ...))
+    return(createDashboard_compare(x, y, title = title, file = file, ..., decision_refits = decision_refits))
   }
 
   # Single object mode
@@ -166,8 +169,9 @@ createDashboard_compare <- function(
   y,
   title = "Series Comparison",
   file = NULL,
-  ...
+  ...,
+  decision_refits = FALSE
 ) {
   if (is.null(title)) title <- "Series Comparison"
-  dashboard_compare(x, y, file = file, title = title)
+  dashboard_compare(x, y, file = file, title = title, decision_refits = decision_refits)
 }

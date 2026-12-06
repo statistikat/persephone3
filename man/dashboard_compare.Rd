@@ -4,16 +4,29 @@
 \alias{dashboard_compare}
 \title{Compare two single series dashboards}
 \usage{
-dashboard_compare(x, y, title = "Series Comparison", file = NULL)
+dashboard_compare(
+  x,
+  y,
+  title = "Series Comparison",
+  file = NULL,
+  decision_refits = FALSE
+)
 }
 \arguments{
-\item{x}{First hierarchical time series object}
+\item{x}{First fitted single-series object}
 
-\item{y}{Second hierarchical time series object}
+\item{y}{Second fitted single-series object}
 
 \item{title}{Main title for the comparison (default: "Series Comparison")}
 
 \item{file}{Optional file path to save HTML output}
+
+\item{decision_refits}{Run same-input sensitivity fits for native automatic
+X-13 models. Change a detection setting or, for a stock fit, hold the other
+terms fixed while changing a calendar choice or omitting one dated outlier.
+The tables report changes in published levels and period-on-period growth.
+Individual term effects also use a matched refit of the original structure.
+The default displays saved decisions. Set to \code{TRUE} to calculate the refits.}
 }
 \value{
 browsable HTML UI for comparison

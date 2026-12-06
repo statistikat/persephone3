@@ -20,16 +20,18 @@ validate_native_tramo_spec <- function(spec, ts) {
   invisible(spec)
 }
 
-backend_native_tramo_fit <- function(ts, spec, context, userdefined) {
+backend_native_tramo_fit <- function(ts, spec, context, userdefined, batch = FALSE) {
   validate_native_tramo_spec(spec, ts)
   if (!is.null(context) || !all(userdefined %in% userdefined_default))
     backend_native_refusal("seasonal-adjustment fitting", "tramoseats", "tramo_seats_fit.templates",
                            paste0(toupper(spec$template), " accepts no external context or custom output descriptors; "))
-  fit <- rkalos::native_tramoseats_fit(ts, spec$template, forecast = spec$forecast, backcast = spec$backcast)
-  if (!identical(fit$status, "ok"))
-    stop("Native TRAMO-SEATS ", toupper(spec$template), " refused this fit: ", fit$status, ". No Java fallback was used.",
-         call. = FALSE)
-  fit
+  args <- list(series = ts, template = spec$template, forecast = spec$forecast, backcast = spec$backcast)
+  native_submit_fit("tramoseats", args, rkalos::native_tramoseats_fit, function(fit) {
+    if (!identical(fit$status, "ok"))
+      stop("Native TRAMO-SEATS ", toupper(spec$template), " refused this fit: ", fit$status, ". No Java fallback was used.",
+           call. = FALSE)
+    fit
+  }, batch)
 }
 
 normalize_native_tramo_result <- function(fit, spec, ts) {

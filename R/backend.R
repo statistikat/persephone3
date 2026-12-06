@@ -185,7 +185,7 @@ backend_update_spec <- function(spec, method, freq, spec_list, backend = NULL) {
 }
 
 backend_fit <- function(ts, spec, context = NULL, userdefined = NULL,
-                        method, backend = NULL) {
+                        method, backend = NULL, batch = FALSE) {
   method <- backend_method(method)
   backend <- resolve_backend(backend)
   if (!stats::is.ts(ts) || !is.numeric(ts) || !is.null(dim(ts)) || !length(ts)) {
@@ -204,8 +204,8 @@ backend_fit <- function(ts, spec, context = NULL, userdefined = NULL,
   if (backend == "native") {
     if (inherits(context, "persephone_native_regressors"))
       return(native_external_fit(ts, spec, context, userdefined, method))
-    if (method == "tramoseats") return(backend_native_tramo_fit(ts, spec, context, userdefined))
-    return(backend_native_fit(ts, spec, context, userdefined))
+    if (method == "tramoseats") return(backend_native_tramo_fit(ts, spec, context, userdefined, batch))
+    return(backend_native_fit(ts, spec, context, userdefined, batch))
   }
   validate_rjd3_history(ts, spec, method)
   fun <- backend_rjd3_function(paste0("rjd3", method),
