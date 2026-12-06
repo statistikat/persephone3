@@ -1,0 +1,202 @@
+#' Automatically assess and adjust a seasonal indicator
+#'
+#' Screen one series for identifiable seasonality, fit the chosen automatic
+#' specification and evaluate the observed adjustment. Use this at the first
+#' adjustment and when reviewing a specification. Running it on another vintage
+#' re-identifies the model.
+#'
+#' @param ts A univariate numeric monthly or quarterly time series.
+#' @param method Either `"x13"` (default) or `"tramoseats"`.
+#' @param backend Computation backend as in [perX13()].
+#' @param calendar Set `"test"` if stock working-day and Easter effects are
+#'   economically plausible, or `"none"` to omit them. The default,
+#'   `"unspecified"`, fits a candidate without calendar regressors and asks for
+#'   a calendar decision whenever a fit is needed.
+#' @param td Optional national trading-day design as in [perTd()]. Supplying
+#'   it selects a custom calendar. The design must be appropriate to the
+#'   series, including its stock or flow measurement convention.
+#' @param user Optional dated intervention or other regressors as in [perX13()].
+#' @param previous Optional [releaseSnapshot()] or previously fitted series for
+#'   the same indicator, in the same units. Reversal flags compare growth since
+#'   the preceding month or quarter on the two vintages.
+#'
+#' @param fallback The default, `"validated"`, tries native alternatives for a
+#'   monthly native X-13 RSA4 fit with quality flags and stock calendar testing.
+#'   Use `"none"` for the initial specification alone. `"with_reference_log"`
+#'   also permits a fixed-log X-13 fit using the optional rjd3 backend when
+#'   strictly positive observations produce negative adjusted levels.
+#'
+#' @details A pair of seasonal tests is evaluated at 5 percent. Agreement on
+#'   seasonal evidence admits an automatic fit. Disagreement or missing
+#'   evidence requires review. Constant levels or increments, and agreement
+#'   on lack of evidence, retain the input. Gaps and very short histories
+#'   require review. Histories of three to under seven years have a six-month
+#'   specification review interval. Histories exceeding twenty years require
+#'   inspection for breaks.
+#'
+#'   Calendar testing uses RSA4. A custom trading-day design or an omitted
+#'   calendar uses RSA3. The fitting engine selects transformation, ARIMA
+#'   specification and outliers. The report retains the fitted model and
+#'   records unavailable diagnostics. Review the reasons, inspect the fit
+#'   and resolve domain questions before approving a production release.
+#'
+#'   With validated fallbacks, a residual trading-day flag first triggers X-13
+#'   RSA5c. TRAMO-SEATS RSA4 is the next alternative. Each candidate must pass
+#'   on the full sample and with the most recent 12 and 6 months removed.
+#'   Growth in the final month of each shorter fit must be finite and have the
+#'   same sign in the full fit. The first qualifying specification supplies the
+#'   returned fit, adjusted series, diagnostics and release comparison. Short or
+#'   long spans, recent baseline outliers, fitting failures and externally
+#'   supplied regressors stay on their original review path.
+#'
+#' @return A list with `status` (adjusted, unadjusted, or review), `reasons`,
+#'   original `input`, `screen` (tests and span flags), versioned `policy`,
+#'   `fit`, `adjusted`, `diagnostics`, `fallback` and optional `revision`.
+#'   The fallback record gives the original specification and reasons, the
+#'   selected alternative (NULL if none), and the attempts. Each attempt
+#'   records its full-sample reasons and its earlier growth comparisons. On review,
+#'   `adjusted` contains candidate levels when available. It is NULL if the
+#'   procedure could not produce levels. For an unadjusted result it is the
+#'   input. A requested comparison that cannot be computed carries an
+#'   `error` message. The policy records the effective calendar, backend,
+#'   template and recommended interval between full reviews (in months).
+#'
+#' @references
+#' [ESS Guidelines on Seasonal Adjustment (2024)](https://doi.org/10.2785/705102)
+#'
+#' [Handbook on Seasonal Adjustment (2018)](https://doi.org/10.2785/279605)
+#' @examples
+#' review <- perAuto(AirPassengers, calendar = "test")
+#' review
+#' review$screen$tests
+#' if (!is.null(review$fit)) plot(review$fit)
+#' @export
+perAuto <- function(ts, method = "x13", backend = NULL,
+                    calendar = c("unspecified", "none", "test"),
+                    td = NULL, user = NULL, previous = NULL,
+                    fallback = c("validated", "none", "with_reference_log")) {
+  method <- backend_method(method)
+  backend <- resolve_backend(backend)
+  calendar <- match.arg(calendar)
+  fallback <- match.arg(fallback)
+  if (!is.null(td)) {
+    if (calendar == "none") stop("A trading-day design conflicts with calendar = 'none'.", call. = FALSE)
+    calendar <- "custom"
+  }
+  template <- if (calendar == "test") "rsa4" else "rsa3"
+  screen <- auto_screen(ts)
+  policy <- list(version = 2L, alpha = 0.05, fallback = fallback, method = method, backend = backend,
+                 calendar = calendar, template = template, review_months = screen$review_months)
+  audit <- list(baseline = policy[c("method", "template", "backend")],
+                baseline_reasons = character(), selected = NULL, attempts = list())
+  result <- structure(list(status = screen$decision, reasons = screen$reasons, input = ts,
+                           screen = screen, policy = policy, fit = NULL, adjusted = NULL,
+                           diagnostics = NULL, fallback = audit, revision = NULL), class = "persephone_auto")
+
+  issues <- character()
+  if ("short_series" %in% screen$flags)
+    issues <- c(issues, "Short history: inspect stability and review the specification in six months.")
+  if ("long_series" %in% screen$flags)
+    issues <- c(issues, "Long history: inspect subperiods for breaks and changing seasonality.")
+
+  if (screen$decision == "unadjusted") result$adjusted <- ts
+  if (screen$decision == "fit") {
+    if (calendar == "unspecified")
+      issues <- c(issues, "Confirm whether calendar effects are economically plausible for this indicator.")
+    candidate <- auto_fit_candidate(ts, method, template, backend, calendar, td, user)
+    result$fallback$baseline_reasons <- c(issues, candidate$reasons)
+    # A fallback can resolve a model-quality issue. A missing calendar decision,
+    # operational error, or ambiguous recent intervention still needs review.
+    eligible <- fallback != "none" && method == "x13" && backend == "native" &&
+      calendar == "test" && is.null(user) && stats::frequency(ts) == 12 &&
+      !length(issues) && length(candidate$reasons) > 0L && candidate$operational_ok &&
+      !is.null(candidate$adjusted) &&
+      identical(candidate$diagnostics$outlier_status, "available") &&
+      !anyNA(candidate$diagnostics$outliers$recentout) &&
+      !any(candidate$diagnostics$outliers$recentout)
+    if (eligible) {
+      selection <- auto_select_fallback(ts, candidate, reference_log = fallback == "with_reference_log")
+      result$fallback$attempts <- selection$attempts
+      if (!is.null(selection$selected)) {
+        result$fallback$selected <- selection$selected
+        result$fallback$baseline_diagnostics <- candidate$diagnostics
+        candidate <- selection$candidate
+        spec <- selection$attempts[[selection$selected]]
+        result$policy[c("method", "template", "backend")] <- spec[c("method", "template", "backend")]
+      } else {
+        issues <- c(issues, "No fallback passed the full-sample and endpoint checks.")
+      }
+    }
+    result[c("fit", "adjusted", "diagnostics")] <- candidate[c("fit", "adjusted", "diagnostics")]
+    issues <- c(issues, candidate$reasons)
+    result$status <- "adjusted"
+  }
+  if (!is.null(previous)) {
+    result$revision <- tryCatch({
+      if (is.null(result$fit) || is.null(result$adjusted))
+        stop("The current series has no comparable adjustment.", call. = FALSE)
+      compareReleases(previous, result$fit)
+    }, error = function(e) list(error = conditionMessage(e)))
+    if (!is.null(result$revision$error)) {
+      issues <- c(issues, paste("Revision comparison unavailable:", result$revision$error))
+    } else {
+      if (!any(is.finite(result$revision$periods$growth_revision)))
+        issues <- c(issues, "No periods have comparable finite growth in the two releases.")
+      if (nrow(result$revision$sign_reversals))
+        issues <- c(issues, "Growth changed sign across releases. Inspect the revision drivers.")
+      if (any(result$revision$drivers$status$status == "unavailable"))
+        issues <- c(issues, "Part of the revision could not be attributed. Inspect the replay status.")
+    }
+  }
+  if (length(issues)) result$status <- "review"
+  result$reasons <- unique(c(result$reasons, issues))
+  result
+}
+
+#' @export
+print.persephone_auto <- function(x, ...) {
+  cat("Automatic seasonal adjustment: ", x$status, "\n", sep = "")
+  if (!is.null(x$fit))
+    cat("Fit: ", x$policy$method, " / ", x$policy$template, " (", x$policy$backend, ")\n", sep = "")
+  if (!is.null(x$fallback$selected))
+    cat("Fallback passed the full-sample and both endpoint checks.\n")
+  if (length(x$reasons)) cat(paste0("  - ", x$reasons), sep = "\n")
+  invisible(x)
+}
+
+# Fit baseline and alternative specifications through the same quality checks.
+auto_fit_candidate <- function(x, method, template, backend, calendar,
+                               td = NULL, user = NULL, fixed_log = FALSE) {
+  fit <- NULL
+  warnings <- character()
+  assessment <- tryCatch(withCallingHandlers({
+    constructor <- if (method == "x13") perX13 else perTramo
+    changes <- if (fixed_log) list(transform.fun = "Log")
+    obj <- constructor(x, template = template, backend = backend,
+                       td = td, user = user, speclist = changes)
+    obj$run()
+    fit <- obj
+    quality <- auto_quality(fit, x, calendar)
+    if (fixed_log) {
+      if (!isTRUE(quality$diagnostics$engine$log))
+        quality$reasons <- c(quality$reasons, "The fitted log transformation could not be verified.")
+      # Also apply the local seasonal tests used when native diagnostics are missing.
+      p <- if (is.null(quality$adjusted)) NA_real_ else auto_seasonality_tests(quality$adjusted)
+      if (anyNA(p) || any(p < 0.05))
+        quality$reasons <- c(quality$reasons, "The local residual seasonality screen failed.")
+    }
+    quality$operational_ok <- TRUE
+    quality
+  }, warning = function(w) {
+    warnings <<- c(warnings, paste("Fitting warning:", conditionMessage(w)))
+    invokeRestart("muffleWarning")
+  }), error = function(e) {
+    stage <- if (is.null(fit)) "Fit unavailable:" else "Validation unavailable:"
+    list(adjusted = NULL, diagnostics = NULL, operational_ok = FALSE,
+         reasons = paste(stage, conditionMessage(e)))
+  })
+  assessment["fit"] <- list(fit)
+  assessment$reasons <- unique(c(warnings, assessment$reasons))
+  assessment$operational_ok <- assessment$operational_ok && !length(warnings)
+  assessment
+}

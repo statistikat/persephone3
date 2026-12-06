@@ -501,11 +501,11 @@ sumPTest <- function(p) {
 #' shown in a table "User-defined regressors" and tested together by a joint
 #' F test.
 #'
-#' @param x a `persephone` object of a single series (created with
+#' @param object a `persephone` object of a single series (created with
 #'   [perX13()] or [perTramo()]) for which [run][persephone] has been called.
 #' @param ... currently ignored.
 #'
-#' @return `x`, invisibly.
+#' @return `object`, invisibly.
 #'
 #' @examples
 #' data(AirPassengers, package = "datasets")

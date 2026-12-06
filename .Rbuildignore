@@ -19,3 +19,5 @@
 ^.github/
 ^\.github/
 ^\.posit/assistant$
+^AUTOMATIC_SEASONAL_ADJUSTMENT\.md$
+^\.git$
