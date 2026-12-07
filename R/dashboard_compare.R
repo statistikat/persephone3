@@ -1,19 +1,19 @@
-# ============================================================================
-# Compare Series Module - Side-by-Side Comparison of Two Series
-# ============================================================================
-# This module provides a side-by-side comparison of two hierarchical time
-# series dashboards, highlighting key differences in diagnostics and metrics.
-# ============================================================================
-
 #' Compare two single series dashboards
 #'
-#' Creates a side-by-side comparison view of two hierarchical time series,
-#' displaying their individual diagnostics alongside a comparison panel.
+#' Compares two fitted single series side by side. For successive releases of
+#' the same series, release replay highlights growth sign reversals and shows
+#' the revision drivers when you select a period in the chart. Saved release
+#' snapshots show the replay section.
 #'
-#' @param x First hierarchical time series object
-#' @param y Second hierarchical time series object
+#' @param x First fitted single series or release snapshot. In replay this is
+#'   the previous release.
+#' @param y Second fitted single series or release snapshot. In replay this is
+#'   the current release.
 #' @param title Main title for the comparison (default: "Series Comparison")
 #' @param file Optional file path to save HTML output
+#' @param release_replay Enable replay for two fitted single series. Replay is
+#'   enabled automatically when either argument is a release snapshot.
+#' @param growth_lag Number of periods used to calculate growth in [compareReleases()].
 #' @return browsable HTML UI for comparison
 #' @export
 #' @note This is an internal function; use `createDashboard(x, y)` instead for the public API.
@@ -24,9 +24,15 @@
 #' obj2$run()
 #' createDashboard(obj1, obj2)  # preferred
 #'
-dashboard_compare <- function(x, y, title = "Series Comparison", file = NULL) {
-  validate_dashboard_series(x)
-  validate_dashboard_series(y)
+dashboard_compare <- function(x, y, title = "Series Comparison", file = NULL,
+                              release_replay = FALSE, growth_lag = 1L) {
+  if (!is.logical(release_replay) || length(release_replay) != 1L || is.na(release_replay)) {
+    stop("'release_replay' must be TRUE or FALSE.", call. = FALSE)
+  }
+  x_snapshot <- inherits(x, "persephone_release")
+  y_snapshot <- inherits(y, "persephone_release")
+  if (!x_snapshot) validate_dashboard_series(x)
+  if (!y_snapshot) validate_dashboard_series(y)
   # ---- required packages ----
   pkgs <- c("htmltools", "htmlwidgets", "base64enc")
   miss <- pkgs[
@@ -75,11 +81,17 @@ dashboard_compare <- function(x, y, title = "Series Comparison", file = NULL) {
     )
   }
 
-  metrics_x <- diagnostic_dashboard_values(x)
-  metrics_y <- diagnostic_dashboard_values(y)
+  show_diagnostics <- !x_snapshot && !y_snapshot
+  replay <- if (release_replay || !show_diagnostics) {
+    dashboard_release_replay(compareReleases(x, y, growth_lag = growth_lag))
+  }
+  if (show_diagnostics) {
+    metrics_x <- diagnostic_dashboard_values(x)
+    metrics_y <- diagnostic_dashboard_values(y)
+  }
 
   # ---- comparison table ----
-  comp_df <- data.frame(
+  comp_df <- if (show_diagnostics) data.frame(
     Metric = c(
       "Normality (p)",
       "Independence (p)",
@@ -136,6 +148,7 @@ dashboard_compare <- function(x, y, title = "Series Comparison", file = NULL) {
   # ---- HTML ----
   ui <- htmltools::tagList(
     htmltools::tags$head(
+      htmltools::tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"),
       htmltools::tags$style(htmltools::HTML(
         "
         body {
@@ -252,6 +265,58 @@ dashboard_compare <- function(x, y, title = "Series Comparison", file = NULL) {
           border-radius: 50%;
           margin-right: 4px;
         }
+        .release-replay { margin: 0 14px 14px; padding: 16px; }
+        .release-replay h2 { font-size: 19px; margin: 0 0 12px; }
+        .release-replay p { margin: 8px 0; font-size: 13px; }
+        .replay-vintages { display: flex; flex-wrap: wrap; gap: 8px 30px; font-size: 13px; }
+        .replay-vintages strong { display: block; margin-bottom: 4px; }
+        .release-replay details { border-top: 1px solid #e5e7eb; margin-top: 10px; padding-top: 10px; }
+        .release-replay summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+        .replay-table-scroll { max-height: 360px; overflow: auto; margin: 8px 0 2px; }
+        .replay-table { min-width: 720px; font-variant-numeric: tabular-nums; }
+        .replay-table thead th { position: sticky; top: 0; z-index: 1; }
+        .replay-table th:first-child { position: sticky; left: 0; box-shadow: 1px 0 #e5e7eb; }
+        .replay-table thead th:first-child { z-index: 2; }
+        .replay-table th, .replay-table td { padding: 7px 8px; }
+        .replay-table th[scope=col]:not(:first-child), .replay-table td { text-align: right; }
+        .replay-table th[scope=row] { white-space: nowrap; }
+        .replay-table td:nth-child(4) { font-weight: 700; }
+        .replay-reversal td, .replay-reversal th[scope=row] { background: #fff7ed; }
+        .replay-reversal td:last-child { color: #85400a; font-weight: 700; }
+        .replay-warning { background: #fffbeb; border-left: 3px solid #b45309; padding: 10px; font-size: 13px; }
+        .replay-warning ul { margin: 6px 0; padding-left: 20px; }
+        .replay-empty { color: #4b5563; }
+        .replay-chart-panel { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; margin-top: 12px; }
+        .replay-chart-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+        .replay-chart-heading h3, .replay-chart-readout h4 { font-size: 15px; margin: 0; }
+        .replay-chart-heading label { font-size: 13px; }
+        .replay-chart-heading select { margin-left: 6px; padding: 4px; max-width: 100%; font: inherit; }
+        .replay-chart-legend { display: flex; flex-wrap: wrap; gap: 5px 16px; margin: 8px 0 12px; font-size: 12px; }
+        .replay-chart-legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 5px; background: #5372be; }
+        .replay-chart-legend .replay-key-reversal::before { background: #b45309; }
+        .replay-chart-frame { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px; }
+        .replay-chart-axis { display: flex; flex-direction: column; justify-content: space-between; height: 132px; text-align: right; font-size: 11px; color: #4b5563; }
+        .replay-chart-scroll { overflow-x: auto; }
+        .replay-chart-bars { display: flex; position: relative; width: max-content; min-width: 100%; padding-bottom: 20px; }
+        .replay-chart-bars::before { content: ''; position: absolute; top: 66px; left: 0; right: 0; border-top: 1px solid #9ca3af; z-index: 1; pointer-events: none; }
+        .replay-chart-column { position: relative; flex: 1 0 16px; height: 132px; }
+        .replay-chart-period { position: relative; width: 100%; height: 100%; border: 0; padding: 0; background: transparent; cursor: pointer; }
+        .replay-chart-period:hover, .replay-chart-period[aria-pressed=true] { background: #e7eefb; }
+        .replay-chart-period[aria-pressed=true] { box-shadow: inset 0 0 0 1px #4866a8; }
+        .replay-chart-bar { position: absolute; left: 2px; right: 2px; min-height: 2px; background: #5372be; pointer-events: none; }
+        .replay-chart-bar.above { bottom: 50%; }
+        .replay-chart-bar.below { top: 50%; }
+        .replay-chart-period[data-reversed=true] .replay-chart-bar { background: #b45309; }
+        .replay-chart-tick { position: absolute; top: 100%; right: 0; padding-top: 3px; white-space: nowrap; font-size: 11px; color: #4b5563; }
+        .replay-chart-readout { background: #f5f7fb; padding: 10px; margin-top: 8px; border-radius: 8px; }
+        .replay-chart-badge { margin-left: 8px; color: #85400a; font-size: 12px; }
+        .replay-chart-readout dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; margin: 8px 0 0; }
+        .replay-chart-readout dt { font-size: 12px; color: #4b5563; }
+        .replay-chart-readout dd { margin: 3px 0 0; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        @media (max-width: 860px) {
+          .comp-grid { grid-template-columns: minmax(0, 1fr); }
+          .comparison-panel { position: static; }
+        }
       "
       ))
     ),
@@ -259,7 +324,8 @@ dashboard_compare <- function(x, y, title = "Series Comparison", file = NULL) {
       class = "comp-header",
       htmltools::tags$div(class = "comp-title", title)
     ),
-    htmltools::tags$div(
+    replay,
+    if (show_diagnostics) htmltools::tags$div(
       class = "comp-grid",
 
       # Left panel: Series A

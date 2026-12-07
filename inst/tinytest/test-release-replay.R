@@ -79,6 +79,57 @@ expect_equal(quarters$periods$current_growth[9L],
 expect_identical(quarters$drivers$status$status, c("available", "available", "unchanged"))
 expect_error(compareReleases(previous, new_quarter), "same frequency")
 
+# Exercise the public comparison entry point and the saved HTML together.
+dashboard_file <- tempfile(fileext = ".html")
+dashboard <- createDashboard(previous, current, file = dashboard_file, release_replay = TRUE)
+dashboard_html <- paste(readLines(dashboard_file, warn = FALSE), collapse = "\n")
+unlink(dashboard_file)
+expect_inherits(dashboard, "shiny.tag.list")
+expect_true(grepl("Comparison Summary", dashboard_html, fixed = TRUE))
+expect_true(grepl("Growth sign reversals", dashboard_html, fixed = TRUE))
+expect_true(grepl("All adjusted-level revisions", dashboard_html, fixed = TRUE))
+expect_true(grepl("Changes to fitted regressors", dashboard_html, fixed = TRUE))
+expect_true(grepl('aria-label="Growth revision chart"', dashboard_html, fixed = TRUE))
+expect_true(grepl("picker.addEventListener", dashboard_html, fixed = TRUE))
+expect_true(grepl(paste0('data-readout="period">', tail(review$sign_reversals$period, 1L), '<'),
+                  dashboard_html, fixed = TRUE))
+chart_button <- function(html, period) regmatches(html, regexpr(paste0(
+  '<button[^>]*data-period="', period, '"[^>]*>'), html))
+for (attribute in c('data-reversed="true"', 'data-revision="-11.71"',
+                    'data-historical-data="-11.67"', 'data-settings="-1.82"')) {
+  expect_true(any(grepl(attribute, chart_button(dashboard_html, "1959-07"), fixed = TRUE)),
+              info = attribute)
+}
+flagged <- regmatches(dashboard_html, regexpr(
+  '<tr class="replay-reversal">\\s*<th scope="row">1959-07</th>[\\s\\S]*?</tr>',
+  dashboard_html, perl = TRUE))
+expect_equal(length(flagged), 1L)
+for (value in c("2.98", "-8.73", "-11.71", "1.79", "-11.67", "-1.82", "Reversed")) {
+  expect_true(any(grepl(value, flagged, fixed = TRUE)), info = value)
+}
+expect_false(grepl("Release replay", as.character(createDashboard(previous, current)), fixed = TRUE))
+
+snapshot_html <- as.character(createDashboard(restored, new))
+expect_true(grepl("1960-01-15", snapshot_html, fixed = TRUE))
+expect_true(grepl("1961-01-15", snapshot_html, fixed = TRUE))
+expect_true(grepl("Growth sign reversals", snapshot_html, fixed = TRUE))
+expect_false(grepl("Comparison Summary", snapshot_html, fixed = TRUE))
+
+partial_html <- as.character(createDashboard(archived, new))
+expect_true(grepl("Some revision drivers are unavailable.", partial_html, fixed = TRUE))
+expect_true(grepl("engine version is unavailable", partial_html, fixed = TRUE))
+expect_true(grepl("Unattributed", partial_html, fixed = TRUE))
+expect_true(any(grepl('data-historical-data="\u2014"', chart_button(partial_html, "1959-07"), fixed = TRUE)))
+expect_true(any(grepl('data-unattributed="-11.71"', chart_button(partial_html, "1959-07"), fixed = TRUE)))
+same_html <- as.character(createDashboard(previous, previous, release_replay = TRUE))
+expect_true(grepl("No growth sign reversals.", same_html, fixed = TRUE))
+short_growth_html <- as.character(createDashboard(old, new, growth_lag = 500L))
+expect_true(grepl("No comparable growth rates.", short_growth_html, fixed = TRUE))
+expect_false(grepl('aria-label="Growth revision chart"', short_growth_html, fixed = TRUE))
+quarter_html <- as.character(createDashboard(old_quarter, new_quarter, release_replay = TRUE, growth_lag = 4))
+expect_true(grepl("4 periods earlier", quarter_html, fixed = TRUE))
+expect_true(grepl("1959-Q4", quarter_html, fixed = TRUE))
+
 previous$updateParams(template = "rsa1")
 expect_error(releaseSnapshot(previous), "stale")
 expect_identical(restored$adjusted, old$adjusted)

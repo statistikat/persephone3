@@ -4,23 +4,39 @@
 \alias{dashboard_compare}
 \title{Compare two single series dashboards}
 \usage{
-dashboard_compare(x, y, title = "Series Comparison", file = NULL)
+dashboard_compare(
+  x,
+  y,
+  title = "Series Comparison",
+  file = NULL,
+  release_replay = FALSE,
+  growth_lag = 1L
+)
 }
 \arguments{
-\item{x}{First hierarchical time series object}
+\item{x}{First fitted single series or release snapshot. In replay this is
+the previous release.}
 
-\item{y}{Second hierarchical time series object}
+\item{y}{Second fitted single series or release snapshot. In replay this is
+the current release.}
 
 \item{title}{Main title for the comparison (default: "Series Comparison")}
 
 \item{file}{Optional file path to save HTML output}
+
+\item{release_replay}{Enable replay for two fitted single series. Replay is
+enabled automatically when either argument is a release snapshot.}
+
+\item{growth_lag}{Number of periods used to calculate growth in \code{\link[=compareReleases]{compareReleases()}}.}
 }
 \value{
 browsable HTML UI for comparison
 }
 \description{
-Creates a side-by-side comparison view of two hierarchical time series,
-displaying their individual diagnostics alongside a comparison panel.
+Compares two fitted single series side by side. For successive releases of
+the same series, release replay highlights growth sign reversals and shows
+the revision drivers when you select a period in the chart. Saved release
+snapshots show the replay section.
 }
 \note{
 This is an internal function; use \code{createDashboard(x, y)} instead for the public API.

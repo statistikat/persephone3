@@ -28,22 +28,40 @@ createDashboard_hts(
   ...
 )
 
-createDashboard_compare(x, y, title = "Series Comparison", file = NULL, ...)
+createDashboard_compare(
+  x,
+  y,
+  title = "Series Comparison",
+  file = NULL,
+  ...,
+  release_replay = FALSE,
+  growth_lag = 1L
+)
 }
 \arguments{
-\item{x}{A time series object (single series or hierarchical), for display}
+\item{x}{A time series object (single series or hierarchical), or a release
+snapshot from \code{\link[=releaseSnapshot]{releaseSnapshot()}} when comparing two releases.}
 
-\item{y}{Second time series object (optional, for comparison of two single series)}
+\item{y}{Optional second single series object or release snapshot.}
 
 \item{title}{Main title for the dashboard (default depends on object type)}
 
-\item{file}{Optional file path to save HTML output (single series only)}
+\item{file}{Optional file path to save a single-series or comparison dashboard as HTML.}
 
 \item{launch.browser}{Open the batch/hierarchy dashboard in a browser.}
 
 \item{startup.timeout}{Maximum seconds to wait for the Shiny server to start.}
 
 \item{...}{Additional arguments passed to specific methods}
+
+\item{release_replay}{Set to \code{TRUE} when \code{x} and \code{y} are successive releases
+of the same series. Supply the previous release as \code{x}. Replay is enabled
+automatically when either argument is a release snapshot. Select a period
+from the growth revision chart or its period menu to see the drivers.}
+
+\item{growth_lag}{Number of periods used to calculate growth in release replay.
+The default is 1. Use 12 for year-on-year monthly growth or 4 for
+year-on-year quarterly growth.}
 }
 \value{
 For single series: browsable HTML UI. For batch/hierarchical objects:
@@ -53,7 +71,8 @@ Call \code{process$kill()} to stop the app.
 \description{
 Creates a diagnostic dashboard for time series objects. For single series
 objects, returns an HTML dashboard. For hierarchical time series, launches
-an interactive Shiny application. Can also compare two single series objects.
+an interactive Shiny application. Compare two single series objects or replay
+two releases of the same indicator.
 }
 \section{Functions}{
 \itemize{
@@ -76,6 +95,13 @@ obj1$run()
 obj2 <- perX13(AirPassengers, "rsa1")
 obj2$run()
 createDashboard(obj1, obj2, title = "rsa3 vs rsa1")
+
+# Compare successive releases of the same series
+previous <- perX13(window(AirPassengers, end = c(1959, 12)), "rsa0", backend = "native")
+previous$run()
+current <- perX13(AirPassengers, "rsa0", backend = "native")
+current$run()
+createDashboard(previous, current, release_replay = TRUE)
 
 # For hierarchical series - launches Shiny app
 # createDashboard(hts_object)

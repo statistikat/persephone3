@@ -23,6 +23,10 @@
 * `releaseSnapshot()` captures a dated fit for later review. `compareReleases()`
   aligns two releases, flags growth sign reversals, compares fitted models and
   reports a revision bridge for new observations, revised history and settings.
+  Use `createDashboard(previous, current, release_replay = TRUE)` to review
+  these results in the comparison dashboard. Saved snapshots open in replay mode.
+  The growth revision chart highlights sign reversals and shows the drivers
+  for the selected period.
 
 * rkalos 0.1.0.9059 estimates supplied coefficients with its native Kalos
   RegARIMA likelihood. Native X-13 and TRAMO-SEATS accept dated regressors through

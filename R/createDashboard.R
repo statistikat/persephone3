@@ -2,15 +2,24 @@
 #'
 #' Creates a diagnostic dashboard for time series objects. For single series
 #' objects, returns an HTML dashboard. For hierarchical time series, launches
-#' an interactive Shiny application. Can also compare two single series objects.
+#' an interactive Shiny application. Compare two single series objects or replay
+#' two releases of the same indicator.
 #'
-#' @param x A time series object (single series or hierarchical), for display
-#' @param y Second time series object (optional, for comparison of two single series)
+#' @param x A time series object (single series or hierarchical), or a release
+#'   snapshot from [releaseSnapshot()] when comparing two releases.
+#' @param y Optional second single series object or release snapshot.
 #' @param title Main title for the dashboard (default depends on object type)
-#' @param file Optional file path to save HTML output (single series only)
+#' @param file Optional file path to save a single-series or comparison dashboard as HTML.
 #' @param launch.browser Open the batch/hierarchy dashboard in a browser.
 #' @param startup.timeout Maximum seconds to wait for the Shiny server to start.
 #' @param ... Additional arguments passed to specific methods
+#' @param release_replay Set to `TRUE` when `x` and `y` are successive releases
+#'   of the same series. Supply the previous release as `x`. Replay is enabled
+#'   automatically when either argument is a release snapshot. Select a period
+#'   from the growth revision chart or its period menu to see the drivers.
+#' @param growth_lag Number of periods used to calculate growth in release replay.
+#'   The default is 1. Use 12 for year-on-year monthly growth or 4 for
+#'   year-on-year quarterly growth.
 #' @return For single series: browsable HTML UI. For batch/hierarchical objects:
 #'   an invisible `callr` process, with its local URL in `attr(process, "url")`.
 #'   Call `process$kill()` to stop the app.
@@ -28,18 +37,25 @@
 #' obj2$run()
 #' createDashboard(obj1, obj2, title = "rsa3 vs rsa1")
 #'
+#' # Compare successive releases of the same series
+#' previous <- perX13(window(AirPassengers, end = c(1959, 12)), "rsa0", backend = "native")
+#' previous$run()
+#' current <- perX13(AirPassengers, "rsa0", backend = "native")
+#' current$run()
+#' createDashboard(previous, current, release_replay = TRUE)
+#'
 #' # For hierarchical series - launches Shiny app
 #' # createDashboard(hts_object)
 createDashboard <- function(x, y = NULL, title = NULL, file = NULL,
                             launch.browser = TRUE, startup.timeout = 30, ...) {
   # Check if comparing two series
   if (!is.null(y)) {
-    # Comparison mode: two single series objects
-    if (!(inherits(x, "x13Single") || inherits(x, "tramoseatsSingle"))) {
-      stop("First object must be x13Single or tramoseatsSingle for comparison")
+    classes <- c("x13Single", "tramoseatsSingle", "persephone_release")
+    if (!inherits(x, classes)) {
+      stop("First object must be x13Single, tramoseatsSingle or a release snapshot for comparison")
     }
-    if (!(inherits(y, "x13Single") || inherits(y, "tramoseatsSingle"))) {
-      stop("Second object must be x13Single or tramoseatsSingle for comparison")
+    if (!inherits(y, classes)) {
+      stop("Second object must be x13Single, tramoseatsSingle or a release snapshot for comparison")
     }
     return(createDashboard_compare(x, y, title = title, file = file, ...))
   }
@@ -166,8 +182,11 @@ createDashboard_compare <- function(
   y,
   title = "Series Comparison",
   file = NULL,
-  ...
+  ...,
+  release_replay = FALSE,
+  growth_lag = 1L
 ) {
   if (is.null(title)) title <- "Series Comparison"
-  dashboard_compare(x, y, file = file, title = title)
+  dashboard_compare(x, y, file = file, title = title,
+                    release_replay = release_replay, growth_lag = growth_lag)
 }
