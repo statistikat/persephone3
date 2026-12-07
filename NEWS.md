@@ -1,5 +1,9 @@
 # persephone3 (development version)
 
+* The review dashboard opens with a short, cited summary for each selected
+  series. `reviewSummary()` reports the recorded initial triggers and the
+  endpoint history for every fallback candidate, including each dated cutoff.
+
 * `reviewEvidence()` builds citable records from named `perAuto()` results.
   Open them with `createDashboard()` or ask a question with `reviewAnswer()`.
   An optional `reviewLLM()` callback selects supporting records for an

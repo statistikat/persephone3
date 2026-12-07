@@ -67,6 +67,7 @@ reference:
       - createDashboard
       - reviewEvidence
       - reviewAnswer
+      - reviewSummary
   - title: "Diagnostic & Utilities"
     contents:
       - backend_capabilities

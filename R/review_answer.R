@@ -1,7 +1,8 @@
 #' Answer an analyst question using saved seasonal-adjustment evidence
 #'
 #' @param evidence A table returned by [reviewEvidence()].
-#' @param question One analyst question.
+#' @param question An analyst question. Omit it to get [reviewSummary()] for
+#'   the selected series.
 #' @param reviewer Optional function of a single prompt, for example one created
 #'   by `reviewLLM()`. The function receives a question, scoped recent questions
 #'   and numbered evidence records. It returns a JSON object or R list with
@@ -17,40 +18,41 @@
 #'   with a `$chat(prompt)` method, such as an ellmer chat. Choose the provider
 #'   and model explicitly. A fresh chat keeps separate requests independent.
 #' @return `reviewAnswer()` returns `status`, `mode`, readable `text`, the
-#'   cited `evidence` rows, and `scope` counts. A reviewer error is explicit.
+#'   cited `evidence` rows, and `scope` counts. A summary also includes the
+#'   displayed `lines` and their source IDs. A reviewer error is explicit.
 #'   `reviewLLM()` returns a callback for `reviewAnswer()` and [createDashboard()].
-#' @details A reviewer chooses records; the package renders their original
+#' @details Without a reviewer, general questions about why a series was
+#'   flagged and requests for its endpoint history use the complete summary. Other
+#'   questions retrieve records relevant to their wording. To request the
+#'   summary directly, call [reviewSummary()].
+#'
+#'   A reviewer chooses records and the package renders their original
 #'   facts and citation IDs verbatim. It cannot change a fit. The report
 #'   option performs no model calls. Supplying a reviewer sends the scoped
 #'   question and evidence to the chosen provider when a question is asked.
-#'   At most 48 records and a bounded text payload enter one request; scope
+#'   At most 48 records and a bounded text payload enter one ranked request. Scope
 #'   counts disclose when retrieval covers only part of the selection.
 #' @examples
 #' \dontrun{
 #' ev <- reviewEvidence(list(passengers = perAuto(AirPassengers, calendar = "test")))
+#' reviewAnswer(ev, series = "passengers")
 #' reviewAnswer(ev, "Which quality checks need review?", series = "passengers")
 #' local <- reviewLLM(function() ellmer::chat_ollama(model = "your-installed-model"))
 #' createDashboard(ev, reviewer = local)
 #' }
 #' @export
-reviewAnswer <- function(evidence, question, reviewer = NULL, series = NULL, history = list()) {
-  fields <- c("id", "series", "stage", "candidate", "period", "outcome", "detail")
-  if (!inherits(evidence, "persephone_review_evidence") ||
-      !all(fields %in% names(evidence)) || anyNA(evidence$id) ||
-      anyDuplicated(evidence$id) || !all(nzchar(evidence$id)))
-    stop("Supply evidence from reviewEvidence().", call. = FALSE)
+reviewAnswer <- function(evidence, question = NULL, reviewer = NULL, series = NULL, history = list()) {
   valid_text <- function(x) is.character(x) && length(x) == 1L &&
     !is.na(x) && nzchar(trimws(x)) && nchar(x, type = "bytes") <= 2000L
-  if (!valid_text(question)) stop("Supply one question of up to 2000 bytes.", call. = FALSE)
+  if (!is.null(question) && !valid_text(question))
+    stop("Supply one question of up to 2000 bytes.", call. = FALSE)
   if (!is.null(reviewer) && !is.function(reviewer))
     stop("reviewer must be a function of one prompt.", call. = FALSE)
-  if (!is.null(series)) {
-    if (!is.character(series) || anyNA(series) || !all(series %in% evidence$series))
-      stop("Select existing series IDs.", call. = FALSE)
-    evidence <- evidence[evidence$series %in% series, fields, drop = FALSE]
-  } else evidence <- evidence[, fields, drop = FALSE]
-
   if (!is.list(history)) stop("history must be a list of previous turns.", call. = FALSE)
+  if (is.null(question) || (is.null(reviewer) && review_summary_question(question)))
+    return(reviewSummary(evidence, series))
+
+  evidence <- review_scope_evidence(evidence, series)
   recent <- Filter(function(h) is.list(h) && valid_text(h$question) &&
     is.character(h$ids) && length(h$ids) > 0L && length(h$ids) <= 16L &&
     all(h$ids %in% evidence$id), utils::tail(history, 2L))
@@ -85,7 +87,7 @@ reviewAnswer <- function(evidence, question, reviewer = NULL, series = NULL, his
 
   payload <- list(question = question, recent = recent, selected_series_count = scope$series,
                   selected_record_count = scope$records, records = data.frame(
-                    row = seq_len(nrow(records)), records[, setdiff(fields, "id"), drop = FALSE],
+                    row = seq_len(nrow(records)), records[, setdiff(names(records), "id"), drop = FALSE],
                     check.names = FALSE))
   # Prior citations are short references into this question's supplied facts.
   payload$recent <- lapply(recent, function(h)
@@ -103,6 +105,19 @@ reviewAnswer <- function(evidence, question, reviewer = NULL, series = NULL, his
   result <- tryCatch(review_selection(reviewer(prompt), nrow(records)), error = function(e) NULL)
   if (is.null(result)) return(reply("reviewer_error"))
   reply(result$status, result$rows)
+}
+
+review_summary_question <- function(question) {
+  q <- tolower(question)
+  reason <- grepl("\\b(trigger(s|ed)?|reasons?)\\b", q)
+  review <- grepl("\\b(flags?|flagged|review)\\b", q)
+  endpoints <- grepl("\\b(endpoints?|cutoffs?)\\b", q)
+  history <- grepl("\\b(history|overview|summary)\\b", q)
+  # Requests for specific estimates, terms or interventions still use the
+  # question's ranked records. The summary describes the audit history.
+  specific <- grepl("\\b(p[ -]?values?|coefficients?|aicc|estimates?|interventions?|regressors?)\\b", q)
+  !specific && ((review && (reason || grepl("\\bwhy\\b", q))) ||
+                  (endpoints && (reason || review || history)))
 }
 
 review_selection <- function(x, n) {

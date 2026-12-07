@@ -31,6 +31,7 @@ review_dashboard_app <- function(evidence, title = NULL, reviewer = NULL) {
         shiny::tabsetPanel(id = "view",
           shiny::tabPanel("Report",
             tags$section(class = "review-content",
+              shiny::uiOutput("decision_summary"),
               tags$h2("Evidence by series"),
               shiny::uiOutput("citation_focus"),
               DT::DTOutput("report_table")
@@ -64,6 +65,7 @@ review_dashboard_app <- function(evidence, title = NULL, reviewer = NULL) {
     })
     selection <- shiny::reactive(intersect(matching(), as.character(input$series)))
     rows <- shiny::reactive(evidence[evidence$series %in% selection(), , drop = FALSE])
+    summary_lines <- shiny::reactive(reviewSummary(rows())$lines)
     mode <- shiny::reactive(if (!is.null(reviewer) && identical(input$mode, "reviewer")) "reviewer" else "report")
     response <- shiny::reactiveVal(NULL)
     history <- shiny::reactiveVal(list())
@@ -94,6 +96,53 @@ review_dashboard_app <- function(evidence, title = NULL, reviewer = NULL) {
       shiny::updateTextAreaInput(session, "question", value = "")
     })
     output$scope_count <- shiny::renderText(sprintf("%d of %d series selected", length(selection()), length(ids)))
+
+    source_button <- function(id, number, input_name) {
+      # Only a row number crosses the browser boundary. The original source ID
+      # is escaped for display and never interpolated into JavaScript.
+      index <- match(id, evidence$id)
+      tags$button(type = "button", class = "review-source", title = id,
+        `aria-label` = paste("Inspect source", id),
+        onclick = sprintf("Shiny.setInputValue('%s', %d, {priority:'event'})", input_name, index),
+        sprintf("Source %d", number))
+    }
+
+    render_summary <- function(lines, input_name) {
+      series <- unique(lines$series)
+      sources <- unique(unlist(lines$ids, use.names = FALSE))
+      series_cards <- lapply(seq_along(series), function(i) {
+        group <- lines[lines$series == series[i], , drop = FALSE]
+        sections <- lapply(unique(group$section), function(section) {
+          block <- group[group$section == section, , drop = FALSE]
+          entries <- lapply(seq_len(nrow(block)), function(j) {
+            ids <- unique(block$ids[[j]])
+            links <- lapply(ids, function(id) source_button(id, match(id, sources), input_name))
+            citations <- if (length(ids)) tags$span(class = "review-citations", links)
+            if (length(ids) > 3L) citations <- tags$details(class = "review-many-citations",
+              tags$summary(sprintf("%d sources", length(ids))), citations)
+            tags$li(tags$span(block$text[j]), citations)
+          })
+          tags$div(class = "review-summary-section", tags$h4(section), tags$ul(entries))
+        })
+        if (length(series) > 3L) {
+          tags$details(class = "review-series-card", open = if (i == 1L) "open",
+            tags$summary(series[i]), sections)
+        } else {
+          tags$section(class = "review-series-card", tags$h3(series[i]), sections)
+        }
+      })
+      tags$div(class = "review-summary", series_cards)
+    }
+
+    output$decision_summary <- shiny::renderUI({
+      if (!is.null(citation())) return(NULL)
+      lines <- summary_lines()
+      tags$section(class = "review-decision-summary",
+        tags$h2("Decision summary"),
+        if (nrow(lines)) render_summary(lines, "summary_citation") else
+          tags$p(if (length(selection())) "No summary records are available." else
+            "Select a series to see its decision summary."))
+    })
 
     shiny::observeEvent(input$ask, {
       question <- trimws(input$question %||% "")
@@ -126,39 +175,38 @@ review_dashboard_app <- function(evidence, title = NULL, reviewer = NULL) {
       answer <- item$result
       heading <- switch(answer$status, answered = "Answer", insufficient_evidence = "Insufficient evidence",
                         reviewer_error = "Reviewer unavailable", "Review result")
-      facts <- lapply(seq_len(nrow(answer$evidence)), function(i) {
-        # A numeric key crosses the browser boundary. The original source ID
-        # is displayed verbatim and never interpolated into JavaScript.
-        fact <- answer$evidence[i, , drop = FALSE]
-        id <- as.character(fact$id)
-        index <- match(id, evidence$id)
-        tags$li(tags$strong(fact$series), " ", fact$detail, " ",
-          tags$button(type = "button", class = "review-source", title = id,
-            `aria-label` = paste("Inspect source", id),
-            onclick = sprintf("Shiny.setInputValue('citation', %d, {priority:'event'})", index),
-            sprintf("Source %d", i)))
-      })
+      body <- if (NROW(answer$lines)) {
+        render_summary(answer$lines, "citation")
+      } else if (nrow(answer$evidence)) {
+        tags$ul(class = "review-facts", lapply(seq_len(nrow(answer$evidence)), function(i) {
+          fact <- answer$evidence[i, , drop = FALSE]
+          tags$li(tags$strong(fact$series), " ", fact$detail, " ", source_button(fact$id, i, "citation"))
+        }))
+      } else tags$div(class = "review-answer-text", answer$text)
       tags$div(class = "review-answer", tags$h3(heading), tags$p(class = "review-question", item$question),
-        if (length(facts)) htmltools::tagList(
-          if (identical(answer$status, "insufficient_evidence"))
-            tags$p("These records provide context. The question remains unresolved."),
-          tags$ul(class = "review-facts", facts),
-          if (answer$scope$supplied < answer$scope$records)
-            tags$p(sprintf("Question context covers %d of %d selected records.",
-                           answer$scope$supplied, answer$scope$records))
-        ) else tags$div(class = "review-answer-text", answer$text),
+        if (nrow(answer$evidence) && identical(answer$status, "insufficient_evidence"))
+          tags$p("These records provide context. The question remains unresolved."),
+        body,
+        if (nrow(answer$evidence) && answer$scope$supplied < answer$scope$records)
+          tags$p(sprintf("Question context covers %d of %d selected records.",
+                         answer$scope$supplied, answer$scope$records)),
         if (length(item$previous)) tags$details(tags$summary("Earlier questions in this context"),
           tags$ul(lapply(item$previous, function(turn) tags$li(turn$question)))))
     })
 
-    shiny::observeEvent(input$citation, {
-      idx <- input$citation
+    show_source <- function(idx, permitted_ids) {
       if (!is.numeric(idx) || length(idx) != 1L || !is.finite(idx) ||
           idx != floor(idx) || idx < 1L || idx > nrow(evidence)) return()
       id <- evidence$id[idx]
-      if (!id %in% response()$result$evidence$id || !id %in% rows()$id) return()
+      if (!id %in% permitted_ids || !id %in% rows()$id) return()
       citation(id)
       shiny::updateTabsetPanel(session, "view", "Report")
+    }
+    shiny::observeEvent(input$summary_citation, {
+      show_source(input$summary_citation, unlist(summary_lines()$ids, use.names = FALSE))
+    })
+    shiny::observeEvent(input$citation, {
+      show_source(input$citation, response()$result$evidence$id)
     })
     shiny::observeEvent(input$show_all, citation(NULL))
     output$citation_focus <- shiny::renderUI({

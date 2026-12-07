@@ -1,9 +1,11 @@
 local({
   facts <- structure(data.frame(
-    id = c("A/decision", "A/endpoints", "B/decision", "B/endpoints"),
-    series = c("A", "A", "B", "B"), stage = c("decision", "endpoints", "decision", "endpoints"),
-    candidate = "", period = "", outcome = c("review", "not attempted", "adjusted", "passed"),
-    detail = c("Needs review.", "Endpoint tests were not attempted.", "Adjusted.", "Endpoint tests passed."),
+    id = c("A/decision", "A/endpoints", "B/decision", "B/endpoints", "A/baseline/reason/1", "A/screen"),
+    series = c("A", "A", "B", "B", "A", "A"),
+    stage = c("decision", "endpoints", "decision", "endpoints", "reason", "screen"),
+    candidate = "", period = "", outcome = c("review", "not attempted", "adjusted", "passed", "flagged", "passed"),
+    detail = c("Needs review.", "Endpoint tests were not attempted.", "Adjusted.", "Endpoint tests passed.",
+               "Baseline reason: Outliers exceeded the threshold.", "Screen passed."),
     stringsAsFactors = FALSE), class = c("persephone_review_evidence", "data.frame"))
   calls <- list()
   reviewer <- function(prompt) {
@@ -16,6 +18,31 @@ local({
   expect_error(createDashboard(facts, file = tempfile()), "evidence panel")
   shiny::testServer(app, {
     session$setInputs(series = "A", decision = "", mode = "report")
+    summary_html <- output$decision_summary$html
+    expect_true(grepl("Decision summary", summary_html, fixed = TRUE))
+    expect_true(grepl("Initial triggers", summary_html, fixed = TRUE))
+    expect_true(grepl("Endpoint history", summary_html, fixed = TRUE))
+    expect_true(grepl("Inspect source A/baseline/reason/1", summary_html, fixed = TRUE))
+    expect_false(grepl("B/endpoints", summary_html, fixed = TRUE))
+    session$setInputs(summary_citation = match("A/screen", facts$id))
+    expect_null(citation())
+    session$setInputs(summary_citation = match("A/baseline/reason/1", facts$id))
+    expect_identical(citation(), "A/baseline/reason/1")
+    expect_null(output$decision_summary)
+    session$setInputs(show_all = 1L)
+    expect_null(citation())
+    expect_identical(output$decision_summary$html, summary_html)
+    session$setInputs(question = paste("What initially triggered expert review for this series,",
+                                       "and were any fallback endpoint checks attempted?"), ask = 1L)
+    expect_true(grepl("Initial triggers", output$response$html, fixed = TRUE))
+    expect_true(grepl("Endpoint history", output$response$html, fixed = TRUE))
+    expect_false(grepl("review-facts", output$response$html, fixed = TRUE))
+    session$setInputs(citation = match("A/endpoints", facts$id))
+    expect_identical(citation(), "A/endpoints")
+    session$setInputs(show_all = 2L)
+    session$setInputs(series = "B", summary_citation = match("A/endpoints", facts$id))
+    expect_null(citation())
+    session$setInputs(series = "A")
     session$setInputs(question = "What do the endpoint tests show?", ask = 1L)
     expect_identical(length(calls), 0L)
     expect_identical(response()$result$mode, "report")
@@ -56,5 +83,22 @@ local({
     expect_identical(response()$result$status, "insufficient_evidence")
     expect_true(grepl("remains unresolved", output$response$html, fixed = TRUE))
     expect_true(grepl("Inspect source", output$response$html, fixed = TRUE))
+  })
+  group <- do.call(rbind, lapply(LETTERS[1:4], function(series) {
+    one <- facts[facts$series == "A", ]
+    one$series <- series
+    one$id <- sub("^A/", paste0(series, "/"), one$id)
+    one
+  }))
+  shiny::testServer(persephone3:::review_dashboard_app(group), {
+    session$setInputs(series = LETTERS[1:4])
+    html <- output$decision_summary$html
+    expect_true(grepl('<details class="review-series-card" open=', html, fixed = TRUE))
+    for (series in LETTERS[1:4]) {
+      expect_true(grepl(paste0("<summary>", series, "</summary>"), html, fixed = TRUE))
+      expect_true(grepl(paste0("Inspect source ", series, "/endpoints"), html, fixed = TRUE))
+    }
+    session$setInputs(summary_citation = match("D/endpoints", group$id))
+    expect_identical(citation(), "D/endpoints")
   })
 })

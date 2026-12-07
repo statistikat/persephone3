@@ -32,6 +32,7 @@ reviewEvidence <- function(results) {
 
 # Strip raw engine messages, which can include data, paths or model input.
 review_reason <- function(reason) {
+  if (!length(reason)) return(character())
   messages <- c("Fit unavailable" = "The fitting engine could not produce a fit.",
     "Validation unavailable" = "Validation of this fit was unavailable.",
     "Fitting warning" = "The fitting engine reported a warning.",
@@ -114,6 +115,12 @@ review_series_evidence <- function(x, series) {
       add(paste0("screen/", test), "screen", "recorded",
           sprintf("Raw seasonality %s test p-value was %s.", test, review_number(p)))
   }
+  # A span flag can require review even when the raw screen stops before
+  # fitting. For a fitted series the same flag is recorded in baseline_reasons.
+  if (!identical(screen$decision, "fit") || is.null(audit$baseline_reasons)) {
+    span_flags <- x$reasons[grepl("^(Short|Long) history:", x$reasons)]
+    reasons(span_flags, "screen", "", "Screen flag:")
+  }
   reasons(setdiff(x$reasons, screen$reasons), "decision", "", "Decision reason:")
   baseline <- audit$baseline
   if (is.null(baseline) && is.null(selected)) baseline <- x$policy[c("method", "template", "backend")]
@@ -124,6 +131,9 @@ review_series_evidence <- function(x, series) {
   } else {
     add("baseline", "baseline", "recorded", paste("Initial specification:", base_name), base_id)
     reasons(audit$baseline_reasons, "baseline", base_id, paste0("Baseline ", base_name, ":"))
+    if (is.null(audit$baseline_reasons))
+      add("baseline/reasons-unavailable", "baseline", "unavailable",
+          "The audit has no record of the initial review triggers.", base_id)
     metrics <- if (is.null(selected)) x$diagnostics else audit$baseline_diagnostics
     if (!is.null(metrics$engine) && !identical(metrics$calendar_check, "inapplicable"))
       td(metrics$engine$td_sa_all$pvalue, "baseline", base_id, base_name)

@@ -62,7 +62,8 @@ Individual term effects also use a matched refit of the original structure.
 The default displays saved decisions. Set to \code{TRUE} to calculate the refits.}
 
 \item{reviewer}{Optional reviewer callback for \code{\link[=reviewAnswer]{reviewAnswer()}}. The evidence
-dashboard opens in report mode. Switching to reviewer mode and submitting a
+dashboard opens with a cited \code{\link[=reviewSummary]{reviewSummary()}} and the full evidence
+table for the selected series. Switching to reviewer mode and submitting a
 question sends evidence for the selected series to the configured callback.
 Each browser session keeps up to two previous questions and their cited
 source IDs for follow-ups. Changing the series or mode clears that history.}

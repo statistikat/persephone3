@@ -7,7 +7,7 @@
 \usage{
 reviewAnswer(
   evidence,
-  question,
+  question = NULL,
   reviewer = NULL,
   series = NULL,
   history = list()
@@ -18,7 +18,8 @@ reviewLLM(create_chat)
 \arguments{
 \item{evidence}{A table returned by \code{\link[=reviewEvidence]{reviewEvidence()}}.}
 
-\item{question}{One analyst question.}
+\item{question}{An analyst question. Omit it to get \code{\link[=reviewSummary]{reviewSummary()}} for
+the selected series.}
 
 \item{reviewer}{Optional function of a single prompt, for example one created
 by \code{reviewLLM()}. The function receives a question, scoped recent questions
@@ -40,23 +41,30 @@ and model explicitly. A fresh chat keeps separate requests independent.}
 }
 \value{
 \code{reviewAnswer()} returns \code{status}, \code{mode}, readable \code{text}, the
-cited \code{evidence} rows, and \code{scope} counts. A reviewer error is explicit.
+cited \code{evidence} rows, and \code{scope} counts. A summary also includes the
+displayed \code{lines} and their source IDs. A reviewer error is explicit.
 \code{reviewLLM()} returns a callback for \code{reviewAnswer()} and \code{\link[=createDashboard]{createDashboard()}}.
 }
 \description{
 Answer an analyst question using saved seasonal-adjustment evidence
 }
 \details{
-A reviewer chooses records; the package renders their original
+Without a reviewer, general questions about why a series was
+flagged and requests for its endpoint history use the complete summary. Other
+questions retrieve records relevant to their wording. To request the
+summary directly, call \code{\link[=reviewSummary]{reviewSummary()}}.
+
+A reviewer chooses records and the package renders their original
 facts and citation IDs verbatim. It cannot change a fit. The report
 option performs no model calls. Supplying a reviewer sends the scoped
 question and evidence to the chosen provider when a question is asked.
-At most 48 records and a bounded text payload enter one request; scope
+At most 48 records and a bounded text payload enter one ranked request. Scope
 counts disclose when retrieval covers only part of the selection.
 }
 \examples{
 \dontrun{
 ev <- reviewEvidence(list(passengers = perAuto(AirPassengers, calendar = "test")))
+reviewAnswer(ev, series = "passengers")
 reviewAnswer(ev, "Which quality checks need review?", series = "passengers")
 local <- reviewLLM(function() ellmer::chat_ollama(model = "your-installed-model"))
 createDashboard(ev, reviewer = local)
