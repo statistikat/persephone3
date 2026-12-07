@@ -9,6 +9,7 @@ dashboard_compare(
   y,
   title = "Series Comparison",
   file = NULL,
+  decision_refits = FALSE,
   release_replay = FALSE,
   growth_lag = 1L
 )
@@ -24,10 +25,23 @@ the current release.}
 
 \item{file}{Optional file path to save HTML output}
 
-\item{release_replay}{Enable replay for two fitted single series. Replay is
-enabled automatically when either argument is a release snapshot.}
+\item{decision_refits}{Run same-input sensitivity fits for native automatic
+X-13 models. Change a detection setting or, for a stock fit, hold the other
+terms fixed while changing a calendar choice or omitting one dated outlier.
+The tables report changes in published levels and period-on-period growth.
+Individual term effects also use a matched refit of the original structure.
+The default displays saved decisions. Set to \code{TRUE} to calculate the refits.
+Refits require two fitted objects. A replay involving a saved snapshot
+displays the archived release comparison.}
 
-\item{growth_lag}{Number of periods used to calculate growth in \code{\link[=compareReleases]{compareReleases()}}.}
+\item{release_replay}{Enable replay for two fitted single series. Replay is
+enabled automatically when either argument is a release snapshot. Supply
+the previous release as the first argument. Select a period in the chart
+or its menu to inspect the revision drivers.}
+
+\item{growth_lag}{Number of periods used to calculate growth in \code{\link[=compareReleases]{compareReleases()}}.
+Use 1 for period-on-period growth, 12 for year-on-year monthly growth
+or 4 for year-on-year quarterly growth.}
 }
 \value{
 browsable HTML UI for comparison

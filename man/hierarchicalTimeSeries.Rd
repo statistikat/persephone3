@@ -57,6 +57,14 @@ Reconstruct the hierarchy to change weights after construction.}
 \section{Active bindings}{
   \if{html}{\out{<div class="r6-active-bindings">}}
   \describe{
+    \item{\code{directHierarchy}}{Observed directly adjusted series, summation
+groups and root aggregate names for a fitted additive hierarchy.
+Nested nodes use slash-separated paths. Weighted means and
+chain-linked series require their own aggregation conventions.}
+
+    \item{\code{adjustmentMode}}{The configured fitting mode ("both", "direct" or
+"indirect"). Indirect-only hierarchies skip direct aggregate fits.}
+
     \item{\code{specification}}{Canonical specification for the direct aggregate.}
 
     \item{\code{result}}{Canonical result of the direct aggregate fit.}
@@ -100,6 +108,7 @@ standard errors are retained when supplied by the computation backend.}
     \item \href{#method-hierarchicalTimeSeries-getSeries}{\code{hierarchicalTimeSeries$getSeries()}}
     \item \href{#method-hierarchicalTimeSeries-getAdjustedDirect}{\code{hierarchicalTimeSeries$getAdjustedDirect()}}
     \item \href{#method-hierarchicalTimeSeries-getAdjustedIndirect}{\code{hierarchicalTimeSeries$getAdjustedIndirect()}}
+    \item \href{#method-hierarchicalTimeSeries-reconcile}{\code{hierarchicalTimeSeries$reconcile()}}
     \item \href{#method-hierarchicalTimeSeries-getUnchainedIndirect}{\code{hierarchicalTimeSeries$getUnchainedIndirect()}}
     \item \href{#method-hierarchicalTimeSeries-getForecastsIndirect}{\code{hierarchicalTimeSeries$getForecastsIndirect()}}
     \item \href{#method-hierarchicalTimeSeries-getComponent}{\code{hierarchicalTimeSeries$getComponent()}}
@@ -369,6 +378,38 @@ factors and the re-referencing are taken into account if they are given)
 omitted, the single aggregate of the object is returned.}
     }
     \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-hierarchicalTimeSeries-reconcile"></a>}}
+\if{latex}{\out{\hypertarget{method-hierarchicalTimeSeries-reconcile}{}}}
+\subsection{\code{hierarchicalTimeSeries$reconcile()}}{
+  Reconcile observed directly adjusted levels in an additive
+hierarchy. The least-squares adjustment minimizes the sum of squared
+changes across all series in their original units at each period,
+subject to the summation constraints and selected fixed totals.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{hierarchicalTimeSeries$reconcile(fixed = NULL)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{fixed}}{Names of aggregates to keep at their directly adjusted
+levels, or a named list of dated, published aggregate series to hold
+fixed instead. The default fixes the root totals. Use \code{character()}
+to let every series move. See \verb{$directHierarchy} for the node names.}
+    }
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Returns}{
+    A list with observed \code{direct} and \code{reconciled} level matrices,
+signed \code{movement} (reconciled minus direct), the \code{fixed} aggregates,
+\code{groups}, and \code{diagnostics} comparing residual seasonality before and
+after reconciliation. Each matrix is a dated time series. The fitted
+model objects keep their original direct and indirect estimates.
   }
 }
 

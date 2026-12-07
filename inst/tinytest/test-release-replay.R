@@ -114,6 +114,8 @@ expect_true(grepl("1960-01-15", snapshot_html, fixed = TRUE))
 expect_true(grepl("1961-01-15", snapshot_html, fixed = TRUE))
 expect_true(grepl("Growth sign reversals", snapshot_html, fixed = TRUE))
 expect_false(grepl("Comparison Summary", snapshot_html, fixed = TRUE))
+expect_false(grepl("<h2>Model decisions</h2>", snapshot_html, fixed = TRUE))
+expect_error(createDashboard(restored, current, decision_refits = TRUE), "requires two fitted series objects")
 
 partial_html <- as.character(createDashboard(archived, new))
 expect_true(grepl("Some revision drivers are unavailable.", partial_html, fixed = TRUE))

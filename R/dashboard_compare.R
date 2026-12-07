@@ -12,8 +12,20 @@
 #' @param title Main title for the comparison (default: "Series Comparison")
 #' @param file Optional file path to save HTML output
 #' @param release_replay Enable replay for two fitted single series. Replay is
-#'   enabled automatically when either argument is a release snapshot.
+#'   enabled automatically when either argument is a release snapshot. Supply
+#'   the previous release as the first argument. Select a period in the chart
+#'   or its menu to inspect the revision drivers.
 #' @param growth_lag Number of periods used to calculate growth in [compareReleases()].
+#'   Use 1 for period-on-period growth, 12 for year-on-year monthly growth
+#'   or 4 for year-on-year quarterly growth.
+#' @param decision_refits Run same-input sensitivity fits for native automatic
+#'   X-13 models. Change a detection setting or, for a stock fit, hold the other
+#'   terms fixed while changing a calendar choice or omitting one dated outlier.
+#'   The tables report changes in published levels and period-on-period growth.
+#'   Individual term effects also use a matched refit of the original structure.
+#'   The default displays saved decisions. Set to `TRUE` to calculate the refits.
+#'   Refits require two fitted objects. A replay involving a saved snapshot
+#'   displays the archived release comparison.
 #' @return browsable HTML UI for comparison
 #' @export
 #' @note This is an internal function; use `createDashboard(x, y)` instead for the public API.
@@ -25,7 +37,7 @@
 #' createDashboard(obj1, obj2)  # preferred
 #'
 dashboard_compare <- function(x, y, title = "Series Comparison", file = NULL,
-                              release_replay = FALSE, growth_lag = 1L) {
+                              decision_refits = FALSE, release_replay = FALSE, growth_lag = 1L) {
   if (!is.logical(release_replay) || length(release_replay) != 1L || is.na(release_replay)) {
     stop("'release_replay' must be TRUE or FALSE.", call. = FALSE)
   }
@@ -33,6 +45,10 @@ dashboard_compare <- function(x, y, title = "Series Comparison", file = NULL,
   y_snapshot <- inherits(y, "persephone_release")
   if (!x_snapshot) validate_dashboard_series(x)
   if (!y_snapshot) validate_dashboard_series(y)
+  if (!is.logical(decision_refits) || length(decision_refits) != 1L || is.na(decision_refits))
+    stop("decision_refits must be TRUE or FALSE.", call. = FALSE)
+  if (decision_refits && (x_snapshot || y_snapshot))
+    stop("decision_refits requires two fitted series objects.", call. = FALSE)
   # ---- required packages ----
   pkgs <- c("htmltools", "htmlwidgets", "base64enc")
   miss <- pkgs[
@@ -317,6 +333,11 @@ dashboard_compare <- function(x, y, title = "Series Comparison", file = NULL,
           .comp-grid { grid-template-columns: minmax(0, 1fr); }
           .comparison-panel { position: static; }
         }
+        .model-decisions { margin: 0 14px 14px; }
+        .decision-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 14px; }
+        .model-decisions .card { overflow-x: auto; margin-bottom: 12px; }
+        .model-decisions summary { cursor: pointer; padding: 6px 0; }
+        .decision-periods { max-height: 22rem; overflow: auto; }
       "
       ))
     ),
@@ -480,7 +501,15 @@ dashboard_compare <- function(x, y, title = "Series Comparison", file = NULL,
           )
         )
       )
-    )
+    ),
+    if (show_diagnostics) htmltools::tags$section(class = "model-decisions", htmltools::tags$h2("Model decisions"),
+      htmltools::tags$p("Calendar decisions are ordered by the AICc gap between the selected candidate and its closest alternative.",
+        if (decision_refits) "Each refit uses the same observations. Changing a detection setting allows downstream model selection to run again. Fixing an individual term retains the other interventions, calendar decisions and model orders. Growth changes are in percentage points per period." else
+          htmltools::tagList("To inspect changes to adjusted levels and growth, use ", htmltools::tags$code("decision_refits = TRUE"), ".")),
+      htmltools::tags$div(class = "decision-grid",
+        dashboard_decision_panel(x, "Series A", decision_refits),
+        dashboard_decision_panel(y, "Series B", decision_refits)),
+      card("Fitted outliers", dashboard_outlier_changes(x, y)))
   )
 
   out <- htmltools::browsable(ui)
