@@ -67,11 +67,8 @@ prepare_external_regressors <- function(ts, method, backend, td, user, context, 
   list(context = context, changes = changes)
 }
 
-# Expand calendar recipes over the requested horizons before calling rkalos.
-native_external_fit <- function(ts, spec, context, userdefined, method) {
-  if (!all(userdefined %in% userdefined_default)) stop("Unsupported native output descriptor.", call. = FALSE)
-  if (identical(spec$template, "restricted"))
-    stop("Use an estimated template to estimate external regression coefficients.", call. = FALSE)
+# Expand the same dated regression design for an original fit and its refits.
+native_external_arguments <- function(ts, spec, context, method) {
   if (!is.null(context$calendar_design)) {
     f <- frequency(ts)
     nperiods <- function(n) if (n < 0L) -n * f else n
@@ -80,8 +77,15 @@ native_external_fit <- function(ts, spec, context, userdefined, method) {
     expanded <- do.call(td_context, c(list(ts = domain, method = method), context$calendar_design))$td
     context$td <- setNames(lapply(seq_len(NCOL(expanded)), function(i) expanded[, i]), colnames(expanded))
   }
-  external <- list(td = context$td, user = context$user, td_test = context$test %||% "None",
-                   control = context$control %||% list())
+  list(td = context$td, user = context$user, td_test = context$test %||% "None",
+       control = context$control %||% list())
+}
+
+native_external_fit <- function(ts, spec, context, userdefined, method) {
+  if (!all(userdefined %in% userdefined_default)) stop("Unsupported native output descriptor.", call. = FALSE)
+  if (identical(spec$template, "restricted"))
+    stop("Use an estimated template to estimate external regression coefficients.", call. = FALSE)
+  external <- native_external_arguments(ts, spec, context, method)
   if (method == "tramoseats") {
     validate_native_tramo_spec(spec, ts)
     return(do.call(rkalos::native_tramoseats_fit, c(list(series = ts, template = spec$template,

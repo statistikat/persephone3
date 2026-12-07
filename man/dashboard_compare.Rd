@@ -4,23 +4,53 @@
 \alias{dashboard_compare}
 \title{Compare two single series dashboards}
 \usage{
-dashboard_compare(x, y, title = "Series Comparison", file = NULL)
+dashboard_compare(
+  x,
+  y,
+  title = "Series Comparison",
+  file = NULL,
+  decision_refits = FALSE,
+  release_replay = FALSE,
+  growth_lag = 1L
+)
 }
 \arguments{
-\item{x}{First hierarchical time series object}
+\item{x}{First fitted single series or release snapshot. In replay this is
+the previous release.}
 
-\item{y}{Second hierarchical time series object}
+\item{y}{Second fitted single series or release snapshot. In replay this is
+the current release.}
 
 \item{title}{Main title for the comparison (default: "Series Comparison")}
 
 \item{file}{Optional file path to save HTML output}
+
+\item{decision_refits}{Run same-input sensitivity fits for native automatic
+X-13 models. Change a detection setting or, for a stock fit, hold the other
+terms fixed while changing a calendar choice or omitting one dated outlier.
+The tables report changes in published levels and period-on-period growth.
+Individual term effects also use a matched refit of the original structure.
+The default displays saved decisions. Set to \code{TRUE} to calculate the refits.
+Refits require two fitted objects. A replay involving a saved snapshot
+displays the archived release comparison.}
+
+\item{release_replay}{Enable replay for two fitted single series. Replay is
+enabled automatically when either argument is a release snapshot. Supply
+the previous release as the first argument. Select a period in the chart
+or its menu to inspect the revision drivers.}
+
+\item{growth_lag}{Number of periods used to calculate growth in \code{\link[=compareReleases]{compareReleases()}}.
+Use 1 for period-on-period growth, 12 for year-on-year monthly growth
+or 4 for year-on-year quarterly growth.}
 }
 \value{
 browsable HTML UI for comparison
 }
 \description{
-Creates a side-by-side comparison view of two hierarchical time series,
-displaying their individual diagnostics alongside a comparison panel.
+Compares two fitted single series side by side. For successive releases of
+the same series, release replay highlights growth sign reversals and shows
+the revision drivers when you select a period in the chart. Saved release
+snapshots show the replay section.
 }
 \note{
 This is an internal function; use \code{createDashboard(x, y)} instead for the public API.

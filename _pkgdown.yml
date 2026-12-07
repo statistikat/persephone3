@@ -60,10 +60,14 @@ reference:
     contents:
       - starts_with("per")
       - releaseSnapshot
+      - backtestRefresh
   - title: "Dashboard"
     contents:
       - starts_with("dashboard")
       - createDashboard
+      - reviewEvidence
+      - reviewAnswer
+      - reviewSummary
   - title: "Diagnostic & Utilities"
     contents:
       - backend_capabilities

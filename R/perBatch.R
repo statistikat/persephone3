@@ -198,14 +198,86 @@ multipleTimeSeries <- R6::R6Class(
       }
       invisible(NULL)
     },
-    #' @description run the model
-    #' @param verbose if `FALSE` (the default), the results of the run will
-    #'   be returned invisibly
-    #' @examples perX13(AirPassengers)$run()
-    run = function(verbose = FALSE) {
-      invisible(lapply(self$components, function(component) {
-        component$run(verbose = verbose)
-      }))
+    #' @description Fit the batch and record the outcome for each component.
+    #' @param verbose Passed to each component's scalar run where applicable.
+    #' @param resume If TRUE, reuse successful, current single-series fits from
+    #'   the previous run. A changed or replaced component is fitted again.
+    #' @param stop_on_error If TRUE, raise an error after all components have
+    #'   been attempted. With FALSE, failed slots in the returned list are NULL.
+    #' @return A named list of ordinary component outputs, invisibly. See
+    #'   `$outcomes` for component-level status and error messages.
+    run = function(verbose = FALSE, resume = FALSE, stop_on_error = TRUE) {
+      nodes <- self$components
+      ids <- names(nodes)
+      if (anyDuplicated(ids)) stop("Batch component names must be distinct.", call. = FALSE)
+      if (!is.logical(resume) || length(resume) != 1L || is.na(resume) ||
+          !is.logical(stop_on_error) || length(stop_on_error) != 1L || is.na(stop_on_error))
+        stop("resume and stop_on_error must be TRUE or FALSE.", call. = FALSE)
+      stock_single <- vapply(nodes, function(node) {
+        class(node)[1L] %in% c("x13Single", "tramoseatsSingle")
+      }, logical(1))
+      previous <- private$completed
+      private$completed <- list()
+      private$batch_outcomes <- data.frame(component = ids, status = rep("pending", length(ids)),
+        error = rep("", length(ids)), reused = rep(FALSE, length(ids)), stringsAsFactors = FALSE)
+      outputs <- plans <- stats::setNames(vector("list", length(nodes)), ids)
+      on.exit({
+        pending <- private$batch_outcomes$status == "pending"
+        private$batch_outcomes$status[pending] <- "interrupted"
+        private$batch_outcomes$error[pending] <- "Batch stopped before the result was collected."
+      })
+      store <- function(i, output, reused = FALSE) {
+        force(output)
+        batch_check_fitted(nodes[[i]], ids[i])
+        private$batch_outcomes$reused[i] <- reused
+        outputs[i] <<- list(output)
+        private$batch_outcomes$status[i] <- "success"
+        if (stock_single[i]) private$completed[[ids[i]]] <- nodes[[i]]
+      }
+      failed <- function(i, message) {
+        private$batch_outcomes$status[i] <- "error"
+        private$batch_outcomes$error[i] <- message
+      }
+      # Older rkalos installations keep their scalar path.
+      available <- "fit_batch" %in% getNamespaceExports("rkalos")
+      for (i in seq_along(nodes)) {
+        node <- nodes[[i]]
+        tryCatch({
+          if (resume && stock_single[i] &&
+              identical(previous[[ids[i]]], node) && !node$is_stale && !is.null(node$output)) {
+            store(i, node$output, reused = TRUE)
+            next
+          }
+          if (available && stock_single[i] &&
+              is.function(node$prepareBatchFit))
+            plans[i] <- list(node$prepareBatchFit())
+          if (is.null(plans[[i]])) {
+            if (identical(class(node)[1L], "multipleTimeSeries") && "resume" %in% names(formals(node$run))) {
+              store(i, node$run(verbose = verbose, resume = resume))
+            } else {
+              store(i, node$run(verbose = verbose))
+            }
+          }
+        }, error = function(e) failed(i, conditionMessage(e)))
+      }
+      queued <- which(!vapply(plans, is.null, logical(1)))
+      if (length(queued)) {
+        fits <- tryCatch(getExportedValue("rkalos", "fit_batch")(
+          lapply(plans[queued], "[[", "request")), error = identity)
+        for (j in seq_along(queued)) {
+          i <- queued[j]
+          tryCatch({
+            if (inherits(fits, "error")) stop(fits)
+            if (!is.null(fits[[j]]$error)) stop(fits[[j]]$error, call. = FALSE)
+            store(i, plans[[i]]$accept(fits[[j]]$value))
+          }, error = function(e) failed(i, conditionMessage(e)))
+        }
+      }
+      errors <- private$batch_outcomes$status == "error"
+      if (stop_on_error && any(errors))
+        stop(paste(ids[errors], private$batch_outcomes$error[errors], sep = ": ", collapse = "\n"),
+             call. = FALSE)
+      invisible(outputs)
     },
     #' @field components the series of the multiple time series
     components = NULL,
@@ -281,6 +353,8 @@ multipleTimeSeries <- R6::R6Class(
   ),
   # ---- Active Bindings ----
   active = list(
+    #' @field outcomes Component names, status, error messages and reuse indicators for the latest run.
+    outcomes = function() private$batch_outcomes,
     #' @field specification Canonical specifications of the component series.
     specification = function() lapply(self$components, function(x) x$specification),
     #' @field result Canonical results of the component series.
@@ -306,9 +380,12 @@ multipleTimeSeries <- R6::R6Class(
   ),
   # ---- Private Methods ----
   private = list(
+    batch_outcomes = NULL,
+    completed = list(),
     deep_clone = function(name, value) {
       # R6's default deep clone does not descend into lists of R6 objects.
       if (name == "components") return(lapply(value, function(x) x$clone(deep = TRUE)))
+      if (name == "completed") return(list())
       if (inherits(value, "R6")) return(value$clone(deep = TRUE))
       value
     },
@@ -348,6 +425,35 @@ multipleTimeSeries <- R6::R6Class(
     } #,
   )
 )
+
+# Inspect the fits that this node's run method actually requires. In grouped
+# hierarchies the aggregate fits live alongside the leaf fits in components.
+batch_check_fitted <- function(node, path) {
+  check_result <- function(result, name) {
+    code <- result$status$code
+    if (!identical(code, "success"))
+      stop(name, " returned seasonal adjustment status ", code %||% "unknown", ".", call. = FALSE)
+  }
+  if (inherits(node, "persephoneSingle")) {
+    check_result(node$result, path)
+  } else if (identical(class(node)[1L], "hierarchicalTimeSeries")) {
+    mode <- node$adjustmentMode
+    # Old serialized objects predate the public fitting-mode accessor.
+    if (is.null(mode)) mode <- environment(node$run)$private$adjustment
+    indirect_only <- identical(mode, "indirect")
+    if (is.null(node$groups)) {
+      if (!indirect_only) check_result(node$result, path)
+      for (name in names(node$components))
+        batch_check_fitted(node$components[[name]], paste(path, name, sep = "/"))
+    } else {
+      results <- node$result
+      required <- names(results)
+      if (indirect_only) required <- setdiff(required, node$getSeries(aggregates = TRUE))
+      for (name in required) check_result(results[[name]], paste(path, name, sep = "/"))
+    }
+  }
+  invisible(NULL)
+}
 
 #' Define a multiple time series
 #'

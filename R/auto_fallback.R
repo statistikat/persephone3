@@ -99,7 +99,15 @@ auto_select_fallback <- function(x, baseline, reference_log = FALSE, country = N
     offsets <- if (!length(full$reasons) && !is.null(full$adjusted)) NULL else integer()
     endpoints <- auto_fallback_endpoints(x, full$adjusted, evaluate, offsets, country_td = national)
     accepted <- nrow(endpoints) == 2L && all(endpoints$accepted)
-    if (national) spec$td_retained <- full$td_retained
+    if (national) {
+      spec$td_retained <- full$td_retained
+      spec$aicc_gain <- full$fit$output$external_td_selection$aicc_gain
+    }
+    # Keep measured evidence from the attempted model even if the caller
+    # receives the original fit. Never substitute the baseline's inventory.
+    spec$full_status <- if (is.null(full$adjusted)) "unavailable" else if (length(full$reasons)) "failed" else "passed"
+    if (identical(full$diagnostics$outlier_status, "available"))
+      spec$outliers <- as.data.frame(full$diagnostics$outliers)[c("type", "date", "recentout")]
     attempts[[key]] <- c(spec, list(reasons = full$reasons, endpoints = endpoints, accepted = accepted,
                                     residual_td_p = full$diagnostics$engine$td_sa_all$pvalue %||% NA_real_))
     if (accepted) return(list(selected = key, candidate = full, attempts = attempts))

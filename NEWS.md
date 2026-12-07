@@ -1,5 +1,31 @@
 # persephone3 (development version)
 
+* The review dashboard opens with a short, cited summary for each selected
+  series. `reviewSummary()` reports the recorded initial triggers and the
+  endpoint history for every fallback candidate, including each dated cutoff.
+
+* `reviewEvidence()` builds citable records from named `perAuto()` results.
+  Open them with `createDashboard()` or ask a question with `reviewAnswer()`.
+  An optional `reviewLLM()` callback selects supporting records for an
+  answer. Each figure, decision and date comes from the saved evidence.
+
+* `perBatch()$run()` schedules independent native fits together. Inspect
+  `$outcomes` for the status of each series and use `$run(resume = TRUE)`
+  to retry outstanding fits and reuse current successes.
+
+* The comparison dashboard shows the AICc margins for calendar decisions
+  and dated outlier changes. Use `decision_refits = TRUE` to see how
+  changing an individual decision affects adjusted levels and growth.
+
+* `backtestRefresh()` compares full native X-13 reselection with
+  re-estimation of a fixed model structure. It scores revisions and residual
+  seasonality across releases. Archived published estimates can also supply
+  empirical ranges for first-estimate growth revisions.
+
+* `perHts()$reconcile()` reconciles additive directly adjusted series in
+  their original units. It can hold selected published totals fixed and
+  returns the movement and residual seasonality diagnostics for each series.
+
 * `perAuto(x, calendar = "test", country = "CZ")` can retry a quarterly
   RSA5c fit with national trading-day regressors when residual trading-day
   effects are its only full-sample flag. AICc must retain the national block
@@ -23,6 +49,10 @@
 * `releaseSnapshot()` captures a dated fit for later review. `compareReleases()`
   aligns two releases, flags growth sign reversals, compares fitted models and
   reports a revision bridge for new observations, revised history and settings.
+  Use `createDashboard(previous, current, release_replay = TRUE)` to review
+  these results in the comparison dashboard. Saved snapshots open in replay mode.
+  The growth revision chart highlights sign reversals and shows the drivers
+  for the selected period.
 
 * rkalos 0.1.0.9059 estimates supplied coefficients with its native Kalos
   RegARIMA likelihood. Native X-13 and TRAMO-SEATS accept dated regressors through

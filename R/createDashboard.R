@@ -2,16 +2,26 @@
 #'
 #' Creates a diagnostic dashboard for time series objects. For single series
 #' objects, returns an HTML dashboard. For hierarchical time series, launches
-#' an interactive Shiny application. Can also compare two single series objects.
+#' an interactive Shiny application. Two fitted series can be compared side
+#' by side or as successive releases. A panel from [reviewEvidence()] opens
+#' a cited summary of its [perAuto()] decisions.
 #'
-#' @param x A time series object (single series or hierarchical), for display
-#' @param y Second time series object (optional, for comparison of two single series)
+#' @param x A time series object, a release snapshot from [releaseSnapshot()],
+#'   or a panel produced by [reviewEvidence()].
+#' @param y Optional second fitted series or release snapshot for comparison.
 #' @param title Main title for the dashboard (default depends on object type)
-#' @param file Optional file path to save HTML output (single series only)
-#' @param launch.browser Open the batch/hierarchy dashboard in a browser.
+#' @param file Optional file path to save a single-series or comparison dashboard as HTML.
+#' @param launch.browser Open the interactive dashboard in a browser.
 #' @param startup.timeout Maximum seconds to wait for the Shiny server to start.
 #' @param ... Additional arguments passed to specific methods
-#' @return For single series: browsable HTML UI. For batch/hierarchical objects:
+#' @param reviewer Optional reviewer callback for [reviewAnswer()]. The evidence
+#'   dashboard opens with a cited [reviewSummary()] and the full evidence
+#'   table for the selected series. Switching to reviewer mode and submitting a
+#'   question sends evidence for the selected series to the configured callback.
+#'   Each browser session keeps up to two previous questions and their cited
+#'   source IDs for follow-ups. Changing the series or mode clears that history.
+#' @inheritParams dashboard_compare
+#' @return For single series: browsable HTML UI. For batches, hierarchies and review panels:
 #'   an invisible `callr` process, with its local URL in `attr(process, "url")`.
 #'   Call `process$kill()` to stop the app.
 #' @export
@@ -27,21 +37,44 @@
 #' obj2 <- perX13(AirPassengers, "rsa1")
 #' obj2$run()
 #' createDashboard(obj1, obj2, title = "rsa3 vs rsa1")
+#' # Include period-by-period impacts from native automatic model decisions.
+#' createDashboard(obj1, obj2, decision_refits = TRUE)
+#'
+#' # Compare successive releases of the same series
+#' previous <- perX13(window(AirPassengers, end = c(1959, 12)), "rsa0", backend = "native")
+#' previous$run()
+#' current <- perX13(AirPassengers, "rsa0", backend = "native")
+#' current$run()
+#' createDashboard(previous, current, release_replay = TRUE)
 #'
 #' # For hierarchical series - launches Shiny app
 #' # createDashboard(hts_object)
+#'
+#' \dontrun{
+#' panel <- reviewEvidence(list(passengers = perAuto(AirPassengers)))
+#' createDashboard(panel)
+#' }
 createDashboard <- function(x, y = NULL, title = NULL, file = NULL,
-                            launch.browser = TRUE, startup.timeout = 30, ...) {
+                            launch.browser = TRUE, startup.timeout = 30, ..., decision_refits = FALSE,
+                            reviewer = NULL, release_replay = FALSE, growth_lag = 1L) {
+  if (inherits(x, "persephone_review_evidence")) {
+    if (!is.null(y) || !is.null(file))
+      stop("A review dashboard takes one evidence panel and opens an interactive app.", call. = FALSE)
+    if (!is.null(reviewer) && !is.function(reviewer))
+      stop("reviewer must be a function or NULL.", call. = FALSE)
+    return(launch_dashboard(x, title, launch.browser, startup.timeout, reviewer))
+  }
   # Check if comparing two series
   if (!is.null(y)) {
-    # Comparison mode: two single series objects
-    if (!(inherits(x, "x13Single") || inherits(x, "tramoseatsSingle"))) {
-      stop("First object must be x13Single or tramoseatsSingle for comparison")
+    classes <- c("x13Single", "tramoseatsSingle", "persephone_release")
+    if (!inherits(x, classes)) {
+      stop("First object must be x13Single, tramoseatsSingle or a release snapshot for comparison")
     }
-    if (!(inherits(y, "x13Single") || inherits(y, "tramoseatsSingle"))) {
-      stop("Second object must be x13Single or tramoseatsSingle for comparison")
+    if (!inherits(y, classes)) {
+      stop("Second object must be x13Single, tramoseatsSingle or a release snapshot for comparison")
     }
-    return(createDashboard_compare(x, y, title = title, file = file, ...))
+    return(createDashboard_compare(x, y, title = title, file = file, ..., decision_refits = decision_refits,
+                                   release_replay = release_replay, growth_lag = growth_lag))
   }
 
   # Single object mode
@@ -58,7 +91,7 @@ createDashboard <- function(x, y = NULL, title = NULL, file = NULL,
     stop(
       "Unsupported object class: ",
       class(x)[1],
-      ". Supported classes: x13Single, tramoseatsSingle, multipleTimeSeries, hierarchicalTimeSeries"
+      ". Supported classes: x13Single, tramoseatsSingle, multipleTimeSeries, hierarchicalTimeSeries, persephone_review_evidence"
     )
   }
 }
@@ -77,6 +110,10 @@ createDashboard_single <- function(
 #' @describeIn createDashboard Internal helper for hierarchical time series dashboards
 createDashboard_hts <- function(x, title = NULL, file = NULL,
                                 launch.browser = TRUE, startup.timeout = 30, ...) {
+  launch_dashboard(x, title, launch.browser, startup.timeout)
+}
+
+launch_dashboard <- function(x, title, launch.browser, startup.timeout, reviewer = NULL) {
   if (!is.logical(launch.browser) || length(launch.browser) != 1L ||
       is.na(launch.browser)) {
     stop("launch.browser must be TRUE or FALSE", call. = FALSE)
@@ -95,19 +132,23 @@ createDashboard_hts <- function(x, title = NULL, file = NULL,
   port <- httpuv::randomPort()
   shiny_url <- paste0("http://127.0.0.1:", port)
   p <- callr::r_bg(
-    function(app_dir, obj, pkg_dir, source_package, port, title) {
+    function(app_dir, obj, pkg_dir, source_package, port, title, reviewer) {
       if (source_package) {
         suppressPackageStartupMessages(devtools::load_all(pkg_dir))
       } else {
         loadNamespace("persephone3", lib.loc = dirname(pkg_dir))
       }
-      options(persephone.dashboard.object = obj,
-              persephone.dashboard.title = title)
-      shiny::runApp(app_dir, host = "127.0.0.1", port = port,
+      if (inherits(obj, "persephone_review_evidence")) {
+        app <- utils::getFromNamespace("review_dashboard_app", "persephone3")(obj, title, reviewer)
+      } else {
+        options(persephone.dashboard.object = obj, persephone.dashboard.title = title)
+        app <- app_dir
+      }
+      shiny::runApp(app, host = "127.0.0.1", port = port,
                     launch.browser = FALSE)
     },
     args = list(app_dir = app_dir, obj = x, pkg_dir = pkg_dir,
-                source_package = source_package, port = port, title = title),
+                source_package = source_package, port = port, title = title, reviewer = reviewer),
     libpath = .libPaths(),
     supervise = TRUE
   )
@@ -166,8 +207,12 @@ createDashboard_compare <- function(
   y,
   title = "Series Comparison",
   file = NULL,
-  ...
+  ...,
+  decision_refits = FALSE,
+  release_replay = FALSE,
+  growth_lag = 1L
 ) {
   if (is.null(title)) title <- "Series Comparison"
-  dashboard_compare(x, y, file = file, title = title)
+  dashboard_compare(x, y, file = file, title = title, decision_refits = decision_refits,
+                    release_replay = release_replay, growth_lag = growth_lag)
 }

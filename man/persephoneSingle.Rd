@@ -18,6 +18,7 @@ a \code{summary()} method that prints a report of the model run, see
   \itemize{
     \item \href{#method-persephoneSingle-initialize}{\code{persephoneSingle$new()}}
     \item \href{#method-persephoneSingle-run}{\code{persephoneSingle$run()}}
+    \item \href{#method-persephoneSingle-prepareBatchFit}{\code{persephoneSingle$prepareBatchFit()}}
     \item \href{#method-persephoneSingle-summary}{\code{persephoneSingle$summary()}}
     \item \href{#method-persephoneSingle-clone}{\code{persephoneSingle$clone()}}
   }
@@ -119,6 +120,19 @@ explicit selection, Java optional).}
     \describe{
       \item{\code{verbose}}{wether to display outputs after the run}
     }
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-persephoneSingle-prepareBatchFit"></a>}}
+\if{latex}{\out{\hypertarget{method-persephoneSingle-prepareBatchFit}{}}}
+\subsection{\code{persephoneSingle$prepareBatchFit()}}{
+  Prepare this object's native request for a batch. Returns
+NULL for a route requiring its own model-selection workflow.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{persephoneSingle$prepareBatchFit()}
     \if{html}{\out{</div>}}
   }
 }

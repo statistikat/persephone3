@@ -71,22 +71,40 @@ persephoneSingle <- R6::R6Class(
                                spec = private$params_internal,
                                context = private$context_internal,
                                userdefined = private$userdefined)
-      if (self$backend == "rjd3") output <- check_td_output(output, private$td_requested_internal)
-      normalized <- normalize_backend_result(output, self$method, self$backend,
-                                              self$specification, private$ts_internal)
-      private$output_internal <- output
-      private$result_internal <- normalized
-      private$fit_signature <- private$current_signature()
-      if (!verbose)
-        invisible(output)
-      else
-        output
+      output <- private$store_fit(output)
+      if (verbose) output else invisible(output)
+    },
+    #' @description Prepare this object's native request for a batch. Returns
+    #'   NULL for a route requiring its own model-selection workflow.
+    prepareBatchFit = function() {
+      if (!identical(self$backend, "native") || !is.null(private$context_internal) ||
+          !inherits(private$params_internal, c("persephone_native_estimated_spec",
+            "persephone_native_auto_spec", "persephone_native_tramo_spec"))) return(NULL)
+      plan <- private$runFun(ts = private$ts_internal, spec = private$params_internal,
+        context = NULL, userdefined = private$userdefined, batch = TRUE)
+      signature <- private$current_signature()
+      list(request = plan$request, accept = function(raw) {
+        if (!identical(signature, private$current_signature()))
+          stop("Series or specification changed while the fit was running.", call. = FALSE)
+        private$store_fit(plan$finish(raw))
+      })
     },
     #' @description print a summary of the model run,
     #'   see [summary.persephone()]
     #' @return `self`, invisibly
     summary = function() {
       summary.persephone(self)
+    }
+  ),
+  private = list(
+    store_fit = function(output) {
+      if (self$backend == "rjd3") output <- check_td_output(output, private$td_requested_internal)
+      normalized <- normalize_backend_result(output, self$method, self$backend,
+                                              self$specification, private$ts_internal)
+      private$output_internal <- output
+      private$result_internal <- normalized
+      private$fit_signature <- private$current_signature()
+      invisible(output)
     }
   )
 )

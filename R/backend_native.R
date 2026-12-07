@@ -580,7 +580,14 @@ backend_native_auto_request <- function(spec, ts) {
        sigma_stated = sigma_stated)
 }
 
-backend_native_fit <- function(ts, spec, context, userdefined) {
+# The batch scheduler receives the same validated arguments as the scalar
+# entry; its caller applies the same status/fingerprint checks after fitting.
+native_submit_fit <- function(method, args, scalar, finish, batch) {
+  if (batch) return(list(request = c(list(method = method), args), finish = finish))
+  finish(do.call(scalar, args))
+}
+
+backend_native_fit <- function(ts, spec, context, userdefined, batch = FALSE) {
   if (!is.null(context)) {
     backend_native_refusal("seasonal-adjustment fitting", "x13", "context",
       "use td or user to supply dated regressors to an estimated native template; ")
@@ -598,14 +605,16 @@ backend_native_fit <- function(ts, spec, context, userdefined) {
   }
   if (inherits(spec, "persephone_native_estimated_spec")) {
     backend_validate_native_spec(spec, "x13", ts)
-    fit <- rkalos::native_x13_estimated_fit(ts, spec$template)
-    if (!identical(fit$status, "available")) stop("Stock estimated X-13 fit: ", fit$status, call. = FALSE)
-    attr(fit, "persephone_request_fingerprint") <- native_text_fingerprint(
-      paste(c("x13", spec$template, stats::start(ts), spec$forecast, spec$backcast), collapse = "/"))
-    return(fit)
+    args <- list(series = ts, template = spec$template)
+    return(native_submit_fit("x13_estimated", args, rkalos::native_x13_estimated_fit, function(fit) {
+      if (!identical(fit$status, "available")) stop("Stock estimated X-13 fit: ", fit$status, call. = FALSE)
+      attr(fit, "persephone_request_fingerprint") <- native_text_fingerprint(
+        paste(c("x13", spec$template, stats::start(ts), spec$forecast, spec$backcast), collapse = "/"))
+      fit
+    }, batch))
   }
   if (inherits(spec, "persephone_native_auto_spec")) {
-    return(backend_native_auto_fit(ts, spec))
+    return(backend_native_auto_fit(ts, spec, batch))
   }
   if (!inherits(spec, "persephone_native_spec")) {
     backend_native_refusal("seasonal-adjustment fitting", "x13", "specification",
@@ -630,17 +639,18 @@ backend_native_fit <- function(ts, spec, context, userdefined) {
 # echo is verbatim (pinned fail-closed matrix): outside the envelope the core
 # refuses with an explicit unsupported:/failed: status and we stop with it --
 # NEVER a fallback to the restricted fit and never a Java call.
-backend_native_auto_fit <- function(ts, spec) {
+backend_native_auto_fit <- function(ts, spec, batch = FALSE) {
   built <- backend_native_auto_request(spec, ts)
-  fit <- do.call(rkalos::native_x13_fit_automatic, built$args)
-  if (!identical(fit$status, "available")) {
-    stop(sprintf(paste0("The native automatic fit refused the request with the verbatim core status: %s ",
-                        "(request fingerprint %s). No Java fallback was used. ",
-                        "Select backend = \"rjd3\" to use the reference implementation."),
-                 fit$status, built$fingerprint), call. = FALSE)
-  }
-  attr(fit, "persephone_request_fingerprint") <- built$fingerprint
-  fit
+  native_submit_fit("x13_automatic", built$args, rkalos::native_x13_fit_automatic, function(fit) {
+    if (!identical(fit$status, "available")) {
+      stop(sprintf(paste0("The native automatic fit refused the request with the verbatim core status: %s ",
+                          "(request fingerprint %s). No Java fallback was used. ",
+                          "Select backend = \"rjd3\" to use the reference implementation."),
+                   fit$status, built$fingerprint), call. = FALSE)
+    }
+    attr(fit, "persephone_request_fingerprint") <- built$fingerprint
+    fit
+  }, batch)
 }
 
 native_x13_components <- function(fit, spec) {
