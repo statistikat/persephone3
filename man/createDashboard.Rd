@@ -15,7 +15,8 @@ createDashboard(
   launch.browser = TRUE,
   startup.timeout = 30,
   ...,
-  decision_refits = FALSE
+  decision_refits = FALSE,
+  reviewer = NULL
 )
 
 createDashboard_single(x, title = "Series Diagnostics", file = NULL, ...)
@@ -39,7 +40,7 @@ createDashboard_compare(
 )
 }
 \arguments{
-\item{x}{A time series object (single series or hierarchical), for display}
+\item{x}{A time series object for display, or a panel produced by \code{\link[=reviewEvidence]{reviewEvidence()}}.}
 
 \item{y}{Second time series object (optional, for comparison of two single series)}
 
@@ -47,7 +48,7 @@ createDashboard_compare(
 
 \item{file}{Optional file path to save HTML output (single series only)}
 
-\item{launch.browser}{Open the batch/hierarchy dashboard in a browser.}
+\item{launch.browser}{Open the interactive dashboard in a browser.}
 
 \item{startup.timeout}{Maximum seconds to wait for the Shiny server to start.}
 
@@ -59,16 +60,23 @@ terms fixed while changing a calendar choice or omitting one dated outlier.
 The tables report changes in published levels and period-on-period growth.
 Individual term effects also use a matched refit of the original structure.
 The default displays saved decisions. Set to \code{TRUE} to calculate the refits.}
+
+\item{reviewer}{Optional reviewer callback for \code{\link[=reviewAnswer]{reviewAnswer()}}. The evidence
+dashboard opens in report mode. Switching to reviewer mode and submitting a
+question sends evidence for the selected series to the configured callback.
+Each browser session keeps up to two previous questions and their cited
+source IDs for follow-ups. Changing the series or mode clears that history.}
 }
 \value{
-For single series: browsable HTML UI. For batch/hierarchical objects:
+For single series: browsable HTML UI. For batches, hierarchies and review panels:
 an invisible \code{callr} process, with its local URL in \code{attr(process, "url")}.
 Call \code{process$kill()} to stop the app.
 }
 \description{
 Creates a diagnostic dashboard for time series objects. For single series
 objects, returns an HTML dashboard. For hierarchical time series, launches
-an interactive Shiny application. Can also compare two single series objects.
+an interactive Shiny application. Can also compare two single series objects
+and review saved \code{\link[=perAuto]{perAuto()}} evidence from a panel of series.
 }
 \section{Functions}{
 \itemize{
@@ -96,4 +104,9 @@ createDashboard(obj1, obj2, decision_refits = TRUE)
 
 # For hierarchical series - launches Shiny app
 # createDashboard(hts_object)
+
+\dontrun{
+panel <- reviewEvidence(list(passengers = perAuto(AirPassengers)))
+createDashboard(panel)
+}
 }

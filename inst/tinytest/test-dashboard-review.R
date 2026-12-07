@@ -1,0 +1,60 @@
+local({
+  facts <- structure(data.frame(
+    id = c("A/decision", "A/endpoints", "B/decision", "B/endpoints"),
+    series = c("A", "A", "B", "B"), stage = c("decision", "endpoints", "decision", "endpoints"),
+    candidate = "", period = "", outcome = c("review", "not attempted", "adjusted", "passed"),
+    detail = c("Needs review.", "Endpoint tests were not attempted.", "Adjusted.", "Endpoint tests passed."),
+    stringsAsFactors = FALSE), class = c("persephone_review_evidence", "data.frame"))
+  calls <- list()
+  reviewer <- function(prompt) {
+    calls[[length(calls) + 1L]] <<- prompt
+    if (grepl("partial evidence example", prompt, fixed = TRUE))
+      list(status = "insufficient_evidence", rows = 1L) else list(status = "answered", rows = 1L)
+  }
+  app <- persephone3:::review_dashboard_app(facts, "Analyst <test>", reviewer)
+  expect_error(createDashboard(facts, reviewer = 42), "function or NULL")
+  expect_error(createDashboard(facts, file = tempfile()), "evidence panel")
+  shiny::testServer(app, {
+    session$setInputs(series = "A", decision = "", mode = "report")
+    session$setInputs(question = "What do the endpoint tests show?", ask = 1L)
+    expect_identical(length(calls), 0L)
+    expect_identical(response()$result$mode, "report")
+    expect_true(all(response()$result$evidence$series == "A"))
+    session$setInputs(mode = "reviewer", series = c("A", "B"))
+    expect_null(response())
+    expect_identical(history(), list())
+    for (i in 1:3)
+      session$setInputs(question = paste("Which endpoint tests were recorded?", i), ask = i + 1L)
+    expect_identical(length(calls), 3L)
+    expect_identical(length(history()), 2L)
+    expect_true(all(vapply(history(), function(turn) length(turn$ids) == 1L, logical(1))))
+    id <- response()$result$evidence$id[1L]
+    session$setInputs(citation = match(id, facts$id))
+    expect_identical(citation(), id)
+    expect_true(grepl(id, output$citation_focus$html, fixed = TRUE))
+    session$setInputs(show_all = 1L)
+    expect_null(citation())
+    session$setInputs(series = "B")
+    expect_identical(history(), list())
+    expect_null(response())
+    session$setInputs(citation = 2L)
+    expect_null(citation())
+    session$setInputs(ask = 5L, question = strrep("x", 2001))
+    expect_identical(length(calls), 3L)
+    expect_true(grepl("2,000", output$response$html, fixed = TRUE))
+    session$setInputs(question = "Why did these endpoints pass?", ask = 6L)
+    expect_identical(length(calls), 4L)
+    expect_identical(response()$result$evidence$series, "B")
+    session$setInputs(reset = 1L)
+    expect_null(response())
+    expect_identical(history(), list())
+    session$setInputs(series = character(), ask = 7L, question = "Which endpoint?")
+    expect_identical(length(calls), 4L)
+    expect_true(grepl("Select at least one series", output$response$html, fixed = TRUE))
+    session$setInputs(series = "B")
+    session$setInputs(question = "Endpoint partial evidence example?", ask = 8L)
+    expect_identical(response()$result$status, "insufficient_evidence")
+    expect_true(grepl("remains unresolved", output$response$html, fixed = TRUE))
+    expect_true(grepl("Inspect source", output$response$html, fixed = TRUE))
+  })
+})

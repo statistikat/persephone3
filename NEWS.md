@@ -1,5 +1,10 @@
 # persephone3 (development version)
 
+* `reviewEvidence()` builds citable records from named `perAuto()` results.
+  Open them with `createDashboard()` or ask a question with `reviewAnswer()`.
+  An optional `reviewLLM()` callback selects supporting records for an
+  answer. Each figure, decision and date comes from the saved evidence.
+
 * `perBatch()$run()` schedules independent native fits together. Inspect
   `$outcomes` for the status of each series and use `$run(resume = TRUE)`
   to retry outstanding fits and reuse current successes.
