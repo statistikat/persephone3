@@ -58,7 +58,7 @@ Suggests:
     tinytest,
     bookdown
 Remotes:
-    github::statistikat/rkalos@dfd7f385775f5d3cabcd54a48b2c74c57eaa6b9a
+    github::statistikat/rkalos@2c541b1fbbdf8d36e34a260a37b5b10691735b38
 Roxygen: list(markdown = TRUE)
 VignetteBuilder: knitr
 Config/roxygen2/version: 8.1.1
