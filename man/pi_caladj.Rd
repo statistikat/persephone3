@@ -17,6 +17,7 @@ steam and air conditioning supply for the EU-28 countries and EU-28 and EA-19
 (Euro Area) aggregates.
 }
 \references{
-Extracted on	03.09.19 from \url{https://ec.europa.eu/eurostat/web/short-term-business-statistics/data/database}
+Eurostat, \href{https://ec.europa.eu/eurostat/databrowser/view/STS_INPR_M/default/table}{Production in industry - monthly data},
+extracted 3 September 2019.
 }
 \keyword{datasets}

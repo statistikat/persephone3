@@ -8,104 +8,146 @@ output: github_document
 # persephone3
 
 [![R-CMD-check](https://github.com/statistikat/persephone3/workflows/R-CMD-check/badge.svg)](https://github.com/statistikat/persephone3/actions)
-[![](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://www.tidyverse.org/lifecycle/#experimental)
+[![](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 [![](https://img.shields.io/github/languages/code-size/statistikat/persephone3.svg)](https://github.com/statistikat/persephone3)
 [![](https://img.shields.io/github/last-commit/statistikat/persephone3.svg)](https://github.com/statistikat/persephone3/commits/master)
 [![R test coverage workflow](https://github.com/statistikat/persephone3/actions/workflows/test-coverage.yaml/badge.svg?branch=master)](https://github.com/statistikat/persephone3/actions/workflows/test-coverage.yaml?query=branch%3Amaster)
 
 
-Object oriented seasonal adjustment with two engines: the default backend is
-the compiled native engine provided by `rkalos` (no Java required); the reference backend built on the
-[rjdverse](https://github.com/rjdverse/) packages `rjd3x13` and `rjd3tramoseats` (java library
-[JDemetra+](https://jdemetra-new-documentation.netlify.app/)) remains fully supported through explicit
-`backend = "rjd3"`. The package focuses on batch processing, hierarchical time series and analytic charts.
-
-As of 2026-11-25 (item 27, decision 397cfe8) `native` is the default backend: objects constructed
-without a `backend` argument run without Java. Every fit records its engine, so objects created before
-the cutover keep their recorded `rjd3` engine.
+Persephone3 fits, compares and reviews seasonal adjustments for individual
+time series, batches and hierarchies. By default, `perX13()` and `perTramo()`
+use the compiled Kalos engine through `rkalos`. Each fitted object records its
+backend. Choose `backend = "rjd3"` to fit with the JDemetra+ reference engine.
 
 ## Installation
 
-The following commands install `persephone3`; the default native backend needs no Java.
-The [rjdverse](https://github.com/rjdverse/) packages that talk with the java interface are optional
-and only needed for the reference backend (`backend = "rjd3"`).
+The release-review features documented here are on the `rkalos_backend`
+branch. The native backend requires LP64 OpenBLAS with CBLAS and LAPACKE.
+Once the library and its development headers are installed, the following
+command installs Persephone3 and its pinned rkalos dependency.
 
-``` r
-# install the package from GitHub
-remotes::install_github("statistikat/persephone3")
-
-# optional, only for the reference backend backend = "rjd3" (all on CRAN)
-install.packages(c("rjd3toolkit", "rjd3x13", "rjd3tramoseats"))
+```r
+remotes::install_github("statistikat/persephone3", ref = "rkalos_backend")
 ```
 
-## Usage
+The native engine runs without Java. The JDemetra+ backend and several
+of the package vignettes use Java and the `rjd3toolkit`, `rjd3x13` and
+`rjd3tramoseats` packages. To include all vignettes during installation,
+install Java 21 or newer and Pandoc, then add `dependencies = TRUE, build_vignettes = TRUE`
+to the command above.
 
-Objects can be constructed with `perX13()` or `perTramo()`; without a `backend`
-argument they use the default native backend. Subsequently, the `run()` method runs the
-model. With `backend = "rjd3"` the `output` field gives access to the output object from
-`rjd3x13::x13_fast()` or `rjd3tramoseats::tramoseats_fast()`.
+## Fit a series
+
+Fit a monthly or quarterly series with `perX13()` or `perTramo()`, then
+call `$run()` to calculate the adjustment. For example, the following
+native X-13 fit returns monthly passenger counts in thousands.
 
 
 ``` r
 library(persephone3)
+fit <- perX13(AirPassengers, "rsa2c")
+fit$run()
+round(tail(fit$adjusted, 3), 2)
+#>         Oct    Nov    Dec
+#> 1960 489.49 490.67 491.88
 ```
 
-``` r
-# reference-backend object: the example below prints the rjd3 output slots
-obj <- perX13(AirPassengers, backend = "rjd3")
-
-# run the model
-obj$run()
-
-# access the preprocessing slot of the rjd3 output object
-obj$output$preprocessing
-#> Log-transformation: yes 
-#> SARIMA model: (0,1,1) (0,1,1)
-#> 
-#> SARIMA coefficients:
-#>  theta(1) btheta(1) 
-#>   -0.4018   -0.5569 
-#> 
-#> No regression variables
-#> 
-#> For a more detailed output, use the 'summary()' function.
-```
-
-
-``` r
-# visualize the results
-obj$plot()
-```
+Use `fit$plot()` to explore the series or `createDashboard(fit)` to
+inspect the adjustment and its diagnostics. For a fit constructed with
+`backend = "rjd3"`, `fit$output$preprocessing` exposes the reference
+engine's preprocessing results.
 
 ![](man/figures/README-unnamed-chunk-1-1.png)
 
-## Automatic adjustment and panel testing
+## Review an automatic adjustment
 
-`perAuto()` accepts one monthly or quarterly numeric `ts`. Its status is
-`adjusted`, `unadjusted` or `review`. For a pilot, inspect the reasons and
-any fallback attempts alongside the adjusted levels.
+`perAuto()` screens a monthly or quarterly series for seasonality and
+reports one of three decisions. An `adjusted` series passed the checks,
+an `unadjusted` series retains its input, and a `review` series needs an
+analyst's decision. A review result can still contain candidate adjusted
+levels. Set `calendar = "test"` when calendar effects are plausible or
+`"none"` when they are inapplicable. The default asks for a calendar
+decision when a fit is needed.
 
 ```r
-result <- persephone3::perAuto(AirPassengers, calendar = "test")
+result <- perAuto(AirPassengers, calendar = "test")
 result$status
-result$reasons
 result$fallback$attempts
+evidence <- reviewEvidence(list(passengers = result))
+cat(reviewSummary(evidence)$text)
 ```
 
-To test a panel, install the package from this checkout with `R CMD INSTALL .`
-after installing its dependencies. Save your inputs as a named list of time
-series, for example `saveRDS(list(passengers = AirPassengers), "panel.rds")`.
-From the same checkout run:
+The summary includes every recorded initial trigger and the outcome at
+each tested endpoint. Use `createDashboard(evidence)` to inspect the
+cited records and ask follow-up questions. The default report runs locally.
+An optional reviewer configured with `reviewLLM()` can select evidence
+for a question.
+
+For eligible native X-13 fits, a fallback must pass the full sample and
+two shorter fits, including a growth-sign check. On quarterly series whose
+only quality flag is a residual trading-day effect, the first fallback is
+X-13 RSA5c. If that flag persists on the full sample, supplying a supported
+`country` enables a national calendar. AICc must retain its trading-day
+terms together on all three fits.
+
+For a panel, save a named list of time series, for example
+`saveRDS(list(passengers = AirPassengers), "panel.rds")`. From this checkout run
 
 ```sh
 Rscript tools/run-perauto-panel.R panel.rds decisions.csv --calendar=test
 ```
 
-Each CSV row identifies the series, its observation span, decision, reasons and
-selected specification. Use `--calendar=test` when stock calendar effects are
-plausible across the panel, `--calendar=none` when they are inapplicable, or
-omit the option to leave the choice for review. The [adjustment policy](AUTOMATIC_SEASONAL_ADJUSTMENT.md)
-describes the diagnostic thresholds, fallback order and endpoint checks.
+The CSV records the observation span, decision, reasons and selected
+specification for each series. The policy describes the diagnostic thresholds,
+fallback order and endpoint checks. [Automatic adjustment policy](AUTOMATIC_SEASONAL_ADJUSTMENT.md)
+
+## Replay a release and explain a revision
+
+In this example the first release ends in December 1959. The next release
+adds a year, illustrates a correction of 60 thousand passengers in June 1959,
+and changes the X-13 preset.
+
+```r
+previous <- perX13(window(AirPassengers, end = c(1959, 12)), "rsa0")
+previous$run()
+revised <- AirPassengers
+revised[126L] <- revised[126L] + 60  # Illustrative correction to June 1959
+current <- perX13(revised, "rsa2c")
+current$run()
+
+old <- releaseSnapshot(previous, date = "1960-01-15")
+new <- releaseSnapshot(current, date = "1961-01-15")
+createDashboard(old, new)
+```
+
+In **Release replay**, select July 1959 in the chart or period menu. Its
+month-on-month growth changed sign. The dashboard shows how much of the
+revision, in percentage points, came from new observations, corrected
+history and changed settings or engine, in that order. The June correction
+contributes −11.67 percentage points to the July growth revision, the largest
+of the three effects. Any unexplained remainder appears under **Unattributed**.
+In R, `compareReleases(old, new)` returns the same reversals and contributions. Use `growth_lag = 12` for
+year-on-year monthly growth or `4` for quarterly growth.
+
+The worked vignette follows the automatic decision and the release comparison
+in R. Open it with `vignette("release-review", package = "persephone3")`.
+[Release review vignette](vignettes/release-review.Rmd)
+
+## Other production workflows
+
+- **Compare model choices.** With two fitted native automatic X-13 objects,
+  `createDashboard(x, y, decision_refits = TRUE)` refits decisions on the
+  same input and displays their effects on adjusted levels and growth.
+- **Test a refresh policy.** `backtestRefresh()` compares full X-13
+  reselection with refitting the initial model structure over successive
+  vintages. A dated archive can include published adjusted levels. A single
+  series supplies truncated histories for testing endpoint sensitivity.
+- **Resume a batch.** On a `perBatch()` object, `$run(resume = TRUE)`
+  reuses successful, current component fits and retries the remaining work.
+  Its `$outcomes` table records each component's status.
+- **Reconcile a hierarchy.** For a fitted additive `perHts()` hierarchy,
+  `$reconcile()` returns adjusted component levels that add up to the
+  directly adjusted root totals.
 
 ## Native X-13
 
@@ -178,17 +220,7 @@ autocorrelation.
 
 ## Further reading
 
-This section still needs an update to persephone3.
-
-More information can be found on the [github-pages site] for persephone.
-
-* An overview of the package is available in the [useR!2019 slides].
-* The [plotting vignette] contains examples of interactive plots htat can be
-  created with `persephone`.
-* More information about hierarchical time series can be found in the
-  [hierarchical timeseries vignette].
-
-[rjdverse]: https://github.com/rjdverse
-[github-pages site]: https://statistikat.github.io/persephone3/
-[plotting vignette]: https://statistikat.github.io/persephone3/articles/persephone-plotting.html
-[hierarchical timeseries vignette]: https://statistikat.github.io/persephone3/articles/persephone-hierarchical.html
+- [Package guide](vignettes/persephone3.Rmd)
+- [Plotting seasonal adjustments](vignettes/persephone-plotting.Rmd)
+- [Diagnostics](vignettes/persephone-diagnostics.Rmd)
+- [Hierarchical time series](vignettes/persephone-hierarchical.Rmd)

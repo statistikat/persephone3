@@ -1,0 +1,258 @@
+---
+title: "Reviewing seasonal adjustments and explaining revisions"
+description: >
+  Follow a quarterly fallback decision from its first trigger to the endpoint
+  checks, then replay two releases to explain a change in the sign of growth.
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    mathjax: null
+vignette: >
+  %\VignetteIndexEntry{Reviewing seasonal adjustments and explaining revisions}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+  %\VignettePackage{persephone3}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE)
+library(persephone3)
+```
+
+A release analyst faces two questions. Can the current adjustment pass automatically?
+If last month's published growth changes direction, what caused the revision?
+We will answer the first with three quarterly Eurostat series and the second with
+a two-release AirPassengers example. All fits use the native rkalos backend.
+The data and the interactive replay are available offline.
+
+## Decide which quarterly series need an analyst
+
+The package includes observations for Czech GDP and Finnish and Hungarian gross
+fixed capital formation from Eurostat's quarterly national accounts
+(`namq_10_gdp`, unadjusted chain-linked volumes in millions of 2020 euros).
+Use the frozen 2011 Q1 to 2025 Q4 extracts so that the endpoints are reproducible.
+
+```{r quarterly-inputs}
+read_extract <- function(name) {
+  path <- system.file("tinytest", "fixtures", name,
+                      package = "persephone3", mustWork = TRUE)
+  read.csv(path)
+}
+investment <- read_extract("quarterly-investment.csv")
+national <- read_extract("quarterly-national-td.csv")
+quarterly <- function(values) ts(values, start = c(2011, 1), frequency = 4)
+
+assess <- function(values, country = NULL) {
+  perAuto(quarterly(values), calendar = "test", country = country,
+          backend = "native")
+}
+panel <- list(
+  "Finnish investment" = assess(investment[["FI"]]),
+  "Czech GDP" = assess(national[["czech_gdp"]], country = "CZ"),
+  "Hungarian investment" = assess(investment[["HU"]])
+)
+```
+
+`calendar = "test"` permits stock working-day and Easter tests. Each of these
+series has a significant residual trading-day effect after its first X-13 RSA4
+fit. That single quality flag makes the series eligible for a stock RSA5c fit,
+which tests a finer set of weekday contrasts.
+
+```{r decisions}
+decisions <- do.call(rbind, lapply(panel, function(result) {
+  selected <- result$fallback$selected
+  data.frame(status = result$status,
+             selected_fallback = if (is.null(selected)) "none" else selected)
+}))
+knitr::kable(decisions, col.names = c("Decision", "Selected fallback"))
+```
+
+| Series | Why it received that decision |
+|:-------|:------------------------------|
+| Finnish investment | Stock RSA5c clears the residual trading-day test. The full sample and both earlier fits pass, and growth keeps its sign at both cutoffs. |
+| Czech GDP | The stock fit still has the trading-day flag. With `country = "CZ"`, AICc retains all six national trading-day contrasts together in the full fit and at both cutoffs. |
+| Hungarian investment | The stock RSA5c full fit passes. Growth in 2024 Q4 switches from positive in the shorter fit to negative in the full fit, so the series stays in review. |
+
+The quarterly cutoffs remove **four quarters** and **two quarters**. Each row
+below compares growth at the *same* period under the shorter and full fits.
+The rates are quarter-on-quarter percentages and their difference is in
+percentage points.
+
+```{r hungarian-endpoints}
+attempt <- panel[["Hungarian investment"]]$fallback$attempts$x13_rsa5c
+knitr::kable(attempt$endpoints[c("end", "growth_then", "growth_final",
+                                 "revision_pp", "accepted")],
+             digits = 2,
+             col.names = c("Cutoff", "Earlier (%)", "Full (%)",
+                           "Revision (pp)", "Pass"))
+```
+
+For Czech GDP, inspect `panel[["Czech GDP"]]$fallback$attempts$x13_rsa5c_country`
+for the retained terms, residual trading-day p-values and endpoint results.
+The bundled national designs cover CZ, DE, HR, IT, MT and RO. They must span
+the observations and forecast horizon. Eligible monthly series follow a separate
+policy using cutoffs **12 and 6 months** earlier and can also try TRAMO–SEATS.
+Use `fallback = "none"` to reproduce a first fit. A `"review"` result can
+contain candidate adjusted levels. An `"unadjusted"` decision retains the input.
+
+## Read the evidence behind the decision
+
+`reviewEvidence()` reads the saved results. Its record IDs let another analyst
+trace a conclusion back to a check. `reviewSummary()` gives every recorded
+initial trigger and the outcome at every attempted cutoff for the selected series.
+
+```{r cited-review}
+facts <- reviewEvidence(panel)
+brief <- reviewSummary(facts, series = "Hungarian investment")
+cat(brief$text, sep = "\n")
+```
+
+Keep `facts` alongside the release so the citation IDs refer to the same vintage.
+For a focused question, use `reviewAnswer()`. The default review runs locally.
+An optional `reviewLLM()` callback sends the scoped question and evidence to a
+provider you select. The callback chooses records and Persephone renders their
+saved contents.
+
+```{r review-dashboard, eval=FALSE}
+reviewAnswer(facts, "Which trading-day checks were recorded?", series = "Czech GDP")
+createDashboard(facts)
+```
+
+## Explain a change in the sign of published growth
+
+Create two illustrative AirPassengers releases. The first ends in December 1959
+and uses X-13 RSA0. The next adds the twelve months of 1960, raises the June
+1959 observation by 60 thousand passengers, and uses RSA2c. The dates and
+correction here are constructed for the example.
+
+```{r snapshots}
+fit_x13 <- function(series, template) {
+  fit <- perX13(series, template, backend = "native")
+  fit$run()
+  fit
+}
+passengers <- datasets::AirPassengers
+previous <- fit_x13(window(passengers, end = c(1959, 12)), "rsa0")
+revised <- passengers
+window(revised, start = c(1959, 6), end = c(1959, 6)) <-
+  window(passengers, start = c(1959, 6), end = c(1959, 6)) + 60
+current <- fit_x13(revised, "rsa2c")
+
+old <- releaseSnapshot(previous, "1960-01-15")
+new <- releaseSnapshot(current, "1961-01-15")
+replay <- compareReleases(old, new)
+```
+
+Snapshots can be archived with `saveRDS()` and reopened with `readRDS()`.
+In the following code, `growth_lag` takes its default of one period. On monthly
+data `growth_lag = 12` would compare the same month a year apart.
+
+```{r july-revision}
+july <- subset(replay$sign_reversals, period == "1959-07")
+knitr::kable(july[c("period", "previous_growth", "current_growth", "growth_revision")],
+             digits = 2, col.names = c("Period", "Previous (%)", "Current (%)",
+                                       "Revision (pp)"))
+drivers <- subset(replay$drivers$growth, period == "1959-07")
+knitr::kable(drivers[c("new_observations", "historical_data", "settings", "unattributed")],
+             digits = 2, col.names = c("New observations (pp)", "Revised history (pp)",
+                                       "Settings (pp)", "Unattributed (pp)"))
+```
+
+July growth changes from **+2.98% to −8.73%**. The largest contribution is the
+correction to June, the comparison month for July growth. The bridge first adds
+new observations under the previous settings, then replaces overlapping inputs
+with the revised history, then applies the current settings and engine.
+Contributions depend on that order. If a historical fit cannot be reproduced,
+the observed growth comparison remains available and the unexplained portion
+appears in `unattributed`. Inspect `replay$drivers$status` for the reason.
+
+### Select a period in the dashboard
+
+Choose **1959-07** in the **Period** menu or click its marked bar. The readout
+shows both growth rates and the drivers for that period. Choose the adjacent
+month to see how its revision differs.
+
+```{r replay-dashboard}
+replay_file <- tempfile(fileext = ".html")
+invisible(createDashboard(old, new, file = replay_file))
+```
+
+```{r embedded-replay, echo=FALSE, results="asis"}
+dashboard_html <- paste(readLines(replay_file, warn = FALSE, encoding = "UTF-8"),
+                        collapse = "\n")
+frame <- htmltools::tags$iframe(title = "Interactive AirPassengers release replay",
+                                srcdoc = dashboard_html,
+                                style = "width:100%;height:38rem;border:1px solid #bbb;")
+knitr::asis_output(as.character(frame))
+```
+
+To share the dashboard, give `file` a permanent HTML filename. Two snapshots
+open directly in replay mode. With the two fitted objects, use the following
+call to include diagnostics and investigate individual model decisions. The
+AICc margins describe competition between calendar choices. Decision refits
+show the effect on adjusted levels and growth when a choice is changed on
+the same input.
+
+```{r decision-refits, eval=FALSE}
+createDashboard(previous, current, release_replay = TRUE, decision_refits = TRUE)
+```
+
+## Compare release policies over time
+
+`backtestRefresh()` compares full model reselection at each release with
+re-estimation under the first release's model structure. Here the last four
+AirPassengers observations arrive one month at a time. Compare the number of
+paired growth revisions and their mean absolute size at each horizon.
+
+```{r backtest}
+history <- backtestRefresh(passengers, template = "rsa0",
+                           initial = length(passengers) - 4L, horizons = c(1L, 3L))
+knitr::kable(history$summary[c("policy", "horizon_months", "paired",
+                               "mean_abs_growth_revision_pp")], digits = 3,
+             col.names = c("Policy", "Months later", "Paired periods", "Mean absolute revision (pp)"))
+```
+
+These truncated histories measure sensitivity to adding observations. For the
+range of revisions users actually experienced, pass dated releases with their
+published adjusted levels. `$empirical_ranges` reports the 10th and 90th
+percentiles when a horizon has enough first and later published estimates
+(20 distinct first-release periods by default).
+
+## Run a panel and preserve published totals
+
+For independent series on the same calendar, a batch keeps a per-series record.
+Here GDP and investment have the same quarterly span. The second call
+reuses the successful fits that are still current. Inspect `$outcomes`
+to find a series that needs attention after a failed or interrupted run.
+
+```{r batch}
+batch <- perBatch(gdp = perX13(quarterly(national$czech_gdp), "rsa0", backend = "native"),
+                  investment = perTramo(quarterly(investment$FI), "rsa0", backend = "native"))
+invisible(batch$run(stop_on_error = FALSE))
+invisible(batch$run(resume = TRUE, stop_on_error = FALSE))
+batch$outcomes[c("component", "status", "reused")]
+```
+
+When components must also add up, `$reconcile()` works on directly adjusted
+**additive** series in the same units. For illustration, split passenger totals
+into two artificial routes with different seasonal patterns. Keep the directly
+adjusted aggregate fixed and inspect how far each route moves to respect it.
+
+```{r reconcile}
+share <- 0.6 + 0.1 * cos(2 * pi * cycle(passengers) / 12)
+route_a <- round(passengers * share)
+routes <- perHts(route_a = route_a, route_b = passengers - route_a,
+                 method = "x13", template = "rsa0", backend = "native")
+invisible(routes$run())
+totals <- routes$reconcile()
+knitr::kable(totals$diagnostics[c("series", "fixed", "max_abs_movement",
+                                  "reconciled_status")], digits = 3,
+             col.names = c("Series", "Held fixed", "Max. movement (thousands)",
+                           "Residual seasonality"))
+```
+
+`totals$reconciled` contains the component series and their common total.
+To anchor the hierarchy to an already published adjusted total, supply
+`routes$reconcile(fixed = list(aggregate = published_total))`, where
+`published_total` covers the same observations. Use `totals$diagnostics` to
+compare the residual seasonality checks before and after the reconciliation.

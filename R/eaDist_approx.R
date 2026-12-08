@@ -26,6 +26,8 @@
 #' @keywords datasets
 #' @name eaDist_approx
 #' @usage data(eaDist_approx)
-#' @references Extracted on	15.02.20 from \url{https://ec.europa.eu/eurostat/cros/system/files/jd__calendars_0.docx}
+#' @references Eurostat, JDemetra+ calendar documentation, extracted 15 February
+#' 2020. See [Handling of specific holidays](https://jdemetradocumentation.github.io/JDemetra-documentation/pages/theory/Calendars_hol.html)
+#' for the distribution of Easter dates.
 #' @format Distribution of Easter Dates
 NULL

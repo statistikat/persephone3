@@ -6,8 +6,8 @@
 # bridge pass (see R/helpers.R); the guard defers it with a documented message
 # or refuses a mismatched single pass. On aarch64 the domains coincide.
 helper <- new.env(parent = baseenv())
-sys.source(system.file("tinytest/helpers/fixtures.R", package = "rkalos", mustWork = TRUE), helper)
-path <- system.file("tinytest/fixtures/native/tramo-seats-bridge/rsa3-x86_64.txt", package = "rkalos", mustWork = TRUE)
+sys.source(system.file("tinytest/helpers/native-bridge.R", package = "persephone3", mustWork = TRUE), helper)
+path <- file.path(helper$directory, "tramo-seats-bridge/rsa3-x86_64.txt")
 files <- c("rsa3-x86_64.txt", "rsa3-additional-x86_64.txt", "rsa3-mean-retry-x86_64.txt",
            "rsa3-ref-retry-x86_64.txt")
 cases <- do.call(c, lapply(files, function(file) helper$fixture_named_rsa0_cases(file.path(dirname(path), file))))

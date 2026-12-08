@@ -15,6 +15,8 @@ The date of Easter (Sunday) varies between March 22nd and April 25th.
 The sequence of Easter is periodic with a period of 5.7 mio years.
 }
 \references{
-Extracted on	15.02.20 from \url{https://ec.europa.eu/eurostat/cros/system/files/jd__calendars_0.docx}
+Eurostat, JDemetra+ calendar documentation, extracted 15 February
+2020. See \href{https://jdemetradocumentation.github.io/JDemetra-documentation/pages/theory/Calendars_hol.html}{Handling of specific holidays}
+for the distribution of Easter dates.
 }
 \keyword{datasets}

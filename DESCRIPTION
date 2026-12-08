@@ -15,7 +15,7 @@ Description: An object-oriented interface to seasonal adjustment. The default
   through explicit selection with 'backend = "rjd3"'. The package focuses on
   batch processing, hierarchical time series and interactive visualizations.
 License: GPL (>= 3)
-URL: https://github.com/statistikat/persephone3, https://statistikat.github.io/persephone3
+URL: https://github.com/statistikat/persephone3, https://statistikat.github.io/persephone3/
 BugReports: https://github.com/statistikat/persephone3/issues
 Encoding: UTF-8
 Language: en-US
@@ -23,7 +23,7 @@ LazyData: true
 Depends: R (>= 4.1.0)
 Imports:
     R6,
-    rkalos (>= 0.1.0.9061),
+    rkalos (>= 0.1.1),
     highcharter,
     dygraphs,
     plotly,
@@ -58,7 +58,7 @@ Suggests:
     tinytest,
     bookdown
 Remotes:
-    github::statistikat/rkalos@2c541b1fbbdf8d36e34a260a37b5b10691735b38
+    github::statistikat/rkalos@21d4c89eec73a102378edd831a327c654dc3bf88
 Roxygen: list(markdown = TRUE)
 VignetteBuilder: knitr
 Config/roxygen2/version: 8.1.1

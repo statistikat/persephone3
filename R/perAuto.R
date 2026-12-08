@@ -84,9 +84,9 @@
 #'   template and recommended interval between full reviews (in months).
 #'
 #' @references
-#' [ESS Guidelines on Seasonal Adjustment (2024)](https://doi.org/10.2785/705102)
+#' ESS Guidelines on Seasonal Adjustment (2024). \doi{10.2785/705102}
 #'
-#' [Handbook on Seasonal Adjustment (2018)](https://doi.org/10.2785/279605)
+#' Handbook on Seasonal Adjustment (2018). \doi{10.2785/279605}
 #' @examples
 #' review <- perAuto(AirPassengers, calendar = "test")
 #' review

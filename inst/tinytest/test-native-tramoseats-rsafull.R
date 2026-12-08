@@ -7,8 +7,8 @@
 # bridge pass (see R/helpers.R); the guard defers it with a documented message
 # or refuses a mismatched single pass. On aarch64 the domains coincide.
 helper <- new.env(parent = environment())
-sys.source(system.file("tinytest/helpers/fixtures.R", package = "rkalos", mustWork = TRUE), helper)
-directory <- system.file("tinytest/fixtures/native/tramo-seats-bridge", package = "rkalos", mustWork = TRUE)
+sys.source(system.file("tinytest/helpers/native-bridge.R", package = "persephone3", mustWork = TRUE), helper)
+directory <- file.path(helper$directory, "tramo-seats-bridge")
 panel <- function(key) helper$fixture_named_rsa0_cases(file.path(directory, paste0("rsafull", key, "-x86_64.txt")))
 cases <- c(panel(""), panel("-late-calendar"))
 calendars <- c(panel("-calendar-effect"), panel("-late-calendar-effect"))

@@ -20,4 +20,8 @@
 ^\.github/
 ^\.posit/assistant$
 ^AUTOMATIC_SEASONAL_ADJUSTMENT\.md$
+^RELEASE_CHECKLIST\.md$
+^adaption_in_the_implemetation_needed\.md$
+^indat3\.Rds$
+^investments_nl\.Rds$
 ^\.git$

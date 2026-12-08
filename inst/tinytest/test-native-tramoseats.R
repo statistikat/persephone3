@@ -1,8 +1,7 @@
-# Read the Kalos-owned JVM corpus from the pinned R package.
+# Read the frozen JVM results for the native TRAMO-SEATS adapter.
 helper <- new.env(parent = baseenv())
-sys.source(system.file("tinytest/helpers/fixtures.R", package = "rkalos", mustWork = TRUE), helper)
-path <- system.file("tinytest/fixtures/native/tramo-seats-bridge/rsa0-x86_64.txt",
-                    package = "rkalos", mustWork = TRUE)
+sys.source(system.file("tinytest/helpers/native-bridge.R", package = "persephone3", mustWork = TRUE), helper)
+path <- file.path(helper$directory, "tramo-seats-bridge/rsa0-x86_64.txt")
 records <- readLines(path)
 cases <- split(records, cumsum(startsWith(records, "case ")))
 keys <- c(Series = "y", Trend = "t", SeasonallyAdjusted = "sa", Seasonal = "s", Irregular = "i")

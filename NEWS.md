@@ -1,58 +1,70 @@
 # persephone3 (development version)
 
-* The review dashboard opens with a short, cited summary for each selected
-  series. `reviewSummary()` reports the recorded initial triggers and the
-  endpoint history for every fallback candidate, including each dated cutoff.
+## Automatic adjustment and analyst review
 
-* `reviewEvidence()` builds citable records from named `perAuto()` results.
-  Open them with `createDashboard()` or ask a question with `reviewAnswer()`.
-  An optional `reviewLLM()` callback selects supporting records for an
-  answer. Each figure, decision and date comes from the saved evidence.
+* `perAuto()` screens monthly and quarterly indicators and reports its
+  decision as `"adjusted"`, `"unadjusted"` or `"review"`. For eligible
+  monthly native X-13 calendar fits, it can try a finer weekday model or
+  TRAMO-SEATS. A fallback must pass the full sample and refits ending
+  12 and 6 months earlier, with the growth sign preserved at each cutoff.
+  Inspect `$fallback$attempts` for the evidence, or use `fallback = "none"`
+  to reproduce the first fit. Supply `previous` to check growth revisions.
 
-* `perBatch()$run()` schedules independent native fits together. Inspect
-  `$outcomes` for the status of each series and use `$run(resume = TRUE)`
-  to retry outstanding fits and reuse current successes.
+* For quarterly native X-13 fits with `calendar = "test"`, a residual
+  trading-day effect as the sole RSA4 quality flag triggers a stock RSA5c
+  fit. If the full-sample fit still has that single flag, `country` can enable a
+  second RSA5c fit with national holiday calendars for CZ, DE, HR, IT, MT
+  or RO. AICc must retain the national regressors together on the full
+  sample and at the cutoffs 4 and 2 quarters earlier. Both quarterly
+  fallbacks also require the fit checks and stable growth signs.
 
-* The comparison dashboard shows the AICc margins for calendar decisions
-  and dated outlier changes. Use `decision_refits = TRUE` to see how
-  changing an individual decision affects adjusted levels and growth.
+* `reviewEvidence()` turns named `perAuto()` results into citable records.
+  `reviewSummary()` and the review dashboard show every recorded initial
+  trigger and each fallback's endpoint history for the selected series.
+  Ask follow-up questions locally with `reviewAnswer()`. An optional
+  `reviewLLM()` callback selects records from the scoped evidence, and
+  the dashboard displays the saved facts and citation IDs.
+
+## Release replay and model comparisons
+
+* Save fitted vintages with `releaseSnapshot()` and compare them in
+  publication order with `compareReleases()`. The comparison dashboard
+  highlights periods where growth switched between positive and negative.
+  Select a chart bar or choose a period in the menu to see the old and new
+  growth rates and the revision in percentage points. The bridge applies
+  new observations, revised historical inputs, then changes to settings
+  or engine, in that order. Any unexplained remainder is shown as
+  `unattributed`. Snapshots open in replay mode automatically. For two
+  fitted objects, use `createDashboard(previous, current, release_replay = TRUE)`.
+  For a worked example, open `vignette("release-review", package = "persephone3")`.
+
+* The comparison dashboard shows AICc margins for calendar choices and
+  changes in dated outliers. With two fitted native automatic X-13 models,
+  `decision_refits = TRUE` shows how changing a decision on the same input
+  affects adjusted levels and period-on-period growth.
 
 * `backtestRefresh()` compares full native X-13 reselection with
-  re-estimation of a fixed model structure. It scores revisions and residual
-  seasonality across releases. Archived published estimates can also supply
-  empirical ranges for first-estimate growth revisions.
+  re-estimating the coefficients of the first release's model structure.
+  It reports revisions and residual seasonality for each policy.
+  Truncating one series measures endpoint sensitivity. An archive with
+  enough published first and later estimates also yields empirical ranges
+  for growth revisions at each requested horizon.
 
-* `perHts()$reconcile()` reconciles additive directly adjusted series in
-  their original units. It can hold selected published totals fixed and
-  returns the movement and residual seasonality diagnostics for each series.
+## Batches and hierarchies
 
-* `perAuto(x, calendar = "test", country = "CZ")` can retry a quarterly
-  RSA5c fit with national trading-day regressors when residual trading-day
-  effects are its only full-sample flag. AICc must retain the national block
-  on the full sample and at both earlier cutoffs. The audit records the
-  retained terms and the endpoint growth checks.
+* `perBatch()$run()` schedules independent native fits together. Inspect
+  `$outcomes` for each series. Use `$run(resume = TRUE)` to keep successful
+  fits that are still current and refit failed or changed series.
 
-* `perAuto()` now tries native X-13 RSA5c for quarterly series when residual
-  trading-day effects are the only issue with the RSA4 fit. It selects RSA5c
-  when the full fit and both shorter fits pass and quarter-on-quarter growth
-  keeps its sign at both cutoffs. The audit includes the endpoint dates,
-  growth rates and revisions.
+* `perHts()$reconcile()` makes directly adjusted components sum to their
+  totals for additive hierarchies. Hold selected published totals fixed
+  and inspect how far each series moved in its original units. Qs and
+  Friedman tests report residual seasonality before and after reconciliation.
 
-* `perAuto()` screens monthly and quarterly indicators for seasonality, fits an
-  automatic X-13 or TRAMO-SEATS specification and reports the evidence for
-  adjustment or review. For flagged monthly native X-13 calendar fits, it can
-  select a finer weekday model or TRAMO-SEATS after checking two earlier
-  endpoints. Inspect `$fallback$attempts` for the fit and growth checks, or
-  set `fallback = "none"` to reproduce the first fit. Pass a previous release
-  to inspect growth revisions.
+## Native backend and earlier changes
 
-* `releaseSnapshot()` captures a dated fit for later review. `compareReleases()`
-  aligns two releases, flags growth sign reversals, compares fitted models and
-  reports a revision bridge for new observations, revised history and settings.
-  Use `createDashboard(previous, current, release_replay = TRUE)` to review
-  these results in the comparison dashboard. Saved snapshots open in replay mode.
-  The growth revision chart highlights sign reversals and shows the drivers
-  for the selected period.
+* The native backend now requires rkalos 0.1.1. GitHub installations use
+  the same rkalos revision checked with this version of Persephone3.
 
 * rkalos 0.1.0.9059 estimates supplied coefficients with its native Kalos
   RegARIMA likelihood. Native X-13 and TRAMO-SEATS accept dated regressors through

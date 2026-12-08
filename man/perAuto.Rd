@@ -117,7 +117,7 @@ review$screen$tests
 if (!is.null(review$fit)) plot(review$fit)
 }
 \references{
-\href{https://doi.org/10.2785/705102}{ESS Guidelines on Seasonal Adjustment (2024)}
+ESS Guidelines on Seasonal Adjustment (2024). \doi{10.2785/705102}
 
-\href{https://doi.org/10.2785/279605}{Handbook on Seasonal Adjustment (2018)}
+Handbook on Seasonal Adjustment (2018). \doi{10.2785/279605}
 }

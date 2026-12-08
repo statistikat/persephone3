@@ -7,8 +7,8 @@
 # documented message or refuses a mismatched single pass. On aarch64 the
 # domains coincide.
 helper <- new.env(parent = environment())
-sys.source(system.file("tinytest/helpers/fixtures.R", package = "rkalos", mustWork = TRUE), helper)
-directory <- system.file("tinytest/fixtures/native", package = "rkalos", mustWork = TRUE)
+sys.source(system.file("tinytest/helpers/native-bridge.R", package = "persephone3", mustWork = TRUE), helper)
+directory <- helper$directory
 cases <- helper$fixture_named_rsa0_cases(file.path(directory, "x13-estimated-templates/templates-x86_64.txt"))
 diagnostics <- helper$fixture_named_rsa0_cases(file.path(directory, "x13-estimated-templates/diagnostics-x86_64.txt"))
 si_panel <- c(helper$fixture_named_rsa0_cases(file.path(directory, "combined-seasonality/stock-x86_64.txt")),

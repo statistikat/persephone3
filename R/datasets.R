@@ -9,7 +9,8 @@
 #' @keywords datasets
 #' @name pi_caladj
 #' @usage data(pi_caladj)
-#' @references Extracted on	03.09.19 from \url{https://ec.europa.eu/eurostat/web/short-term-business-statistics/data/database}
+#' @references Eurostat, [Production in industry - monthly data](https://ec.europa.eu/eurostat/databrowser/view/STS_INPR_M/default/table),
+#' extracted 3 September 2019.
 #' @format A multivariate time series objects with 30 time series of length 234.
 NULL
 
@@ -24,7 +25,8 @@ NULL
 #' @keywords datasets
 #' @name pi_sa
 #' @usage data(pi_sa)
-#' @references Extracted on	03.09.19 from \url{https://ec.europa.eu/eurostat/web/short-term-business-statistics/data/database}
+#' @references Eurostat, [Production in industry - monthly data](https://ec.europa.eu/eurostat/databrowser/view/STS_INPR_M/default/table),
+#' extracted 3 September 2019.
 #' @format A multivariate time series objects with 30 time series of length 234.
 NULL
 
@@ -40,7 +42,8 @@ NULL
 #' @keywords datasets
 #' @name pi_unadj
 #' @usage data(pi_unadj)
-#' @references Extracted on	03.09.19 from \url{https://ec.europa.eu/eurostat/web/short-term-business-statistics/data/database}
+#' @references Eurostat, [Production in industry - monthly data](https://ec.europa.eu/eurostat/databrowser/view/STS_INPR_M/default/table),
+#' extracted 3 September 2019.
 #' @format A multivariate time series objects with 30 time series of length 234.
 NULL
 

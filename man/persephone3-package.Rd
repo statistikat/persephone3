@@ -14,7 +14,7 @@ An object-oriented interface to seasonal adjustment. The default backend is the 
 Useful links:
 \itemize{
   \item \url{https://github.com/statistikat/persephone3}
-  \item \url{https://statistikat.github.io/persephone3}
+  \item \url{https://statistikat.github.io/persephone3/}
   \item Report bugs at \url{https://github.com/statistikat/persephone3/issues}
 }
 

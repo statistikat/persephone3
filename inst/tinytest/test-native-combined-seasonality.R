@@ -1,6 +1,6 @@
 helper <- new.env(parent = environment())
-sys.source(system.file("tinytest/helpers/fixtures.R", package = "rkalos", mustWork = TRUE), helper)
-directory <- system.file("tinytest/fixtures/native", package = "rkalos", mustWork = TRUE)
+sys.source(system.file("tinytest/helpers/native-bridge.R", package = "persephone3", mustWork = TRUE), helper)
+directory <- helper$directory
 panel <- function(path, name) helper$fixture_named_rsa0_cases(file.path(directory, path, paste0(name, "-x86_64.txt")))
 inputs <- c(panel("tramo-seats-bridge", "rsa3"), panel("tramo-seats-bridge", "rsa3-ref-retry"))
 cases <- c(panel("combined-seasonality", "public"), panel("combined-seasonality", "fixed-x13"))
