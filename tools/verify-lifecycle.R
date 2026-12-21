@@ -92,10 +92,10 @@ lanes <- list(
        n_fc = 6L, se = "available", residuals = TRUE),
   list(id = "tramo-rsa0", construct = function() perTramo(AirPassengers, "rsa0",
                                                           backend = "native"),
-       n_fc = 24L, se = "available", residuals = TRUE),
+       n_fc = 24L, se = "partial_horizon", residuals = TRUE),
   list(id = "tramo-rsa1", construct = function() perTramo(AirPassengers, "rsa1",
                                                           backend = "native"),
-       n_fc = 24L, se = "available", residuals = TRUE))
+       n_fc = 24L, se = "partial_horizon", residuals = TRUE))
 lanes <- Filter(function(lane) {
   if (lane$id != "tramo-rsa1") return(TRUE)
   keep <- isTRUE(tramo_cap$available) && "rsa1" %in% tolower(tramo_cap$templates)
@@ -135,16 +135,24 @@ for (lane in lanes) {
   if (!identical(se_avail, lane$se))
     fail(id, "forecast", paste("standard_errors availability:", se_avail,
                                "expected:", lane$se))
-  band_note <- if (identical(se_avail, "available")) {
+  # TRAMO publishes two years of points and one year of regression SEs.
+  n_se <- if (se_avail == "partial_horizon") 12L else lane$n_fc
+  se <- fc$standard_errors$y
+  if (length(se) != n_se || !identical(start(se), start(fc$points$y)) ||
+      !all(is.finite(se))) fail(id, "forecast", "unexpected standard error domain")
+  point <- as.numeric(fc$points$y)[seq_len(n_se)]
+  low <- point - 1.96 * as.numeric(se)
+  high <- point + 1.96 * as.numeric(se)
+  band_note <- if (se_avail %in% c("available", "partial_horizon")) {
     band <- {
       series <- obj$hchart()$x$hc_opts$series
       series[[match("confidence interval",
                     vapply(series, "[[", character(1), "name"))]]$data
     }
     ok_low <- identical(vapply(band, "[[", numeric(1), "low"),
-                        as.numeric(fc$points$y - 1.96 * fc$standard_errors$y))
+                        low)
     ok_high <- identical(vapply(band, "[[", numeric(1), "high"),
-                         as.numeric(fc$points$y + 1.96 * fc$standard_errors$y))
+                         high)
     if (!ok_low || !ok_high) fail(id, "forecast", "confidence band is not points +/- 1.96 SE")
     paste0("confidence band identical to points -/+ 1.96*SE (n SE = ",
            length(fc$standard_errors$y), ")")
@@ -229,7 +237,7 @@ for (lane in lanes) {
     fail(id, "plot-fit", if (inherits(dy, "lifecycle_error")) as.character(dy)
          else paste("dygraph labels:", paste(dy$x$attrs$labels, collapse = ",")))
   fc_col <- dy$x$data[[match("Forecasts", dy$x$attrs$labels)]]
-  if (identical(se_avail, "available")) {
+  if (se_avail %in% c("available", "partial_horizon")) {
     # With standard errors the dygraph Forecasts column carries the rendered
     # interval triple (lowerci, y_f, upperci) on every row (plot_single.R).
     rows <- lapply(fc_col, function(z)
@@ -237,8 +245,8 @@ for (lane in lanes) {
     m <- do.call(rbind, rows)
     tail_rows <- nrow(m) - rev(seq_len(lane$n_fc) - 1L)
     if (!identical(m[tail_rows, 2L], as.numeric(fc$points$y)) ||
-        !identical(m[tail_rows, 1L], as.numeric(fc$points$y - 1.96 * fc$standard_errors$y)) ||
-        !identical(m[tail_rows, 3L], as.numeric(fc$points$y + 1.96 * fc$standard_errors$y)))
+        !identical(m[tail_rows, 1L], c(low, rep(NA_real_, lane$n_fc - n_se))) ||
+        !identical(m[tail_rows, 3L], c(high, rep(NA_real_, lane$n_fc - n_se))))
       fail(id, "plot-fit", "chart forecast interval differs from points -/+ 1.96*SE")
     fc_chart_note <- "Forecasts column is the (lowerci, y_f, upperci) triple, identical to points -/+ 1.96*SE"
   } else if (identical(as.numeric(utils::tail(fc_col, lane$n_fc)),
@@ -295,22 +303,7 @@ for (lane in lanes) {
 
 # Fail-soft edges, asserted once at cut level (all four routes share the same
 # reference-class envelope and presentation layer): a fit without the dated
-# residual bundle keeps the honest plotResiduals() refusal. [2026-11-29,
-# rkalos 0.1.0.9041 (eb19829), m31 dossier
-# tmp_opencode/m31-tdftest/m31-tdftest-REPORT.md: this step asserted the
-# ABSENCE of the td fields on the restricted mode = "pseudo_additive" fit
-# -- "td.ftest.sa absent from the raw fit and the envelope; fTestSA_td stays
-# Undefined, QR Residual.TD.Effect and the dashboard card stay NA" -- the
-# fail-soft witness of the SUPERSEDED delivered-finals input (rkalos
-# documented the quick/noout pseudo_additive D8 request as the degenerate
-# zero-composition case, and the pre-9041 attach read exactly that collapsed
-# composition). The reference reads X-11's RAW final tables, a real
-# decomposition even where the delivered composition collapsed, so the
-# fields now COMPUTE there; the step retires to the positive assertion
-# below (word-for-word witnesses in the step note), and the attach's own
-# decline path for genuinely untestable inputs stays owned by the rkalos
-# suite. The restricted mode = "pseudo_additive" spec below still drives
-# the same D8 request.]
+# residual bundle keeps the honest plotResiduals() refusal.
 deg <- attempt({
   obj <- perX13(AirPassengers, "restricted", backend = "native",
                 speclist = list(mode = "pseudo_additive", log = FALSE,
@@ -318,8 +311,10 @@ deg <- attempt({
   obj$run()
   list(raw_td = "td.ftest.sa" %in% names(obj$output$diagnostics),
        envelope_td = "td.ftest.sa" %in% names(obj$result$diagnostics),
-       zero_finals = all(as.numeric(obj$output$finalSA) == 0) &&
-                     all(as.numeric(obj$output$finalIrregular) == 0),
+       restored = identical(obj$output$finalSA, obj$output$results$d11) &&
+                  identical(obj$output$finalTrend, obj$output$results$d12) &&
+                  identical(obj$output$finalIrregular, obj$output$results$d13) &&
+                  any(obj$output$finalSA != 0),
        availability = persephone3:::diagnostic_metrics(obj)$td_sa_f$availability,
        status = persephone3:::diagnostic_metrics(obj)$td_sa_f$status,
        column = obj$diagnosticsTable()$fTestSA_td,
@@ -329,15 +324,15 @@ deg <- attempt({
 })
 if (inherits(deg, "lifecycle_error")) fail("fail-soft", "td-computed", as.character(deg))
 finite_words <- c("Severe", "Bad", "Uncertain", "Good")
-if (!deg$raw_td || !deg$envelope_td || !isTRUE(deg$zero_finals) ||
+if (!deg$raw_td || !deg$envelope_td || !isTRUE(deg$restored) ||
     !identical(deg$availability, "available") || !deg$status %in% finite_words ||
     !deg$column %in% finite_words || !identical(deg$column, deg$status) ||
     !deg$qr %in% c("Yes", "No") || !is.finite(deg$card) ||
     !inherits(deg$refusal, "lifecycle_error"))
   fail("fail-soft", "td-computed", paste(capture.output(str(deg)), collapse = " "))
 step("fail-soft", "td-computed", TRUE,
-     paste0("restricted mode = pseudo_additive fit: collapsed additive finals (",
-            deg$zero_finals, ") still deliver td.ftest.sa on raw fit and envelope,",
+     paste0("restricted mode = pseudo_additive fit: restored finals (",
+            deg$restored, ") still deliver td.ftest.sa on raw fit and envelope,",
             " computed from the RAW X-11 tables (rkalos 9041); fTestSA_td=", deg$column,
             " (= metric status), QR Residual.TD.Effect=", deg$qr,
             ", dashboard card p=", format(deg$card, digits = 17),
@@ -370,22 +365,19 @@ dash <- callr::r(function(lib, forbidden, title) {
   single <- list(bytes = file.size(file), title = grepl(title, html, fixed = TRUE),
                  diagnostics = grepl("Normality", html, fixed = TRUE) &&
                    grepl("Independence", html, fixed = TRUE),
-                 clean = !any(grepl(c("Plot error:", "Plot could not be created",
+                 clean = !any(vapply(c("Plot error:", "Plot could not be created",
                                       "Plot unavailable", "Unsupported plot object"),
-                                    html, fixed = TRUE)))
+                                    grepl, logical(1), x = html, fixed = TRUE)))
   group <- perBatch(first = AirPassengers, second = AirPassengers,
                     method = "x13", template = "rsa0", backend = "native")
   group$run()
   proc <- createDashboard(group, title = paste(title, "batch"), launch.browser = FALSE,
                           startup.timeout = 90)
-  env_raw <- readBin(sprintf("/proc/%d/environ", proc$get_pid()), "raw", n = 1048576L)
-  nul <- which(env_raw == 0L)
-  starts <- c(1L, nul[-length(nul)] + 1L)
-  entries <- vapply(seq_along(nul),
-                    function(i) rawToChar(env_raw[starts[i]:(nul[i] - 1L)]),
-                    character(1))
-  getenv <- function(var)
-    sub(paste0("^", var, "="), "", entries[startsWith(entries, paste0(var, "="))][1L])
+  on.exit(if (proc$is_alive()) proc$kill(), add = TRUE)
+  # ps supports the dashboard child on macOS and Windows as well as Linux.
+  paths <- ps::ps_environ(ps::ps_handle(proc$get_pid()))[c("R_LIBS", "R_LIBS_USER", "R_LIBS_SITE")]
+  stopifnot(!anyNA(paths))
+  getenv <- function(var) paths[[var]]
   url <- attr(proc, "url")
   page_text <- tryCatch(paste(readLines(url, warn = FALSE), collapse = "\n"),
                         error = function(e) "")
