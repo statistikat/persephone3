@@ -2,6 +2,9 @@
 
 ## Native X-13
 
+* The pinned rkalos dependency now includes Kalos `d64423d`, which speeds
+  up QR calculations in automatic X-13 fits with many regressors.
+
 * Non-log pseudo-additive fits now restore level effects without zeroing
   adjusted, trend and irregular components. Residual trading-day diagnostics
   still use the raw X-11 tables.
