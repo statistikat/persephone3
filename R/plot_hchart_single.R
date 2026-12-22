@@ -44,9 +44,8 @@ hchart.persephoneSingle <- function(object, ...) {
   outliers <- tryCatch({getOutliers(object)$date},
                        error = function(e) { NULL })
 
-  hc <- highcharter::highchart(type = "stock") %>%
-    highcharter::hc_yAxis_multiples(
-      highcharter::create_axis(2, height = c(4, 1), turnopposite = TRUE)) %>%
+  axes <- highcharter::create_axis(2, heights = c(4, 1), turnopposite = TRUE)
+  hc <- highcharter::highchart(type = "stock", hc_opts = list(yAxis = axes)) %>%
     add_ts(ud$y, "original", id = "original") %>%
     add_ts(ud$t, "trend") %>%
     add_ts(ud$sa, "seasonally adjusted") %>%

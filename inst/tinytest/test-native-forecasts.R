@@ -100,7 +100,10 @@ expect_false(identical(old$provenance$request_fingerprint, x$result$provenance$r
 # verify-lifecycle identity), and the dygraph range-series layout serializes
 # every point as the (low, value, high) triple whose centre is the point.
 points <- x$forecasts$points$y
-hc <- x$hchart()$x$hc_opts$series
+options_hc <- x$hchart()$x$hc_opts
+expect_identical(length(options_hc$yAxis), 2L)
+expect_identical(vapply(options_hc$yAxis, "[[", logical(1), "opposite"), c(FALSE, TRUE))
+hc <- options_hc$series
 hc_names <- vapply(hc, "[[", character(1), "name")
 expect_true("confidence interval" %in% hc_names)
 band <- hc[[match("confidence interval", hc_names)]]
