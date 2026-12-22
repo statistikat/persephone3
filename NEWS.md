@@ -1,5 +1,11 @@
 # persephone3 (development version)
 
+## Native X-13
+
+* Non-log pseudo-additive fits now restore level effects without zeroing
+  adjusted, trend and irregular components. Residual trading-day diagnostics
+  still use the raw X-11 tables.
+
 ## Automatic adjustment and analyst review
 
 * `perAuto()` screens monthly and quarterly indicators and reports its
@@ -112,7 +118,7 @@
   3.65e-08 / sa p 1.45e-08, i F 3.78e-09 / i p 2.68e-09 -- inside the
   2e-8 * (1 + |ref|) convention; the 1e-12 class-2 tuples are
   live-recorded). One honest edge changes: the degenerate
-  pseudo-additive request publishes a collapsed zero composition, but
+  pseudo-additive request previously published a collapsed zero composition, but
   its RAW tables are a real decomposition, so the td fields are now
   PRESENT there (live-recorded F 3.7271401952117116, p
   0.0018323733135097459, quality report "Yes"); the former absence arms

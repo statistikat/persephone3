@@ -3,14 +3,8 @@
 # preprocessing residual bundle to the automatic fit
 # (capabilities()$automatic_fit$residuals) and a td.ftest.sa / td.ftest.i pair
 # to all four product fit routes via native_residual_trading_days_tests
-# (capabilities()$td_tests), FAIL-SOFT: a degenerate zero-composition fit
-# (the quick/noout pseudo_additive D8 requests documented in the rkalos
-# ledger) leaves the td fields absent [2026-11-29 RETIRED for that request by
-# rkalos 0.1.0.9041 (eb19829): the reference input is X-11's RAW final tables,
-# a real decomposition even where the DELIVERED composition collapses, so the
-# fields now COMPUTE there; the attach's decline path for genuinely untestable
-# inputs is unchanged. The honest-edges block below carries the positive
-# assertion with the live-recorded words]. This file asserts what the product
+# (capabilities()$td_tests). The tests use raw X-11 tables for the
+# trading-day statistics. This file asserts what the product
 # does with both surfaces: the envelope carries them, the accessors, quality
 # report, diagnostics table and dashboard serve them, absent means Undefined
 # and nothing is fabricated, and where the native fit lacks residuals the
@@ -331,29 +325,20 @@ expect_true(m_auto$normality$status %in% c("Severe", "Bad", "Uncertain", "Good")
 expect_true(m_auto$independence$status %in% c("Severe", "Bad", "Uncertain", "Good"))
 
 # --- honest edges ----------------------------------------------------------
-# [2026-11-29: the eight absence arms this block carried under rkalos 9040
-# (td fields absent, availability "missing", status/column "Undefined", QR and
-# dashboard NA) were the fail-soft witness of the SUPERSEDED delivered-finals
-# input: the 'quick' pseudo_additive request publishes an identically-zero
-# DELIVERED composition, the pre-9041 attach read exactly that, and the
-# machine declined. rkalos 0.1.0.9041 (commit eb19829, per the m31 dossier)
-# reads the reference's RAW D11/D13 tables, a real decomposition
-# even where the delivered composition collapsed, so the fields now COMPUTE
-# and every retired arm is replaced by its positive counterpart below, with
-# the words live-recorded on the 9041 lane (probe-capture log). The
-# plotResiduals() refusal edge (no residual bundle) is a different surface
-# and stays unchanged.]
+# No deterministic effects. The delivered pseudo-additive decomposition
+# must preserve the X-11 tables and reconstruct the original observations.
 deg <- perX13(AirPassengers, "restricted", backend = "native",
               speclist = list(mode = "pseudo_additive", log = FALSE,
                               seasonal = rep("s3x3", 12L), trend_length = 13L))
 deg$run()
-expect_true("td.ftest.sa" %in% names(deg$output$diagnostics),
-            info = "the RAW-table input is testable even where the delivered composition collapsed")
+expect_true("td.ftest.sa" %in% names(deg$output$diagnostics))
 expect_true("td.ftest.sa" %in% names(deg$result$diagnostics))
 expect_true("td.ftest.i" %in% names(deg$output$diagnostics))
-expect_true(all(as.numeric(deg$output$finalSA) == 0) &&
-              all(as.numeric(deg$output$finalIrregular) == 0),
-            info = "the route still publishes the collapsed additive composition")
+expect_identical(deg$output$finalSA, deg$output$results$d11)
+expect_identical(deg$output$finalTrend, deg$output$results$d12)
+expect_identical(deg$output$finalIrregular, deg$output$results$d13)
+expect_equal(deg$output$finalTrend * (deg$output$finals$tables$d16 +
+             deg$output$finalIrregular - 1), AirPassengers, tolerance = 1e-12)
 # Wiring: still exactly the primitive on the reference-convention input
 # (levels here -- the fit's preadjustment log flag is FALSE).
 rd_deg <- x13_raw_td_input(deg)
@@ -362,19 +347,19 @@ ref_deg <- rkalos::native_residual_trading_days_tests(rd_deg$sa, rd_deg$irregula
             as.integer(stats::start(deg$output$finalSA)[2L]))
 expect_identical(deg$output$diagnostics$td.ftest.sa[c("value", "pvalue")],
                  ref_deg[["td-sa-all"]],
-                 info = "zero-composition td.ftest.sa wiring identical to the primitive on the RAW slice")
+                 info = "pseudo-additive td.ftest.sa wiring identical to the primitive on the RAW slice")
 expect_identical(deg$output$diagnostics$td.ftest.i[c("value", "pvalue")],
                  ref_deg[["td-i-all"]],
-                 info = "zero-composition td.ftest.i wiring identical to the primitive on the RAW slice")
+                 info = "pseudo-additive td.ftest.i wiring identical to the primitive on the RAW slice")
 # Captured words of this corner (live-recorded on the 9041 lane):
 expect_true(abs(deg$output$diagnostics$td.ftest.sa$value - 3.7271401952117116) <=
-              1e-12 * (1 + 3.7271401952117116), info = "zero-composition td-sa F tuple")
+              1e-12 * (1 + 3.7271401952117116), info = "pseudo-additive td-sa F tuple")
 expect_true(abs(deg$output$diagnostics$td.ftest.sa$pvalue - 0.0018323733135097459) <=
-              1e-12 * (1 + 0.0018323733135097459), info = "zero-composition td-sa p tuple")
+              1e-12 * (1 + 0.0018323733135097459), info = "pseudo-additive td-sa p tuple")
 expect_true(abs(deg$output$diagnostics$td.ftest.i$value - 2.445666006229994) <=
-              1e-12 * (1 + 2.445666006229994), info = "zero-composition td-i F tuple")
+              1e-12 * (1 + 2.445666006229994), info = "pseudo-additive td-i F tuple")
 expect_true(abs(deg$output$diagnostics$td.ftest.i$pvalue - 0.028140083719929682) <=
-              1e-12 * (1 + 0.028140083719929682), info = "zero-composition td-i p tuple")
+              1e-12 * (1 + 0.028140083719929682), info = "pseudo-additive td-i p tuple")
 m_deg <- persephone3:::diagnostic_metrics(deg)
 expect_identical(m_deg$td_sa_f$availability, "available")
 expect_true(is.finite(m_deg$td_sa_f$pvalue) && is.finite(m_deg$td_sa_f$statistic))
