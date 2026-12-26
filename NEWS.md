@@ -2,8 +2,10 @@
 
 ## Native X-13
 
-* The pinned rkalos dependency now includes Kalos `d64423d`, which speeds
-  up QR calculations in automatic X-13 fits with many regressors.
+* The pinned rkalos dependency now includes Kalos `34405b7`, which speeds
+  up automatic X-13 estimation, outlier detection and forecast standard
+  errors. The wrapper also protects decision records and the sigma policy
+  from garbage collection when constructing R results.
 
 * Non-log pseudo-additive fits now restore level effects without zeroing
   adjusted, trend and irregular components. Residual trading-day diagnostics
