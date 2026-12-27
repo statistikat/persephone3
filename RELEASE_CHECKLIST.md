@@ -7,12 +7,34 @@ R 4.1 or later and rkalos 0.9.1 or later. [DESCRIPTION](DESCRIPTION) pins
 the rkalos source revision. Version 0.9.1 is untagged. Java 21 or newer is
 required for the optional rjd3 backend and examples that use it.
 
-The current changes add overall grades from a subset of the diagnostics
-on successful native X-13 and TRAMO/SEATS fits. They also cover direct
-and indirect hierarchy tests without Java, quarterly fixed X-13, and the
-known X-13 failure on a series with constant year-on-year changes. These
-changes need their own evidence. The earlier results below apply only to
-the revisions named.
+## Local verification, 2026-12-27 to 2026-12-28
+
+Persephone3 `efcdd4a` with rkalos `b492b0d` and Kalos `02e9ddf` ran on
+Apple Silicon macOS with R 4.5.2. The reference used JD+ 3.9.0.
+
+- With each of Highcharter 0.9.5 and 12.6.0 the application suite passed
+  11,315 assertions in 75 files and the separate JVM comparison passed
+  5,923 assertions in six files. The 14 existing warnings were unchanged.
+- In an isolated library without Java, 1,020 assertions in 15 files and
+  all 41 lifecycle steps passed. The direct and indirect hierarchy tests
+  returned the same p-values with and without the reference packages.
+  The regressions cover quarterly fixed X-13 and the two backend errors
+  on the 48-month example with constant year-on-year changes.
+- The source archive passed `R CMD check --as-cran --no-manual --no-tests`
+  with incoming checks disabled, including examples and six vignettes.
+  The application tests ran separately.
+- Accelerate and OpenBLAS each reproduced the previous 937 successful
+  Eurostat fits byte for byte after excluding the core revision. The same
+  12 requests failed on short series. All 937 received an overall grade
+  on both providers, with identical outcomes.
+- On the 936 fits available from both engines, all 16,224 individual
+  grades and all 936 overall grades agreed for the shared tests. With
+  the full JD+ diagnostics, 432 of 432 X-13 and 489 of 504 TRAMO/SEATS
+  grades agreed. The three SEATS variance and cross-correlation tests
+  unavailable from saved native fits explain all 15 differences between
+  Good and Uncertain. See the [grading rules](vignettes/persephone-diagnostics.Rmd).
+
+Hosted checks and domain review for this revision remain open.
 
 ## Checks for the release candidate
 
