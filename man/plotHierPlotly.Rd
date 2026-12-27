@@ -12,6 +12,7 @@ plotHierPlotly(
   drawPoints = FALSE,
   annualComparison = NULL,
   series = NULL,
+  showOutliers = TRUE,
   ...
 )
 }
@@ -28,6 +29,11 @@ cubic interpolation; \code{"spline"}: the overshooting not-a-knot cubic spline)}
 \item{drawPoints}{logical, draw a marker at each observation}
 
 \item{annualComparison}{integer, month or quarter marked in every year}
+
+\item{series}{name of the selected aggregate in groups mode}
+
+\item{showOutliers}{logical, mark detected outliers with dots and dashed
+vertical lines}
 
 \item{...}{passed to \code{\link[plotly:plot_ly]{plotly::plot_ly()}}}
 }

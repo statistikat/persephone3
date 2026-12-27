@@ -15,7 +15,8 @@
   annualComparison = NULL,
   series = NULL,
   plotEngine = c("dygraph", "plotly"),
-  ...
+  ...,
+  showOutliers = TRUE
 )
 
 \method{plot}{persephoneSingle}(
@@ -61,12 +62,13 @@ than one aggregate; if it has only one, that one is plotted by default.}
 dygraphs plots) or \code{"plotly"} (plotly plots); both in the style of
 \code{\link[=plotSeasIrrCal]{plotSeasIrrCal()}} with smoothed lines and Highcharts colours.}
 
-\item{...}{other plotting parameters to affect the plot. Not currently used.}
-
-\item{forecasts}{logical flag indicating if forecasts should be plotted}
+\item{...}{additional options passed to \code{\link[plotly:plot_ly]{plotly::plot_ly()}} for Plotly plots.}
 
 \item{showOutliers}{logical flag specifying if outliers should be highlighted
-in the plot}
+in the plot. For a hierarchy, only outliers from the selected aggregate's
+own fit are marked, at the original monthly or quarterly observations.}
+
+\item{forecasts}{logical flag indicating if forecasts should be plotted}
 }
 \value{
 Returns a \code{dygraphs} (if \code{plotEngine="dygraph"}) or \code{plotly}
@@ -83,6 +85,7 @@ well as one year forecasts with prediction intervals of the original series.
 For \code{\link[=perHts]{perHts()}} objects, the function plots the original
 aggregate series
 as well as the directly and indirectly seasonally adjusted aggregate series.
+A default title includes the aggregate name when available.
 }
 \details{
 If no run has been performed on the \link{persephone} object,

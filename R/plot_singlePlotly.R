@@ -298,6 +298,7 @@ plotSinglePlotly <- function(
 #' Interactive plotly plot for hierarchicalTimeSeries objects
 #' @inheritParams plotSinglePlotly
 #' @param x a `hierarchicalTimeSeries` object
+#' @param series name of the selected aggregate in groups mode
 #' @keywords internal
 plotHierPlotly <- function(
   x,
@@ -307,15 +308,12 @@ plotHierPlotly <- function(
   drawPoints = FALSE,
   annualComparison = NULL,
   series = NULL,
+  showOutliers = TRUE,
   ...
 ) {
   dp <- drawPoints && !isSmoothed(smooth)
   focus <- hierFocus(x, series)
-  y <- if (is.null(focus$sa_dir) && is.null(focus$sa_indir)) {
-    if (is.null(focus$name)) x$ts else focus$y
-  } else {
-    focus$y
-  }
+  y <- focus$y
   if (is.null(focus$sa_dir) && is.null(focus$sa_indir)) {
     if (is.null(main)) {
       main <- hierPlotTitle("Original Aggregate Series", focus$name)
@@ -360,6 +358,18 @@ plotHierPlotly <- function(
           color = unname(colors[sn]),
           drawPoints = dp
         )
+    }
+    outliers <- hierOutliers(focus$object, y, showOutliers && !is.null(focus$sa_dir))
+    for (type in names(outliers)) {
+      points <- outliers[[type]]
+      color <- hierOutlierColors[[type]]
+      p <- p %>%
+        plotly::add_trace(
+          x = points$date, y = points$value, type = "scatter",
+          mode = "markers", name = type, marker = list(color = color, size = 5),
+          hovertemplate = paste0(type, " %{x|%Y-%m-%d}<extra></extra>")
+        ) %>%
+        p3_add_shapes(plotlyVLines(points$date, color, dash = "dash"))
     }
   }
   if (!is.null(annualComparison)) {
