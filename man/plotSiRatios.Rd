@@ -15,24 +15,24 @@ plotSiRatios(
 \arguments{
 \item{x}{an object of class \link{persephone}.}
 
-\item{plotEngine}{character. Either \code{"plotly"} (default, interactive plotly
-plots) or \code{"ggplot"} (static ggplot2 plots).}
+\item{plotEngine}{character. Use \code{"hc"} for interactive Highcharts plots
+(default for native fits), \code{"plotly"} for interactive plotly plots
+(default for rjd3 fits) or \code{"ggplot"} for static ggplot2 plots.}
 
-\item{main}{plot title (\code{""}: no title).}
+\item{main}{plot title (\code{""}: no title). Ignored for \code{"hc"}.}
 
 \item{interactive}{If \code{plotEngine="ggplot"}, whether to wrap in plotly for
-basic interactivity. Ignored for \code{plotEngine="plotly"}.}
+basic interactivity. Ignored for the other engines.}
 
 \item{...}{other parameters passed to the underlying plot function.}
 }
 \value{
-A plotly object (if \code{plotEngine="plotly"}) or a ggplot/plotly
-object (if \code{plotEngine="ggplot"}).
+A highchart, plotly or ggplot object.
 }
 \description{
-Create SI-ratio plots using either plotly (interactive) or ggplot2 (static).
-This is a unified interface for \link{plotSiRatiosPlotly} and
-\link{plotSiRatiosGgplot}.
+Create SI-ratio plots using \link{plotSiRatiosHc}, \link{plotSiRatiosPlotly} or
+\link{plotSiRatiosGgplot}. The interactive plots use small dots for the SI
+ratios so nearby observations remain visible.
 }
 \details{
 For \code{x13Single} objects, displays SI-ratios, replaced SI-ratios, seasonal

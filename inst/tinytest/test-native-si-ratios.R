@@ -23,6 +23,13 @@ for (mode in names(objects)) {
       `Seasonal Factor` = factor, `SF Mean` = stats::ave(as.numeric(factor), cycle(si), FUN = mean))
   }
   hc <- x$plotSiRatios()$x$hc_opts$series
+  # Include the parent series used for the legend and each period's data.
+  dots <- Filter(function(s) s$name %in% c("SI-Ratio", "Replaced SI-Ratio"), hc)
+  expect_true(length(dots) > 0L)
+  expect_true(all(vapply(dots, function(s) {
+    isTRUE(s$marker$enabled) && identical(s$marker$symbol, "circle") &&
+      identical(s$marker$radius, 1.5)
+  }, logical(1))))
   static <- x$plotSiRatios(plotEngine = "ggplot")
   for (name in names(expected)) {
     cells <- Filter(function(s) identical(s$name, name) && length(s$data) > 0L, hc)
