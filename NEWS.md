@@ -1,5 +1,16 @@
 # persephone3 (development version)
 
+## Hierarchies and dashboards
+
+* The Start tab summarizes all series or the rows selected in the dashboard.
+  It uses saved fits and shows unavailable results separately.
+* `perHts()` accepts an optional `aggregate_name` display label for a classic
+  hierarchy. Existing component IDs, paths and reconciliation keys are unchanged.
+* Aggregate plots now mark the selected aggregate's outliers even with explicit
+  smoothing or Plotly. Highcharts SI-ratio plots use smaller dots.
+* Source installation requires rkalos 0.9.1 or later. Its default build uses
+  the BLAS and LAPACK configured by R.
+
 ## Native X-13
 
 * The pinned rkalos dependency now includes Kalos `34405b7`, which speeds
