@@ -21,7 +21,8 @@ perHts(
   ref_year = NULL,
   adjustment = c("both", "direct", "indirect"),
   iterate = TRUE,
-  backend = NULL
+  backend = NULL,
+  aggregate_name = NULL
 )
 }
 \arguments{
@@ -120,6 +121,12 @@ method-specific defaults of \code{\link[=perTramo]{perTramo()}} / \code{\link[=p
 
 \item{backend}{Backend for the aggregate and newly created components. Existing
 component objects retain their recorded backend, independently of iterate.}
+
+\item{aggregate_name}{Optional nonblank display label for the top aggregate
+in printed summaries, plots and dashboards. When supplied, \code{qualityTable()}
+adds a \code{label} column. The root component ID remains \code{""}, child paths
+and reconciliation keys stay unchanged. With \code{groups}, use the aggregate
+names in that list. The default \code{NULL} keeps the original labels.}
 }
 \description{
 Combine mutliple objects of persephone objects into a new persephone object.
@@ -136,7 +143,7 @@ A p-value below 0.05 on either test flags residual seasonality.
 }
 \examples{
 deaths <- perHts(male = mdeaths, female = fdeaths, method = "x13",
-                 template = "rsa3", backend = "native")
+                 template = "rsa3", backend = "native", aggregate_name = "All deaths")
 deaths$run()
 totals <- deaths$reconcile()
 totals$diagnostics

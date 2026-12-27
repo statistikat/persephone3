@@ -60,6 +60,8 @@ hierarchicalTimeSeries <- R6::R6Class(
     #' @param spec a model specification object of class JD3_X13_SPEC or JD3_TRAMOSEATS_SPEC
     #'   returned by [rjd3x13::x13_spec()] or [rjd3tramoseats::tramoseats_spec()].
     #' @param backend Backend for the aggregate and new components; existing objects retain theirs.
+    #' @param aggregate_name Optional nonblank display label for the top aggregate.
+    #'   Use only without `groups`. Component paths and reconciliation keys stay unchanged.
     #' @param weights either a vector if the same weight is used for all time
     #'   points or a list of ts objects or a mts object if the weight varies
     #'   for different time points. They must have the same length as the
@@ -115,9 +117,19 @@ hierarchicalTimeSeries <- R6::R6Class(
       ref_year = NULL, adjustment = c("both", "direct", "indirect"),
       iterate = TRUE,
       speclist = NULL,
-      backend = NULL
+      backend = NULL,
+      aggregate_name = NULL
     ) {
-      #browser()
+      if (!is.null(aggregate_name)) {
+        if (!is.null(groups))
+          stop("Use the names in 'groups' instead of 'aggregate_name' for grouped hierarchies.",
+               call. = FALSE)
+        if (!is.character(aggregate_name) || length(aggregate_name) != 1L ||
+            !is.null(dim(aggregate_name)) || is.na(aggregate_name) ||
+            !nzchar(trimws(aggregate_name)))
+          stop("'aggregate_name' must be one nonblank string or NULL.", call. = FALSE)
+        private$aggregate_label <- unname(aggregate_name)
+      }
       private$adjustment <- match.arg(adjustment)
       self$indirect <- switch(private$adjustment, direct = FALSE, indirect = TRUE, NA)
       if (stats::is.mts(list)) list <- setNames(lapply(seq_len(NCOL(list)), function(i) list[, i]), colnames(list))
@@ -285,11 +297,21 @@ hierarchicalTimeSeries <- R6::R6Class(
     #' @field indirect whether to use direct or indirect adjustment
     indirect = NA,
 
-    #' @description print a hierarchical timeseries to screen
-    qualityTable = function() private$agg_table(self$iterate(printDiagnostics, asTable = TRUE)),
+    #' @description Return quality diagnostics for the hierarchy. When
+    #'   `aggregate_name` is set, `label` gives the display names and
+    #'   `component` retains the paths used by `getComponent()`.
+    qualityTable = function() {
+      tbl <- private$agg_table(self$iterate(printDiagnostics, asTable = TRUE))
+      if (!is.null(self$aggregate_name)) {
+        tbl$label <- hts_display_labels(tbl$component, self$aggregate_name)
+        tbl <- tbl[c("component", "label", setdiff(names(tbl), c("component", "label")))]
+      }
+      tbl
+    },
     #' @description Print the hierarchy.
     print = function() {
       tbl <- private$print_table()
+      tbl$component <- hts_display_labels(tbl$component, self$aggregate_name)
       if (all(!tbl$run)) {
         tbl <- tbl[, 1:4]
       } # hier 1:3 wenn class statt method + type
@@ -515,6 +537,8 @@ hierarchicalTimeSeries <- R6::R6Class(
 
   # ---- Active Bindings ----
   active = list(
+    #' @field aggregate_name Read-only display label for the top aggregate, or `NULL`.
+    aggregate_name = function() private$aggregate_label,
     #' @field directHierarchy Observed directly adjusted series, summation
     #'   groups and root aggregate names for a fitted additive hierarchy.
     #'   Nested nodes use slash-separated paths. Weighted means and
@@ -673,6 +697,7 @@ hierarchicalTimeSeries <- R6::R6Class(
 
   # ---- Private Methods ----
   private = list(
+    aggregate_label = NULL,
     adjustment = "both", # one of c("both", "direct", "indirect")
     # groups mode
     struct = NULL, # list(aggregates = , leaves = ) of the groups argument
@@ -1364,6 +1389,11 @@ hierarchicalTimeSeries <- R6::R6Class(
 #'   (only takes effect when a spec/parameter is supplied). Plain ts/mts components inherit
 #'   method and template only if iterate is TRUE; otherwise they are created with the
 #'   method-specific defaults of [perTramo()] / [perX13()].
+#' @param aggregate_name Optional nonblank display label for the top aggregate
+#'   in printed summaries, plots and dashboards. When supplied, `qualityTable()`
+#'   adds a `label` column. The root component ID remains `""`, child paths
+#'   and reconciliation keys stay unchanged. With `groups`, use the aggregate
+#'   names in that list. The default `NULL` keeps the original labels.
 #' @details After running the direct fits on an additive hierarchy, call
 #'   `ht$reconcile()` to keep its root totals fixed and make the adjusted
 #'   components sum to them. Supply aggregate names via `fixed` to choose
@@ -1373,7 +1403,7 @@ hierarchicalTimeSeries <- R6::R6Class(
 #'   A p-value below 0.05 on either test flags residual seasonality.
 #' @examples
 #' deaths <- perHts(male = mdeaths, female = fdeaths, method = "x13",
-#'                  template = "rsa3", backend = "native")
+#'                  template = "rsa3", backend = "native", aggregate_name = "All deaths")
 #' deaths$run()
 #' totals <- deaths$reconcile()
 #' totals$diagnostics
@@ -1416,7 +1446,8 @@ perHts <- function(
   weights = NULL, groups = NULL, td = NULL, user = NULL, cl_weights = NULL,
   ref_year = NULL, adjustment = c("both", "direct", "indirect"),
   iterate = TRUE,
-  backend = NULL
+  backend = NULL,
+  aggregate_name = NULL
 ) {
   hierarchicalTimeSeries$new(
     ...,
@@ -1430,7 +1461,8 @@ perHts <- function(
     weights = weights, groups = groups, td = td, user = user, cl_weights = cl_weights,
     ref_year = ref_year, adjustment = match.arg(adjustment),
     iterate = iterate,
-    backend = backend
+    backend = backend,
+    aggregate_name = aggregate_name
   )
 }
 

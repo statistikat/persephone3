@@ -8,7 +8,8 @@
 hierFocus <- function(x, series = NULL) {
   if (is.null(x$groups)) {
     return(list(
-      name = NULL,
+      name = x$aggregate_name,
+      object = x,
       y = x$ts,
       sa_dir = x$adjustedDirect,
       sa_indir = x$adjustedIndirect
@@ -32,9 +33,11 @@ hierFocus <- function(x, series = NULL) {
       call. = FALSE
     )
   }
+  object <- x$getComponent(agg)
   list(
     name = agg,
-    y = x$getComponent(agg)$ts,
+    object = object,
+    y = object$ts,
     sa_dir = tryCatch(x$getAdjustedDirect(agg), error = function(e) NULL),
     sa_indir = tryCatch(x$getAdjustedIndirect(agg), error = function(e) NULL)
   )
@@ -43,6 +46,53 @@ hierFocus <- function(x, series = NULL) {
 # plot title for an aggregate series with the name of the aggregate in brackets
 hierPlotTitle <- function(title, name) {
   if (is.null(name)) title else paste0(title, " (", name, ")")
+}
+
+# Use the selected aggregate's own fit. Its children can have different
+# outliers, and an indirectly adjusted aggregate may have no fit at all.
+hierOutliers <- function(object, y, showOutliers) {
+  if (!isTRUE(showOutliers) || is.null(object$output)) return(list())
+  outliers <- getOutliers(object)
+  if (!nrow(outliers)) return(list())
+  freq <- stats::frequency(y)
+  periods <- outlier_period_index(outliers$date, freq)
+  index <- match(periods, round(as.numeric(stats::time(y)) * freq))
+  keep <- !is.na(index) & outliers$type %in% names(hierOutlierColors)
+  if (!any(keep)) return(list())
+  points <- data.frame(
+    index = index[keep], date = outlier_period_dates(periods[keep], freq),
+    value = as.numeric(y[index[keep]])
+  )
+  types <- outliers$type[keep]
+  split(points, factor(types, levels = unique(types)))
+}
+
+hierOutlierColors <- c(AO = "red", LS = "orange", TC = "dodgerblue")
+
+hierMarkerSeries <- function(series, y, outliers) {
+  for (type in names(outliers)) {
+    marker <- y
+    marker[] <- NA_real_
+    marker[outliers[[type]]$index] <- outliers[[type]]$value
+    columns <- colnames(series)
+    series <- cbind(series, marker)
+    colnames(series) <- c(columns, paste0("otl", type))
+  }
+  series
+}
+
+dyHierOutliers <- function(graph, outliers) {
+  for (type in names(outliers)) {
+    color <- hierOutlierColors[[type]]
+    graph <- dySeries(graph, paste0("otl", type), label = type,
+                      drawPoints = TRUE, strokeWidth = 0, color = color,
+                      pointShape = "dot", pointSize = 2.5)
+    for (date in as.character(outliers[[type]]$date)) {
+      graph <- dyEvent(graph, date, label = NULL, labelLoc = "bottom",
+                       strokePattern = "dashed", color = color)
+    }
+  }
+  graph
 }
 
 #' Interactive time series plot for a persephone object
@@ -58,6 +108,7 @@ hierPlotTitle <- function(title, name) {
 #' For [perHts()] objects, the function plots the original
 #' aggregate series
 #' as well as the directly and indirectly seasonally adjusted aggregate series.
+#' A default title includes the aggregate name when available.
 #'
 #' If no run has been performed on the [persephone] object,
 #' only the original (aggregate) time series is plotted.
@@ -80,7 +131,8 @@ hierPlotTitle <- function(title, name) {
 #' @param main plot title (`""`: no title)
 #' @param forecasts logical flag indicating if forecasts should be plotted
 #' @param showOutliers logical flag specifying if outliers should be highlighted
-#'   in the plot
+#'   in the plot. For a hierarchy, only outliers from the selected aggregate's
+#'   own fit are marked, at the original monthly or quarterly observations.
 #' @param rangeSelector logical flag specifying if a range selector should be
 #'   included in the plot (default: `FALSE`)
 #' @param smooth logical flag or `"spline"` specifying if the series should be
@@ -100,7 +152,7 @@ hierPlotTitle <- function(title, name) {
 #' @param plotEngine character. Either `"dygraph"` (default, interactive
 #'   dygraphs plots) or `"plotly"` (plotly plots); both in the style of
 #'   [plotSeasIrrCal()] with smoothed lines and Highcharts colours.
-#' @param ... other plotting parameters to affect the plot. Not currently used.
+#' @param ... additional options passed to [plotly::plot_ly()] for Plotly plots.
 #'
 #' @return Returns a `dygraphs` (if `plotEngine="dygraph"`) or `plotly`
 #'   object.
@@ -140,11 +192,13 @@ plot.hierarchicalTimeSeries <- function(x, main=NULL,
                             rangeSelector=FALSE, smooth=TRUE, drawPoints=FALSE,
                             annualComparison=NULL,
                             series=NULL,
-                            plotEngine = c("dygraph", "plotly"), ...){
+                            plotEngine = c("dygraph", "plotly"), ...,
+                            showOutliers = TRUE){
 
   plotEngine <- match.arg(plotEngine)
   if (is.null(x$groups) && is.null(series) && missing(smooth) && plotEngine == "dygraph")
-    return(plot_aggregate_observations(x, main, rangeSelector, drawPoints, annualComparison, ...))
+    return(plot_aggregate_observations(x, main, rangeSelector, drawPoints, annualComparison,
+                                       showOutliers = showOutliers, ...))
   if (plotEngine == "plotly") {
     return(plotHierPlotly(
       x,
@@ -154,6 +208,7 @@ plot.hierarchicalTimeSeries <- function(x, main=NULL,
       drawPoints = drawPoints,
       annualComparison = annualComparison,
       series = series,
+      showOutliers = showOutliers,
       ...
     ))
   }
@@ -223,7 +278,6 @@ plot.hierarchicalTimeSeries <- function(x, main=NULL,
     focus, main = main, rangeSelector = rangeSelector,
     drawPoints = drawPoints, annualComparison = annualComparison) {
 
-    focus <- hierFocus(x, series)
     if (is.null(main)) {
       main <- hierPlotTitle(
         "Original, Directly and Indirectly Adjusted Aggregate Series",
@@ -278,6 +332,8 @@ plot.hierarchicalTimeSeries <- function(x, main=NULL,
         sa_dir = p3_series_colors[["Direct SA"]],
         sa_indir = p3_series_colors[["Indirect SA"]]
       )
+      outliers <- hierOutliers(focus$object, y, showOutliers && !is.null(sa_dir))
+      ts <- hierMarkerSeries(ts, y, outliers)
       graphObj <- dygraph(
         dyData(ts, smooth = smooth, smooth_cols = series_names),
         main = main
@@ -294,7 +350,7 @@ plot.hierarchicalTimeSeries <- function(x, main=NULL,
       graphObj <- graphObj %>% dyLegend(width = 290)
     # }
 
-    # Outliers not implemented
+    graphObj <- dyHierOutliers(graphObj, outliers)
 
     if (rangeSelector) {
       graphObj <- graphObj %>%
@@ -333,7 +389,7 @@ plot.hierarchicalTimeSeries <- function(x, main=NULL,
     ts <- if (is.null(x$groups)) x$ts else focus$y
     p3_fluid(preRunPlot(
       ts = ts,
-      main = hierPlotTitle("Original Aggregate Time Series", focus$name),
+      main = if (is.null(main)) hierPlotTitle("Original Aggregate Time Series", focus$name) else main,
       rangeSelector = rangeSelector,
       drawPoints = drawPoints,
       annualComparison = annualComparison
@@ -371,7 +427,7 @@ plot_aggregate_observations <- function(x, main=NULL,
                          annualComparison=annualComparison){
 
     if (is.null(main)) {
-      main <- "Original Aggregate Time Series"
+      main <- hierPlotTitle("Original Aggregate Time Series", x$aggregate_name)
     }
 
     graphObj <- dygraph(ts, main = main) %>%
@@ -402,7 +458,8 @@ plot_aggregate_observations <- function(x, main=NULL,
     annualComparison = annualComparison) {
 
     if (is.null(main)) {
-      main <- "Original, Directly and Indirectly Adjusted Aggregate Series"
+      main <- hierPlotTitle("Original, Directly and Indirectly Adjusted Aggregate Series",
+                            x$aggregate_name)
     }
 
     y <- x$ts
@@ -431,29 +488,8 @@ plot_aggregate_observations <- function(x, main=NULL,
       }
     }
 
-    outliers <- if (isTRUE(showOutliers)) getOutliers(x) else NULL
-    colors <- c(AO = "red", LS = "orange", TC = "dodgerblue")
-    marker_names <- character(0)
-    if (is.data.frame(outliers) && nrow(outliers) > 0L) {
-      # Match calendar dates to observation periods (including quarterly data).
-      period <- floor(as.numeric(zoo::as.yearmon(outliers$date)) *
-                        frequency(y) + 1e-7)
-      index <- match(period, round(as.numeric(time(y)) * frequency(y)))
-      keep <- !is.na(index) & outliers$type %in% names(colors)
-      outliers <- outliers[keep, , drop = FALSE]
-      index <- index[keep]
-      for (type in unique(outliers$type)) {
-        marker <- y
-        marker[] <- NA_real_
-        positions <- index[outliers$type == type]
-        marker[positions] <- y[positions]
-        series_names <- colnames(series)
-        series <- cbind(series, marker)
-        marker_name <- paste0("otl", type)
-        colnames(series) <- c(series_names, marker_name)
-        marker_names[type] <- marker_name
-      }
-    }
+    outliers <- hierOutliers(x, y, showOutliers)
+    series <- hierMarkerSeries(series, y, outliers)
 
     graphObj <- dygraph(series, main = main) %>%
       dySeries("y", label = "Original", drawPoints = drawPoints) %>%
@@ -461,16 +497,7 @@ plot_aggregate_observations <- function(x, main=NULL,
       dySeries("sa_indir", label = "Indirect SA") %>%
       dyLegend(width = if (has_forecast) 400 else 290)
 
-    for (type in names(marker_names)) {
-      graphObj <- dySeries(graphObj, marker_names[[type]], label = type,
-                           drawPoints = TRUE, strokeWidth = 0,
-                           color = colors[[type]], pointShape = "dot",
-                           pointSize = 2.5)
-      for (date in as.character(outliers$date[outliers$type == type])) {
-        graphObj <- dyEvent(graphObj, date, label = NULL, labelLoc = "bottom",
-                            strokePattern = "dashed", color = colors[[type]])
-      }
-    }
+    graphObj <- dyHierOutliers(graphObj, outliers)
 
     # Configure colors before collapsing the three forecast columns into
     # custom bars: dySeries otherwise initializes colors from the raw columns.

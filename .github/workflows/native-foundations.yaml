@@ -43,6 +43,11 @@ jobs:
           stopifnot(all(as.logical(forecasts)))
           dashboard <- tinytest::run_test_file("inst/tinytest/test-native-dashboard.R")
           stopifnot(all(as.logical(dashboard)))
+          for (name in c("dashboard-overview", "hierarchical-plot",
+                         "hts-aggregate-name", "template-defaults")) {
+            checks <- tinytest::run_test_file(paste0("inst/tinytest/test-", name, ".R"))
+            stopifnot(length(checks) > 0L, all(as.logical(checks)))
+          }
           residuals <- tinytest::run_test_file("inst/tinytest/test-native-residuals.R")
           stopifnot(all(as.logical(residuals)))
           tramo <- tinytest::run_test_file("inst/tinytest/test-native-tramoseats.R")

@@ -57,6 +57,8 @@ Reconstruct the hierarchy to change weights after construction.}
 \section{Active bindings}{
   \if{html}{\out{<div class="r6-active-bindings">}}
   \describe{
+    \item{\code{aggregate_name}}{Read-only display label for the top aggregate, or \code{NULL}.}
+
     \item{\code{directHierarchy}}{Observed directly adjusted series, summation
 groups and root aggregate names for a fitted additive hierarchy.
 Nested nodes use slash-separated paths. Weighted means and
@@ -157,7 +159,8 @@ standard errors are retained when supplied by the computation backend.}
   adjustment = c("both", "direct", "indirect"),
   iterate = TRUE,
   speclist = NULL,
-  backend = NULL
+  backend = NULL,
+  aggregate_name = NULL
 )}
     \if{html}{\out{</div>}}
   }
@@ -234,6 +237,8 @@ For plain ts/mts components, method and template are inherited only if iterate i
       \item{\code{speclist}}{a list of additional arguments for customizing the model specifications,
 passed to the rjd3 specification functions internally. As alternative input to \code{...}.}
       \item{\code{backend}}{Backend for the aggregate and new components; existing objects retain theirs.}
+      \item{\code{aggregate_name}}{Optional nonblank display label for the top aggregate.
+Use only without \code{groups}. Component paths and reconciliation keys stay unchanged.}
     }
     \if{html}{\out{</div>}}
   }
@@ -263,7 +268,9 @@ be returned invisibly}
 \if{html}{\out{<a id="method-hierarchicalTimeSeries-qualityTable"></a>}}
 \if{latex}{\out{\hypertarget{method-hierarchicalTimeSeries-qualityTable}{}}}
 \subsection{\code{hierarchicalTimeSeries$qualityTable()}}{
-  print a hierarchical timeseries to screen
+  Return quality diagnostics for the hierarchy. When
+\code{aggregate_name} is set, \code{label} gives the display names and
+\code{component} retains the paths used by \code{getComponent()}.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{hierarchicalTimeSeries$qualityTable()}

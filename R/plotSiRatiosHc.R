@@ -24,6 +24,8 @@ plotSiRatiosHc <- function(x) {
   dat$x <- as.integer(dat$cycleName) + (dat$year - min(dat$year)) / nyears
   dat <- dat[order(dat$x), ]
   dat$myIndex <- seq_len(nrow(dat)) - 1L
+  # Highcharts measures the radius, while plotly uses a 3 px diameter.
+  si_marker <- list(enabled = TRUE, symbol = "circle", radius = 1.5)
 
   if ("Seasonal Factor" %in% names(dat)) {
     hc <- highcharter::highchart()
@@ -78,7 +80,7 @@ plotSiRatiosHc <- function(x) {
         name = "SI-Ratio",
         color = "#00643C",
         lineWidth = 0,
-        marker = list(symbol = "circle")
+        marker = si_marker
       )
 
     for (x2 in split(dat, dat$cycleName)) {
@@ -90,12 +92,7 @@ plotSiRatiosHc <- function(x) {
           color = "#00643C",
           lineWidth = 0,
 
-          #type = "scatter",
-          #findNearestPointBy = "x",
-          marker = list(
-            enabled = TRUE,
-            symbol = "circle"
-          ),
+          marker = si_marker,
           states = list(
             hover = list(
               lineWidthPlus = 0
@@ -110,7 +107,7 @@ plotSiRatiosHc <- function(x) {
         name = "Replaced SI-Ratio",
         color = "red",
         lineWidth = 0,
-        marker = list(symbol = "circle")
+        marker = si_marker
       )
 
     for (x2 in split(dat, dat$cycleName)) {
@@ -122,12 +119,7 @@ plotSiRatiosHc <- function(x) {
           color = "red",
           lineWidth = 0,
 
-          #type = "scatter",
-          #findNearestPointBy = "x",
-          marker = list(
-            enabled = TRUE,
-            symbol = "circle"
-          ),
+          marker = si_marker,
           states = list(
             hover = list(
               lineWidthPlus = 0
@@ -169,7 +161,7 @@ plotSiRatiosHc <- function(x) {
         data = list(),
         name = "SI-Ratio",
         color = "#00643C",
-        marker = list(symbol = "circle")
+        marker = si_marker
       )
 
     for (x2 in split(dat, dat$cycleName)) {
@@ -180,10 +172,7 @@ plotSiRatiosHc <- function(x) {
           linkedTo = ":previous",
           color = "#00643C",
 
-          marker = list(
-            enabled = TRUE,
-            symbol = "circle"
-          ),
+          marker = si_marker,
           states = list(
             hover = list(
               lineWidthPlus = 0

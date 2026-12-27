@@ -51,16 +51,17 @@ si_plot_data <- function(x) {
 
 #' SI-Ratio Plot
 #'
-#' Create SI-ratio plots using either plotly (interactive) or ggplot2 (static).
-#' This is a unified interface for [plotSiRatiosPlotly] and
-#' [plotSiRatiosGgplot].
+#' Create SI-ratio plots using [plotSiRatiosHc], [plotSiRatiosPlotly] or
+#' [plotSiRatiosGgplot]. The interactive plots use small dots for the SI
+#' ratios so nearby observations remain visible.
 #'
 #' @param x an object of class [persephone].
-#' @param plotEngine character. Either `"plotly"` (default, interactive plotly
-#'   plots) or `"ggplot"` (static ggplot2 plots).
-#' @param main plot title (`""`: no title).
+#' @param plotEngine character. Use `"hc"` for interactive Highcharts plots
+#'   (default for native fits), `"plotly"` for interactive plotly plots
+#'   (default for rjd3 fits) or `"ggplot"` for static ggplot2 plots.
+#' @param main plot title (`""`: no title). Ignored for `"hc"`.
 #' @param interactive If `plotEngine="ggplot"`, whether to wrap in plotly for
-#'   basic interactivity. Ignored for `plotEngine="plotly"`.
+#'   basic interactivity. Ignored for the other engines.
 #' @param ... other parameters passed to the underlying plot function.
 #'
 #' @details
@@ -68,8 +69,7 @@ si_plot_data <- function(x) {
 #' factors, and their mean. For `tramoseatsSingle` objects, shows SI-ratios
 #' and their mean.
 #'
-#' @return A plotly object (if `plotEngine="plotly"`) or a ggplot/plotly
-#'   object (if `plotEngine="ggplot"`).
+#' @return A highchart, plotly or ggplot object.
 #'
 #' @examples
 #' x <- perX13(AirPassengers)

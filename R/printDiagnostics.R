@@ -1,3 +1,9 @@
+# Label the root only after matching direct and indirect diagnostics by path.
+hts_display_labels <- function(component, aggregate_name) {
+  if (!is.null(aggregate_name)) component[component == ""] <- aggregate_name
+  component
+}
+
 # join a component prefix ("" for the root of a hierarchical object) with the
 # name of a sub-series, as asTable_nested_list() builds the component ids
 aggPath <- function(prefix, name) {

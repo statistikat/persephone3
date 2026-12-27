@@ -22,9 +22,11 @@ backend. Choose `backend = "rjd3"` to fit with the JDemetra+ reference engine.
 ## Installation
 
 The release-review features documented here are on the `rkalos_backend`
-branch. The native backend requires LP64 OpenBLAS with CBLAS and LAPACKE.
-Once the library and its development headers are installed, the following
-command installs Persephone3 and its pinned rkalos dependency.
+branch. The following command installs Persephone3 and its pinned
+rkalos dependency (at least 0.9.1). Building rkalos from source requires
+a C++17 toolchain and Rcpp. By default it uses the LP64 BLAS and LAPACK
+configured by R. A separate OpenBLAS installation with CBLAS and LAPACKE
+is needed only for the optional OpenBLAS build.
 
 ```r
 remotes::install_github("statistikat/persephone3", ref = "rkalos_backend")
@@ -145,6 +147,15 @@ in R. Open it with `vignette("release-review", package = "persephone3")`.
 - **Resume a batch.** On a `perBatch()` object, `$run(resume = TRUE)`
   reuses successful, current component fits and retries the remaining work.
   Its `$outcomes` table records each component's status.
+- **Review a batch or hierarchy.** Open `createDashboard(fit)` after
+  running the fits. The Start tab summarizes series lengths, transformations,
+  decomposition modes, ARIMA models, quality and automatic outliers. Select
+  rows and choose **Selected only** to compare a subset without refitting.
+- **Name the top aggregate.** In a classic hierarchy, use
+  `perHts(a = mdeaths, b = fdeaths, aggregate_name = "All deaths")`.
+  The label appears in printed summaries, plots and the dashboard.
+  `$qualityTable()` adds a display label and retains the original component
+  paths. Grouped hierarchies already use the names supplied in `groups`.
 - **Reconcile a hierarchy.** For a fitted additive `perHts()` hierarchy,
   `$reconcile()` returns adjusted component levels that add up to the
   directly adjusted root totals.
