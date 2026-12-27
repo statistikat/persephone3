@@ -83,7 +83,12 @@ quality_component <- function(output, name, n, levels = FALSE) {
     if (length(idx) != 1L) return(NULL)
     y <- components$values[[idx]]
   } else {
-    y <- output$results[[if (name == "SeasonallyAdjusted") "d11" else "d13"]]
+    key <- if (name == "SeasonallyAdjusted") "d11" else "d13"
+    y <- output$results[[key]]
+    # Explicit external RegARIMA controls keep the extended X-11 tables
+    # inside the selection pass. Final values already include user effects.
+    if (is.null(y) && identical(output$scope, "external_regarima"))
+      y <- output$selection$d$tables[[toupper(key)]]
     if (!is.numeric(y) || !length(y)) return(NULL)
     y <- y[(output$effective_backcast %||% 0L) + seq_len(n)]
     if (!levels && (output$mode_effective %||% "") %in% c("multiplicative", "log_additive")) {
@@ -179,7 +184,8 @@ native_quality_metrics <- function(x, metrics) {
     if (period == 12L) {
       # Residual trading-day effects in a model that already corrected
       # for them are graded at most Bad.
-      corrected <- "td" %in% model$selected_calendar$terms ||
+      corrected <- "TD" %in% x$output$external_regression$table$type ||
+        "td" %in% model$selected_calendar$terms ||
         isTRUE(model$calendar$working_days) ||
         isTRUE(model$calendar$trading_days %in% c("working_days", "trading_days"))
       severe <- if (corrected) 0 else 0.001

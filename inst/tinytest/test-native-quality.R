@@ -59,6 +59,25 @@ local({
   expect_identical(metrics(x)$quality$grades[["td_sa"]], "Bad")
   x$result$model$calendar <- list(working_days = FALSE, easter_duration = 8L)
   expect_identical(metrics(x)$quality$grades[["td_sa"]], "Severe")
+  # An external regressor only counts if the fitted table retains it as
+  # a TD term. The supplied series or its label alone says nothing.
+  friday <- genTd(firstYear = 1949, lastYear = 1962, hd = character())[[3]][, 5]
+  external <- perX13(AirPassengers, "rsa0", backend = "native", td = friday, td.test = "None")
+  external$run()
+  expect_identical(external$output$external_regression$table$type, "TD")
+  expect_true(metrics(external)$td_sa_all$pvalue < 0.001)
+  expect_identical(metrics(external)$quality$grades[["td_sa"]], "Bad")
+  expect_identical(diagnosticsTable(external)$TotalQ, "Uncertain")
+  x$output$external_regression <- list(table = data.frame(name = "td", type = "USER"))
+  expect_identical(metrics(x)$quality$grades[["td_sa"]], "Severe")
+  controlled <- perX13(AirPassengers, "rsa0", backend = "native", td = friday,
+                       td.test = "None", arima = "(0 1 1)(0 1 1)", transform.fun = "None")
+  controlled$run()
+  expect_identical(controlled$output$scope, "external_regarima")
+  m <- metrics(controlled)
+  expect_equal(m$residual_qs$pvalue, 0.9376114, tolerance = 1e-5)
+  expect_equal(m$residual_f$pvalue, 0.6216402, tolerance = 1e-5)
+  expect_identical(m$quality$grades[["combined_sa"]], "Good")
   expect_false("irregular_qs" %in% names(metrics(fits[[1]])$quality$grades))
   expect_identical(metrics(fits[[1]])$quality$grades[["spectral_td"]], "Uncertain")
   expect_identical(metrics(fits[[1]])$q$status, "Good")
