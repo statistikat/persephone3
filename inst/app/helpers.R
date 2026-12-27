@@ -2,7 +2,7 @@
 # addressed by integer position, so names never become selectors or path syntax.
 dashboard_registry <- function(x) {
   entries <- list()
-  visit <- function(node, path = integer(), label = "Aggregate") {
+  visit <- function(node, path = integer(), label) {
     if (length(path) || !is.null(node$output)) {
       entries[[length(entries) + 1L]] <<- list(
         id = if (length(path)) paste0("node_", paste(path, collapse = "_")) else "node_0",
@@ -18,7 +18,7 @@ dashboard_registry <- function(x) {
       visit(children[[i]], c(path, i), child_label)
     }
   }
-  visit(x)
+  visit(x, label = if (is.null(x$aggregate_name)) "Aggregate" else x$aggregate_name)
   result <- data.frame(
     id = vapply(entries, `[[`, character(1), "id"),
     label = vapply(entries, `[[`, character(1), "label"),
