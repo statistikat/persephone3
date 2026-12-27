@@ -41,7 +41,7 @@ diagnostic_classify <- function(value, rule) {
     stop("Unknown diagnostic classification rule.", call. = FALSE))
 }
 
-diagnostic_metrics <- function(x) {
+diagnostic_metrics <- function(x, reporting = TRUE) {
   output <- x$output
   pick <- function(paths) {
     for (path in paths) {
@@ -113,7 +113,7 @@ diagnostic_metrics <- function(x) {
     q_paths <- c(list(c("x11_mstats", "q")), q_paths)
     q2_paths <- c(list(c("x11_mstats", "qm2")), q2_paths)
   }
-  list(
+  metrics <- list(
     normality = residual_test("doornikhansen"),
     independence = residual_test("lb"),
     seasonality = category(list(seasonality_path)),
@@ -129,6 +129,9 @@ diagnostic_metrics <- function(x) {
     q2 = number(q2_paths),
     quality = category(list(c("user_defined", "quality.summary"))),
     arima = arima, log = log)
+  if (reporting && identical(x$result$backend, "native") &&
+      identical(x$result$status$code, "success")) metrics <- native_quality_metrics(x, metrics)
+  metrics
 }
 
 diagnostic_format <- function(value, digits = 3L) {

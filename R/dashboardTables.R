@@ -172,7 +172,7 @@ getOutlierTable <- function(x) {
 #' Quality indicators table
 #'
 #' Builds a tidy table of the diagnostic statistics and quality indicators of
-#' a run seasonal adjustment: the M-statistics, the overall quality summary,
+#' a fitted seasonal adjustment, including the M-statistics, overall quality,
 #' the residual tests (normality, independence), the seasonality tests and
 #' the combined tests for calendar effects left in the components (the
 #' "combined test on SA" and "combined test on irregular" tests of
@@ -185,9 +185,10 @@ getOutlierTable <- function(x) {
 #' p-value as value; they test whether the calendar effects that are left in
 #' the seasonally adjusted series and in the irregular component (all
 #' observations / last year) are significant, and a "Good" result means
-#' p < 0.05. For the normality and independence tests a "Good" result means
+#' p >= 0.1. For the normality and independence tests a "Good" result means
 #' p >= 0.1, for the seasonality tests p >= 0.1 and for the outlier share
-#' less than 3% of the observations.
+#' less than 3% of the observations. Overall quality uses the same source
+#' and aggregation as [diagnosticsTable()].
 #'
 #' @param x a `persephone` object of a single series (created with [perX13()]
 #'   or [perTramo()]) for which [run][persephone] has been called.
@@ -259,6 +260,10 @@ getQualityTable <- function(x) {
     pnm <- pvals[[it]]
     if (!is.null(pnm)) {
       p <- ud[[pnm]]$pvalue
+      if (is.null(p) && identical(x$result$backend, "native")) {
+        field <- switch(it, combSA_all = "td.ftest.sa", combI_all = "td.ftest.i")
+        if (!is.null(field)) p <- diagnostic_probability(x$output$diagnostics[[field]])
+      }
       v <- if (is.null(p) || length(p) == 0) NA else p
     }
     data.frame(

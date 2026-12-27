@@ -65,6 +65,19 @@ display_result(hts$adjustedIndirect)
 
 The last line displays the results of an indirect adjustment, which amounts to `a$adjusted` + `b$adjusted` in this case.
 
+## Inspecting quality
+
+`hts$qualityTable()` reports residual seasonality (`seasTest`) and
+trading-day (`tdTest`) p-values on the displayed adjusted levels. The
+tests run locally for both direct and indirect adjustments, including
+monthly and quarterly native fits without Java. They may differ from
+diagnostics computed on the model's transformed components.
+
+For successful native X-13 and TRAMO/SEATS fits, `TotalQ` summarizes the
+available diagnostics. An indirect aggregate has no fitted model, so
+its row leaves the grade and model details blank. A missing p-value
+indicates that the series or test is unavailable.
+
 ## Multiple Levels of Hierarchies
 
 For more complex structures with multiple hierarchy levels, `perHts` calls can be nested:

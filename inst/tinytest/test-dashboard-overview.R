@@ -17,7 +17,7 @@ local({
   expect_identical(facts$log, c(TRUE, FALSE))
   expect_identical(facts$mode, c("Multiplicative", "Additive"))
   expect_identical(facts$model, rep("(0 1 1)(0 1 1)", 2))
-  expect_identical(facts$quality, rep("unavailable", 2))
+  expect_identical(facts$quality, rep("good", 2))
   expect_identical(app$overview_facts(unserialize(serialize(group, NULL)), registry), facts)
   if (all(vapply(c("rjd3toolkit", "rjd3x13", "rjd3tramoseats"),
                  requireNamespace, logical(1), quietly = TRUE))) {
@@ -28,6 +28,7 @@ local({
     expect_identical(ref$log, facts$log[1])
     expect_identical(ref$model, facts$model[1])
     expect_identical(ref$quality, tolower(reference$output$user_defined$quality.summary))
+    expect_identical(ref$quality, facts$quality[1])
   }
 
   # Two detected outliers count once. A supplied regressor is not a detection.

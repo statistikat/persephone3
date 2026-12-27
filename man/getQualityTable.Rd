@@ -18,7 +18,7 @@ for the indicators that are not classified).
 }
 \description{
 Builds a tidy table of the diagnostic statistics and quality indicators of
-a run seasonal adjustment: the M-statistics, the overall quality summary,
+a fitted seasonal adjustment, including the M-statistics, overall quality,
 the residual tests (normality, independence), the seasonality tests and
 the combined tests for calendar effects left in the components (the
 "combined test on SA" and "combined test on irregular" tests of
@@ -31,9 +31,10 @@ suited to compare several series). The four combined tests show the
 p-value as value; they test whether the calendar effects that are left in
 the seasonally adjusted series and in the irregular component (all
 observations / last year) are significant, and a "Good" result means
-p < 0.05. For the normality and independence tests a "Good" result means
+p >= 0.1. For the normality and independence tests a "Good" result means
 p >= 0.1, for the seasonality tests p >= 0.1 and for the outlier share
-less than 3\% of the observations.
+less than 3\% of the observations. Overall quality uses the same source
+and aggregation as \code{\link[=diagnosticsTable]{diagnosticsTable()}}.
 }
 \examples{
 obj <- perX13(AirPassengers, "rsa3")

@@ -33,6 +33,13 @@ for seasonal adjustment results. For hierarchical persephone objects, the
 function uses the iterate mechanism to process all components.
 }
 \details{
+Native fits use saved components and diagnostics to compute \code{TotalQ}
+without Java or refitting. Each test contributes a grade. Error and
+Severe take precedence, followed by the mean score of interpretable
+tests. Undefined means that no test was interpretable. The reference
+backend supplies its own \code{quality.summary}, which can differ because
+the test sets differ. See \code{vignette("persephone-diagnostics")}.
+
 The diagnostics table provides an overview of key quality indicators:
 \itemize{
 \item \strong{Residual diagnostics:} normality and independence tests

@@ -32,13 +32,19 @@ batch processing, hierarchical time series, and interactive visualizations.
 
 ## Installation
 
-Install `{persephone3}` and its dependencies from GitHub:
+Use R 4.1 or newer and install the `rkalos_backend` branch from GitHub.
+It requires rkalos 0.9.1 or later. The package pins the rkalos source
+revision, so no release tag is needed. Building rkalos requires Rcpp
+and a C++17 toolchain. It uses R's configured BLAS and LAPACK by default.
 
 ```r
-# Install persephone3
-remotes::install_github("statistikat/persephone3")
+remotes::install_github("statistikat/persephone3", ref = "rkalos_backend")
+```
 
-# Only needed for the reference backend (backend = "rjd3"), all on CRAN:
+The optional reference examples in this guide also require Java 21 or
+newer and the following R packages.
+
+```r
 install.packages(c("rjd3toolkit", "rjd3x13", "rjd3tramoseats"))
 ```
 
@@ -62,23 +68,23 @@ obj_tramo <- perTramo(AirPassengers)
 obj_tramo
 ```
 
-The `template` argument determines the default specification. The native
-backend qualifies a subset of the templates listed below — for X-13: `rsa0`,
-`rsa1`, `rsa2c` and `rsa3`; for monthly TRAMO/SEATS: `rsa0`, `rsa1`, `rsa3`
-and `rsafull` (see `backend_capabilities()`) — while the reference backend
-`backend = "rjd3"` supports the full template sets. The native backend also
-qualifies a fixed-coefficient X-13 fit through `template = "restricted"`:
+The `template` argument determines the starting specification. Both methods
+default to `"rsa3"`. Native fits accept the templates below on complete
+monthly and quarterly series. For fixed-coefficient X-13 with specified
+filters and zero forecast and backcast horizons, use
+`template = "restricted"`. Check `backend_capabilities("native")` for
+the supported options.
 
 ### X-13ARIMA-SEATS Templates (`perX13()`)
 
 | Template | Log/Level Detection | Outlier Detection | Calendar Effects | ARIMA Model |
 |----------|---------------------|-------------------|------------------|-------------|
-| `rsa0` | None | None | None | Airline (+mean) |
-| `rsa1` | Automatic | AO, LS, TC | None | Airline (+mean) |
-| `rsa2c` | Automatic | AO, LS, TC | 2 TD vars + Easter | Airline (+mean) |
+| `rsa0` | None | None | None | Airline |
+| `rsa1` | Automatic | AO, LS, TC | None | Airline |
+| `rsa2c` | Automatic | AO, LS, TC | Working days, leap year and Easter | Airline |
 | `rsa3` | Automatic | AO, LS, TC | None | Automatic |
-| `rsa4` | Automatic | AO, LS, TC | 2 TD vars + Easter | Automatic |
-| `rsa5c` | Automatic | AO, LS, TC | 7 TD vars + Easter | Automatic |
+| `rsa4` | Automatic | AO, LS, TC | Working days, leap year and Easter | Automatic |
+| `rsa5c` | Automatic | AO, LS, TC | Weekday contrasts, leap year and Easter | Automatic |
 
 **Default**: `"rsa3"`
 
@@ -90,10 +96,10 @@ See [`rjd3x13::x13_spec()`](https://rjdverse.github.io/rjd3x13/reference/x13_spe
 |----------|---------------------|-------------------|------------------|-------------|
 | `rsa0` | None | None | None | Airline (+mean) |
 | `rsa1` | Automatic | AO, LS, TC | None | Airline (+mean) |
-| `rsa2` | Automatic | AO, LS, TC | 2 TD vars + Easter | Airline (+mean) |
+| `rsa2` | Automatic | AO, LS, TC | Working days, leap year and Easter | Airline (+mean) |
 | `rsa3` | Automatic | AO, LS, TC | None | Automatic |
-| `rsa4` | Automatic | AO, LS, TC | 2 TD vars + Easter | Automatic |
-| `rsa5` | Automatic | AO, LS, TC | 7 TD vars + Easter | Automatic |
+| `rsa4` | Automatic | AO, LS, TC | Working days, leap year and Easter | Automatic |
+| `rsa5` | Automatic | AO, LS, TC | Weekday contrasts, leap year and Easter | Automatic |
 | `rsafull` | Automatic | AO, LS, TC | Automatic | Automatic |
 
 **Default**: `"rsa3"` for `perTramo()`, `"rsa5"` for `tramoseats_spec()`
@@ -104,7 +110,6 @@ See [`rjd3tramoseats::tramoseats_spec()`](https://rjdverse.github.io/rjd3tramose
 - **AO**: Additive Outlier
 - **LS**: Level Shift
 - **TC**: Temporary Change
-- **TD**: Trading Day
 
 ## Running the Model
 
@@ -135,6 +140,12 @@ obj_x13$output
 # Get diagnostic statistics
 obj_x13$diagnosticsTable()
 ```
+
+`TotalQ` summarizes the diagnostic evidence. For successful native X-13
+and TRAMO/SEATS fits it uses a subset of the reference diagnostics.
+Inspect the individual tests alongside the grade. The native summary
+can differ from the grade returned by JDemetra+. See
+`vignette("persephone-diagnostics", package = "persephone3")`.
 
 ### Visualization
 
@@ -349,6 +360,13 @@ Sys.getenv("JAVA_HOME")
 ```
 
 ## Model convergence issues
+
+If the year-on-year change is exactly constant, some X-13 specifications
+cannot estimate a residual variance or produce a diagnostic p-value. The
+corresponding errors on both backends have class
+`persephone_degenerate_series`. Check the input and model specification.
+A successful fit is still usable. If an automatic fit fails, `perAuto()`
+records a `review` decision.
 
 If the model fails to converge:
 

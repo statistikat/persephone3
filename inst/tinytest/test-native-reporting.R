@@ -1,3 +1,50 @@
+# Native quality tables work even with no Java packages installed. These
+# three-decimal values use the same adjusted levels as the JVM comparisons
+# in test-hierarchical.R, including the sum of the adjusted children.
+local({
+  loaded <- intersect(c("rJava", "rjd3toolkit"), loadedNamespaces())
+  h <- perHts(a = mdeaths, b = fdeaths, method = "x13", template = "rsa0",
+              backend = "native")
+  expect_true(all(is.na(h$qualityTable()[c("seasTest", "tdTest")])))
+  h$run()
+  qt <- h$qualityTable()
+  expect_identical(qt$agg, c("direct", "indirect", "none", "none"))
+  expect_true(all(qt$TotalQ[-2L] %in% c("Good", "Uncertain", "Bad", "Severe")))
+  expect_true(is.na(qt$TotalQ[2L]))
+  expect_identical(qt$seasTest, rep(0, 4L))
+  expect_identical(qt$tdTest, c(0.665, 0.653, 0.709, 0.498))
+  expect_identical(intersect(c("rJava", "rjd3toolkit"), loadedNamespaces()), loaded)
+})
+
+# Translate the known zero-variance failure without vetoing a model that
+# succeeds on the same deterministic series, or corrupting its batch peers.
+local({
+  y <- ts(10 + 0.5 * seq_len(48) + rep(c(0, 1, 5), 16),
+          start = c(2016, 1), frequency = 12)
+  x <- perX13(y, backend = "native")
+  e <- tryCatch(x$run(), error = identity)
+  expect_inherits(e, "persephone_degenerate_series")
+  expect_match(conditionMessage(e), "year-on-year change is constant")
+  expect_identical(e$backend, "native")
+  expect_inherits(e$parent, "error")
+  expect_true(is.null(x$adjusted))
+  fitted <- perX13(y, "rsa0", backend = "native")
+  fitted$run()
+  expect_identical(tsp(fitted$adjusted), tsp(y))
+  expect_true(all(is.finite(fitted$adjusted)))
+  batch <- perBatch(a = y, b = y + sin(seq_along(y)), method = "x13", backend = "native")
+  batch$run(stop_on_error = FALSE)
+  expect_identical(batch$outcomes$status, c("error", "success"))
+  expect_identical(batch$outcomes$error[1L], conditionMessage(e))
+  # Neither an unrelated error nor a variance failure on ordinary data
+  # should acquire the deterministic-series diagnosis.
+  translate <- persephone3:::backend_fit_error
+  other <- simpleError("unrelated failure")
+  expect_identical(tryCatch(translate(other, y, "x13", "native"), error = identity), other)
+  expect_identical(tryCatch(translate(e$parent, AirPassengers, "x13", "native"),
+                            error = identity), e$parent)
+})
+
 # Both public fit routes expose the same getter schemas. Reports and rejected
 # updates use the last successful fit, including when the object is stale.
 local({

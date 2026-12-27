@@ -71,12 +71,11 @@
 #'         limits (value above 1); statistics that could not be computed do
 #'         not count, and the value is \code{NA} when no M-statistics are
 #'         available at all (e.g. TRAMO-SEATS)}
-#'   \item{TotalQ}{Overall quality summary (JDemetra+ node
-#'         \code{quality.summary}): an aggregate of all standard diagnostic
-#'         tests (residual, forecasting, outlier, spectral, seasonality and
-#'         trading-day tests, plus the M-statistics Q/Q2 for X-13 or the
-#'         Wiener-Kolmogorov tests for SEATS), classified as \code{Good},
-#'         \code{Uncertain}, \code{Bad}, \code{Severe} or \code{Undefined}.
+#'   \item{TotalQ}{Overall quality summary for an individual fit, graded
+#'         from its saved diagnostics on the native backend or read from
+#'         \code{quality.summary} on the reference backend. Values include
+#'         \code{Good}, \code{Uncertain}, \code{Bad}, \code{Severe},
+#'         \code{Error} and \code{Undefined}.
 #'         See the
 #'         [diagnostics vignette](https://statistikat.github.io/persephone3/articles/persephone-diagnostics.html)
 #'         for details}
@@ -403,6 +402,14 @@ diagnosticsDatatable <- function(df, dark = TRUE, ...) {
 #' Creates a comprehensive table of diagnostic statistics and quality indicators
 #' for seasonal adjustment results. For hierarchical persephone objects, the
 #' function uses the iterate mechanism to process all components.
+#'
+#' @details
+#' Native fits use saved components and diagnostics to compute `TotalQ`
+#' without Java or refitting. Each test contributes a grade. Error and
+#' Severe take precedence, followed by the mean score of interpretable
+#' tests. Undefined means that no test was interpretable. The reference
+#' backend supplies its own `quality.summary`, which can differ because
+#' the test sets differ. See `vignette("persephone-diagnostics")`.
 #'
 #' @param x a persephone object created with \code{\link{perX13}},
 #'   \code{\link{perTramo}}, or \code{\link{perHts}}

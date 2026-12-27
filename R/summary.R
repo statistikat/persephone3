@@ -534,7 +534,8 @@ summary.persephone <- function(object, ...) {
     if (length(coefficients)) print(coefficients)
     reg <- getRegressors(x)
     if (!is.null(reg)) print(reg)
-    if (is.null(x$output$external_regression)) cat("Coefficient standard errors and JDemetra quality indicators are unavailable.\n")
+    cat("Overall quality", diagnostic_format(d$TotalQ), "\n")
+    if (is.null(x$output$external_regression)) cat("Coefficient standard errors are unavailable.\n")
     return(invisible(x))
   }
   ts <- x$ts

@@ -29,8 +29,7 @@
 # and user-variable detectors remain 21-I deferred (refused verbatim at the core
 # gate; the wrapper never sets them, so it never ships a stripped-calendar or a
 # full-calendar rsa4/rsa5c). The request horizons are the templates' own
-# measured X-11 horizons: x11.nfcasts = -1 (one year, effective 12 months on the
-# monthly qualified domain) and x11.nbcasts = 0. The automatic route accepts
+# measured X-11 horizons: x11.nfcasts = -1 (12 months or four quarters) and x11.nbcasts = 0. The automatic route accepts
 # explicit forecast and backcast counts and the sigma policy.
 #
 # The stock fixed-structure templates RSA0, RSA1 and RSA2c estimate the
@@ -105,7 +104,7 @@ backend_native_check_template <- function(template, method = "x13") {
     if (length(template) != 1L || !template %in% c("rsa0", "rsa1", "rsa2", "rsa3", "rsa4", "rsa5", "rsafull") ||
         !isTRUE(scope$available) || !template %in% tolower(scope$templates))
       backend_native_refusal("specification construction", method, "tramo_seats_fit.templates",
-                             "the qualified monthly TRAMO-SEATS templates are rsa0 through rsa5 and rsafull; ")
+                             "the qualified monthly and quarterly TRAMO-SEATS templates are rsa0 through rsa5 and rsafull; ")
     return(invisible(TRUE))
   }
   if (length(template) == 1L && template %in% c("rsa0", "rsa1", "rsa2c")) {
@@ -162,7 +161,7 @@ backend_native_auto_gate <- function(context = "the automatic fit", method = "x1
              "Persephone native spec does not guess a sigma default. "))
   }
   if (!identical(af$frequency, 12L)) {
-    backend_native_refusal(context, method, "monthly_only",
+    backend_native_refusal(context, method, "frequencies",
       "this rkalos build does not describe the automatic fit with a default frequency of 12; ")
   }
   af
@@ -219,7 +218,7 @@ backend_native_default_spec <- function(method, template, freq) {
   if (method == "tramoseats") {
     seats <- rkalos::capabilities()$tramo_seats_fit
     if (freq != seats$frequency && !(freq == 4L && toupper(template) %in% toupper(seats$quarterly_templates)))
-      backend_native_refusal("specification construction", method, "monthly_only",
+      backend_native_refusal("specification construction", method, "frequencies",
         sprintf("frequency %d is outside the qualified native domain; ", freq))
     return(structure(list(method = method, template = template, frequency = as.integer(freq),
                           backcast = 0L, forecast = -2L),
@@ -229,7 +228,7 @@ backend_native_default_spec <- function(method, template, freq) {
   if (template %in% c("rsa0", "rsa1", "rsa2c")) {
     estimated <- rkalos::capabilities()$estimated_x13_fit
     if (freq != estimated$frequency && !(freq == 4L && toupper(template) %in% toupper(estimated$quarterly_templates)))
-      backend_native_refusal("specification construction", method, "monthly_only",
+      backend_native_refusal("specification construction", method, "frequencies",
         sprintf("frequency %d is outside the qualified native domain; ", freq))
     return(structure(list(method = "x13", template = template, frequency = as.integer(freq), forecast = -1L, backcast = 0L),
                      class = c("persephone_native_estimated_spec", "persephone_native_spec")))
@@ -237,7 +236,7 @@ backend_native_default_spec <- function(method, template, freq) {
   if (template %in% c("rsa3", "rsa4", "rsa5c")) {
     af <- backend_native_auto_gate("specification construction", method)
     if (as.numeric(freq) != af$frequency && !(freq == 4L && toupper(template) %in% toupper(af$quarterly_templates))) {
-      backend_native_refusal("specification construction", method, "monthly_only",
+      backend_native_refusal("specification construction", method, "frequencies",
         sprintf("frequency %d is outside the qualified native domain; ", freq))
     }
     return(structure(list(method = "x13", template = template,
@@ -248,11 +247,11 @@ backend_native_default_spec <- function(method, template, freq) {
                                "persephone_native_spec")))
   }
   rf <- backend_native_gate("specification construction", method)
-  if (as.numeric(freq) != rf$frequency) {
-    backend_native_refusal("specification construction", method, "monthly_only",
+  if (!freq %in% (rf$frequencies %||% rf$frequency)) {
+    backend_native_refusal("specification construction", method, "restricted_fit.frequencies",
       sprintf("frequency %d is outside the qualified native domain; ", freq))
   }
-  structure(list(method = "x13", template = "restricted", frequency = rf$frequency,
+  structure(list(method = "x13", template = "restricted", frequency = as.integer(freq),
                  log = FALSE, mode = "additive", variables = list(),
                  sigma_policy = NULL,   # not stated -> rf$sigma_policy_default at request time
                  seasonal = NULL, trend_length = NULL,
@@ -409,10 +408,9 @@ backend_native_request <- function(spec, ts, allow_unset_filters = FALSE) {
     backend_native_refusal("seasonal-adjustment fitting", "x13", violated,
                            paste(detail, collapse = " "))
   }
-  if (as.numeric(freq) != rf$frequency) {
-    violated <- c(violated, "monthly_only")
-    detail <- c(detail, sprintf("frequency %d is not the qualified frequency %d;",
-                                freq, rf$frequency))
+  if (!freq %in% (rf$frequencies %||% rf$frequency)) {
+    violated <- c(violated, "restricted_fit.frequencies")
+    detail <- c(detail, sprintf("frequency %d is outside the qualified native domain;", freq))
   }
   if (!is.list(spec$variables) || is.data.frame(spec$variables)) {
     violated <- c(violated, "fixed_coefficients_only")
@@ -518,9 +516,8 @@ backend_native_auto_request <- function(spec, ts) {
   violated <- character(0)
   detail <- character(0)
   if (as.numeric(freq) != af$frequency && !(freq == 4L && toupper(spec$template) %in% toupper(af$quarterly_templates))) {
-    violated <- c(violated, "monthly_only")
-    detail <- c(detail, sprintf("frequency %d is not the qualified frequency %d;",
-                                freq, af$frequency))
+    violated <- c(violated, "frequencies")
+    detail <- c(detail, sprintf("frequency %d is outside the qualified native domain;", freq))
   }
   sigma <- spec$sigma_policy
   sigma_stated <- !is.null(sigma)

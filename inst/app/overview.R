@@ -8,11 +8,11 @@ overview_facts <- function(hts, registry) {
 
   rows <- lapply(registry$id, function(id) {
     x <- dashboard_series(hts, id, registry)
+    d <- if (length(x$output)) metrics(x)
     row <- data.frame(id = id, observations = if (length(x$ts)) length(x$ts) else NA_integer_,
                       log = NA, mode = NA_character_, model = NA_character_,
-                      quality = get_quality(x), automatic = NA)
+                      quality = get_quality(x, d), automatic = NA)
     if (!length(x$output)) return(row)
-    d <- metrics(x)
     row$log <- d$log
     row$model <- d$arima
     mode <- if (identical(x$result$backend, "native")) {

@@ -2,8 +2,8 @@
 #'
 #' Outliers are ranked by absolute estimated t-statistic. Fixed coefficients
 #' without an estimated standard error follow ranked entries in stable input
-#' order. At most three labels are returned. Overall quality is the backend's
-#' own result. The stage-2 Henderson filter is unavailable in the current output
+#' order. At most three labels are returned. Overall quality comes from
+#' [diagnosticsTable()]. The stage-2 Henderson filter is unavailable in the current output
 #' contract and is not reconstructed from an unverified rule.
 #' @keywords internal
 #' @param x an object of class [persephone].

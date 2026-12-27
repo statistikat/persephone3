@@ -1,4 +1,9 @@
-# Persephone implementation changes needed
+# Persephone3 implementation review
+
+This is the historical November review. See the
+[current status](IMPLEMENTATION_STATUS.md#current-development-scope)
+for the rkalos 0.9.1 dependency, supported workflows and diagnostics.
+The [release checklist](RELEASE_CHECKLIST.md) tracks remaining decisions.
 
 Reviewed 2026-11-23 on `rkalos_backend`, based on `3946e9b`. The development dependency points to the matching local rkalos implementation commit `50eee9f`.
 Refreshed 2026-11-27 on `rkalos_backend` at `789f684`; all five review items remain fixed and were re-certified through the M8 release review. The historical verification section is retained as recorded.
@@ -16,7 +21,7 @@ proven end to end through `install_github` from GitHub. The dependency now track
 `rkalos` 0.1.0.9031+ through the GitHub chain (core `ec17543`; core `6fee68c`
 lands via the in-flight rkalos re-pin).
 
-## Remaining items (2026-11-27)
+## Follow-ups recorded on 2026-11-27
 
 1. **Branch integration**: `master` is an ancestor of `rkalos_backend` (146 commits
    behind); merging and publishing the branch is the maintainer's release step.
