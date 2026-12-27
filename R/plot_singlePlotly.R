@@ -25,12 +25,13 @@ plotlyTsLayout <- function(p, main = NULL, rangeSelector = FALSE) {
     plotly::layout(
       shapes = attr(p, "p3_shapes") %||% list(),
       title = if (hasTitle) {
-        list(text = main, yref = "paper", y = 1, yanchor = "top")
+        # Keep the title outside the area spanned by the outlier lines.
+        list(text = main, yref = "container", y = 0.99, yanchor = "top")
       } else {
         NULL
       },
       legend = list(
-        orientation = "h", x = 0, y = 1.1 + 0.05 * (nRows - 1),
+        orientation = "h", x = 0, y = 1, yanchor = "bottom",
         traceorder = "normal"
       ),
       margin = list(

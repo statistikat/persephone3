@@ -51,6 +51,8 @@ for (freq in c(12, 4)) {
     expect_equal(length(dy$x$events), 3L)
     interactive_plot <- plotly::plotly_build(plot(fixture, plotEngine = "plotly", smooth = method))
     expect_true(endsWith(interactive_plot$x$layout$title$text, "(Total)"))
+    expect_identical(interactive_plot$x$layout$title$yref, "container")
+    expect_identical(interactive_plot$x$layout$legend$yanchor, "bottom")
     expect_equal(length(interactive_plot$x$layout$shapes), 3L)
     for (type in names(positions)) {
       marker <- attr(dy$x, "data")[[paste0("otl", type)]]
