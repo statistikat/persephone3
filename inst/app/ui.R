@@ -18,6 +18,7 @@ ui <- fluidPage(
   # HEAD: External resources, JavaScript, and CSS
   # -------------------------------------------------------------------------
   tags$head(
+    tags$link(rel = "stylesheet", href = "overview.css"),
     # jQuery UI CSS for drag-and-drop styling
     tags$link(
       rel = "stylesheet",
@@ -106,7 +107,20 @@ ui <- fluidPage(
       width = 8,
       tabsetPanel(
         id = "details_tabs", # ID for server-side tab control
-        tabPanel("Start", "Please select a series") # Start tab as placeholder
+        tabPanel("Start",
+          tags$section(class = "series-overview", `aria-labelledby` = "overview-title",
+            tags$header(
+              tags$div(
+                tags$h3(id = "overview-title", "Series overview"),
+                tags$p("Please select a series in the table to open its diagnostics.")
+              ),
+              radioButtons("overview_scope", "Summarize",
+                choices = c("All series" = "all", "Selected only" = "selected"),
+                inline = TRUE)
+            ),
+            uiOutput("overview", `aria-live` = "polite")
+          )
+        )
       )
     )
   )

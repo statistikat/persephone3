@@ -6,6 +6,16 @@
 #' by side or as successive releases. A panel from [reviewEvidence()] opens
 #' a cited summary of its [perAuto()] decisions.
 #'
+#' @details
+#' For batches and hierarchies, the Start tab summarizes all series in the
+#' table or just those selected. Each listed series, including a fitted
+#' aggregate, counts once. The overview uses saved results without refitting.
+#' It groups series by observation count, log transformation, decomposition
+#' mode, ARIMA orders, overall quality and automatic outlier detection.
+#' Airline denotes ARIMA (0 1 1)(0 1 1). A series with several automatically
+#' detected outliers counts once, and manually specified outliers do not
+#' count as detections. Shares include series with unavailable results.
+#'
 #' @param x A time series object, a release snapshot from [releaseSnapshot()],
 #'   or a panel produced by [reviewEvidence()].
 #' @param y Optional second fitted series or release snapshot for comparison.

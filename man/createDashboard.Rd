@@ -96,6 +96,16 @@ an interactive Shiny application. Two fitted series can be compared side
 by side or as successive releases. A panel from \code{\link[=reviewEvidence]{reviewEvidence()}} opens
 a cited summary of its \code{\link[=perAuto]{perAuto()}} decisions.
 }
+\details{
+For batches and hierarchies, the Start tab summarizes all series in the
+table or just those selected. Each listed series, including a fitted
+aggregate, counts once. The overview uses saved results without refitting.
+It groups series by observation count, log transformation, decomposition
+mode, ARIMA orders, overall quality and automatic outlier detection.
+Airline denotes ARIMA (0 1 1)(0 1 1). A series with several automatically
+detected outliers counts once, and manually specified outliers do not
+count as detections. Shares include series with unavailable results.
+}
 \section{Functions}{
 \itemize{
 \item \code{createDashboard_single()}: Internal helper for single series dashboards

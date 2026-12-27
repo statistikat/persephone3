@@ -1,0 +1,85 @@
+.series-overview {
+  color: #233649;
+  padding-block: 20px;
+}
+
+.series-overview header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.series-overview h3,
+.series-overview .form-group {
+  margin: 0;
+  width: auto;
+}
+
+.series-overview header p {
+  color: #52657a;
+  margin: 6px 0 0;
+}
+
+.series-overview .overview-count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  background-color: #edf5f9;
+  color: #38536a;
+  margin: 16px 0;
+  padding: 10px 12px;
+  border-left: 3px solid #19738b;
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  align-items: start;
+  gap: 20px;
+}
+
+.overview-grid table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview-grid caption {
+  color: #233649;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 0 0 8px;
+}
+
+.overview-grid th,
+.overview-grid td {
+  padding: 7px 6px;
+  border-bottom: 1px solid #dae3ec;
+  font-weight: normal;
+  text-align: right;
+}
+
+.overview-grid thead th {
+  color: #435b72;
+  background: #f2f5f8;
+  font-size: 13px;
+}
+
+.overview-grid th:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.overview-grid td:last-child {
+  position: relative;
+  width: 28%;
+}
+
+.overview-grid td span {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  height: 3px;
+  background-color: #19738b;
+}

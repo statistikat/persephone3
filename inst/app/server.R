@@ -3,6 +3,7 @@ source(file.path("modules", "mod_table.R"), local = TRUE)
 source(file.path("modules", "mod_series.R"), local = TRUE)
 source(file.path("utils", "dashboard_single_wrapper.R"), local = TRUE)
 source(file.path("helpers.R"), local = TRUE)
+source(file.path("overview.R"), local = TRUE)
 
 server <- function(input, output, session) {
   hts <- getOption("persephone.dashboard.object")
@@ -10,6 +11,12 @@ server <- function(input, output, session) {
 
   registry <- dashboard_registry(hts)
   selected_series <- mod_table_server("table", hts, registry)
+  facts <- overview_facts(hts, registry)
+  output$overview <- renderUI({
+    selected <- identical(input$overview_scope, "selected")
+    rows <- if (selected) facts[facts$id %in% selected_series(), , drop = FALSE] else facts
+    overview_panel(rows, selected)
+  })
   open_tabs <- reactiveVal(character())
   panel_state <- reactiveValues()
   initialized <- new.env(parent = emptyenv())
