@@ -51,6 +51,14 @@ local({
   expect_identical(metrics(x)$quality$grades[["td_sa"]], "Bad")
   x$result$model$selected_calendar <- list(terms = "easter")
   expect_identical(metrics(x)$quality$grades[["td_sa"]], "Severe")
+  # Stock RSA2c and TRAMO store calendar choices under different keys.
+  x$result$model$selected_calendar <- NULL
+  x$result$model$calendar <- list(working_days = TRUE)
+  expect_identical(metrics(x)$quality$grades[["td_sa"]], "Bad")
+  x$result$model$calendar <- list(trading_days = "working_days")
+  expect_identical(metrics(x)$quality$grades[["td_sa"]], "Bad")
+  x$result$model$calendar <- list(working_days = FALSE, easter_duration = 8L)
+  expect_identical(metrics(x)$quality$grades[["td_sa"]], "Severe")
   expect_false("irregular_qs" %in% names(metrics(fits[[1]])$quality$grades))
   expect_identical(metrics(fits[[1]])$quality$grades[["spectral_td"]], "Uncertain")
   expect_identical(metrics(fits[[1]])$q$status, "Good")

@@ -180,6 +180,7 @@ native_quality_metrics <- function(x, metrics) {
       # Residual trading-day effects in a model that already corrected
       # for them are graded at most Bad.
       corrected <- "td" %in% model$selected_calendar$terms ||
+        isTRUE(model$calendar$working_days) ||
         isTRUE(model$calendar$trading_days %in% c("working_days", "trading_days"))
       severe <- if (corrected) 0 else 0.001
       grades["td_sa"] <- quality_probability(metrics$td_sa_all$pvalue, severe)
