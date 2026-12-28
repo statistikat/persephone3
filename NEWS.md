@@ -1,5 +1,20 @@
 # persephone3 (development version)
 
+## Native diagnostics
+
+* Successful monthly and quarterly fits report overall quality in summaries,
+  tables, Eurostat reports and dashboards. Native grades use the available
+  saved diagnostics. See `vignette("persephone-diagnostics")` for the
+  thresholds and the differences from the reference backend.
+* Hierarchy quality tables compute seasonality and trading-day probabilities
+  for directly and indirectly adjusted series without loading Java.
+* Restricted X-13 accepts quarterly series with four fixed filters on
+  qualified rkalos builds. The monthly route still uses twelve filters.
+* If X-13 estimation fails on a series with constant year-on-year changes,
+  the two known variance and conversion errors now raise a
+  `persephone_degenerate_series` condition. Other fitting errors retain
+  their original messages.
+
 ## Hierarchies and dashboards
 
 * The Start tab summarizes all series or the rows selected in the dashboard.

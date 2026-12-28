@@ -1,7 +1,33 @@
-# Persephone implementation status and next-work plan
+# Persephone3 implementation status
 
-Updated: **2026-11-30**. The repository split is integrated on
-`rkalos_backend`. **rkalos is a required dependency**.
+## Current development scope
+
+The `rkalos_backend` branch uses Kalos through rkalos by default. The
+[package metadata](DESCRIPTION) requires rkalos 0.9.1 or later and pins
+source revision `b492b0d7d2e600f88f39768882013ab845faf976` for development.
+Version 0.9.1 is untagged. See the [installation instructions](README.md#installation)
+for the branch and the optional Java reference backend.
+
+- Monthly and quarterly X-13 support the six stock templates and the
+  restricted fixed-coefficient route. TRAMO/SEATS supports RSA0 through
+  RSA5 and RSAfull at both frequencies. See `backend_capabilities("native")`
+  for supported options.
+- Successful native fits can report overall quality from the available
+  diagnostics for either method. This uses a subset of the reference
+  diagnostics. The dashboard reads existing results without refitting
+  or loading Java. The [automatic decision policy](AUTOMATIC_SEASONAL_ADJUSTMENT.md)
+  continues to use the individual checks for native fits.
+- Hierarchy quality tables compute seasonal and trading-day tests on the
+  adjusted levels for direct and indirect rows. Indirect rows have no
+  separate model grade. Aggregate display names preserve saved component IDs.
+- If X-13 fails on a series with constant year-on-year changes, the two
+  known backend errors are reported as `persephone_degenerate_series`.
+  A successful fit on such data remains usable.
+
+The [release checklist](RELEASE_CHECKLIST.md) distinguishes evidence from
+previous revisions, checks to repeat and outstanding review. The milestone
+records below retain the dependency versions, measurements and plans of
+their respective dates.
 
 ## The rsa2c admission is confirmed and 'rsa2' is declined for the X-13 menu as a refusal WITH a hint (2026-11-30, m33 ruling round)
 
@@ -1311,9 +1337,9 @@ committed in the development repository at `77f6b98`.
 
 | Repository | Responsibility and implementation information |
 | --- | --- |
-| [kalos](../kalos/IMPLEMENTATION_STATUS.md) | Independent C++17 engine, OpenBLAS provider, numerical roadmap/contracts, canonical fixtures and JDemetra comparisons |
-| [rkalos](../rkalos/IMPLEMENTATION_STATUS.md) | Lean R/Rcpp API, R-configured BLAS/LAPACK provider, pinned core snapshot and native R tests |
-| [pykalos](../pykalos/IMPLEMENTATION_STATUS.md) | Minimal Python package calling Kalos; full model bindings and portable wheels deferred |
+| [kalos](https://github.com/statistikat/kalos/blob/main/IMPLEMENTATION_STATUS.md) | Independent C++17 engine, OpenBLAS provider, numerical roadmap/contracts, canonical fixtures and JDemetra comparisons |
+| [rkalos](https://github.com/statistikat/rkalos/blob/main/IMPLEMENTATION_STATUS.md) | Lean R/Rcpp API, R-configured BLAS/LAPACK provider, pinned core snapshot and native R tests |
+| [pykalos](https://github.com/statistikat/pykalos/blob/main/IMPLEMENTATION_STATUS.md) | Python model and inference workflows using a pinned Kalos snapshot |
 | Persephone (this repository) | R6 objects, hierarchy, calendars, plots, dashboards, backend envelopes and product integration |
 
 Dependency graph: `persephone3 → rkalos → kalos`, with `pykalos → kalos`.
@@ -1410,7 +1436,7 @@ warnings concern missing generated vignettes in the no-vignettes build.
 The preserved pre-split X-11 initial-table timing report records 0.00568 seconds
 for native versus 0.02913 for JDemetra+ across 24 short calls, and 0.12625 versus
 0.08464 seconds across eight calls with 100,003 rows. See the [Kalos reference
-report](../kalos/validation/reference/information/2026-11-14-x11-initial/)
+report](https://github.com/statistikat/kalos/tree/main/validation/reference/information/2026-11-14-x11-initial/)
 for the workloads and measurement protocol.
 
 ## Linux (x86_64) baseline qualification — 2026-11-15 (M0)
@@ -2755,7 +2781,18 @@ unambiguously or rejected early by a documented rule; no label executes as
 markup/script; reopened panels show current data and do not accumulate work;
 startup failure/interruption leaves no child process or open port.
 
-### 14. Establish a numerical and compatibility regression matrix — partial
+### 14. Numerical and compatibility regression matrix
+
+The [package check](.github/workflows/check-full.yaml) checks the pinned
+rkalos revision, records session information, runs the reference tests
+with Java 21 and uploads the check logs. Linux with release R builds the
+manual. The [native workflow](.github/workflows/native-foundations.yaml)
+exercises the Java-free path on Linux, macOS and Windows. The remaining
+coverage gaps include minimum supported dependencies, a separate upstream
+drift comparison, and coverage and pkgdown checks on `rkalos_backend`.
+See the [checklist](RELEASE_CHECKLIST.md) for evidence and pending work.
+
+#### Original acceptance plan
 
 **Addresses:** F10 and the testing gaps above. **Depends on:** correctness fixes
 for a green final matrix; the test infrastructure can be prepared earlier.
@@ -2786,9 +2823,9 @@ percentage until it is measured.
 **Depends on:** all P1 items, identity hardening, and the compatibility evidence
 required for the release's supported environments.
 
-An interim release can stabilize the existing rjd3 implementation after items
-6–14. The later **native-default, Java-free release additionally depends on
-items 16–27**. An interim release does not complete the backend migration.
+The native engine became the default on `rkalos_backend` in item 27.
+The reference engine remains available through `backend = "rjd3"`.
+Release decisions and distribution are separate from that cutover.
 
 - Rebuild the source package, run full checks/tests/vignettes/PDF manual, and
   repeat browser checks against the resulting installed package.

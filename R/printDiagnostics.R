@@ -10,25 +10,54 @@ aggPath <- function(prefix, name) {
   if (nzchar(prefix)) paste0(prefix, "/", name) else name
 }
 
-# tests on residual seasonality and on the trading day effect of a seasonally
-# adjusted series: p-values of the Qs test and of the F test of the trading
-# day regression (rjd3toolkit). Used for every series of the quality overview
-# of a hierarchical object; NA if the series is not available or a test fails.
-adjustedTests <- function(x) {
-  seas <- NA_real_
-  td <- NA_real_
-  if (stats::is.ts(x) && !all(is.na(x))) {
-    seas <- tryCatch(
-      suppressWarnings(rjd3toolkit::seasonality_qs(x)$pvalue),
-      error = function(e) NA_real_
-    )
-    td <- tryCatch(
-      suppressWarnings(rjd3toolkit::td_f(x, model = "WN")$pvalue),
-      error = function(e) NA_real_
-    )
-  }
-  c(seasTest = round(seas, digits = 3), tdTest = round(td, digits = 3))
+# Match seasonality_qs(type = 1) on the adjusted levels. The correlations
+# are uncentered. Only positive seasonal correlations count, and the first
+# seasonal lag must be positive for the second to contribute.
+adjusted_qs_pvalue <- function(y, period) {
+  n <- length(y)
+  lags <- c(period, 2 * period)
+  if (n <= max(lags)) return(NA_real_)
+  energy <- sum(y^2)
+  if (energy == 0) return(1)
+  ac <- vapply(lags, function(k) {
+    i <- seq_len(n - k)
+    sum(y[i] * y[i + k]) / energy
+  }, 0)
+  if (ac[1L] <= 0) return(1)
+  qs <- n * (n + 2) * sum(pmax(ac, 0)^2 / (n - lags))
+  stats::pchisq(qs, df = 2L, lower.tail = FALSE)
 }
+
+# td_f(model = "WN") centers the response and fits the six weekday
+# contrasts without an intercept. Short quarterly samples can have fewer
+# than six independent contrasts. Use the actual rank in the joint F test.
+adjusted_td_pvalue <- function(y, period, first, last) {
+  if (all(y == y[1L])) return(NA_real_)
+  # A ts with no explicit start has year 1. Shift early years by whole
+  # Gregorian cycles into the range accepted by genTd().
+  shift <- 400 * max(0, ceiling((1583 - first[1L]) / 400))
+  if (last[1L] + shift > 9999) return(NA_real_)
+  td <- genTd(period, first[1L] + shift, last[1L] + shift, hd = character())[[2L]]
+  rows <- first[2L] - 1L + seq_along(y)
+  fit <- stats::lm.fit(td[rows, , drop = FALSE], y - mean(y))
+  if (fit$rank == 0L || fit$df.residual <= 0L) return(NA_real_)
+  f <- (sum(fit$fitted.values^2) / fit$rank) / (sum(fit$residuals^2) / fit$df.residual)
+  stats::pf(f, fit$rank, fit$df.residual, lower.tail = FALSE)
+}
+
+# The direct and indirect rows describe the displayed adjusted series.
+# Model-specific tests on transformed components have different inputs.
+adjusted_test_pvalues <- function(x) {
+  if (!stats::is.ts(x) || !is.numeric(x) || !is.null(dim(x)) || !length(x) ||
+      !stats::frequency(x) %in% c(4, 12) || any(!is.finite(x)))
+    return(c(seasTest = NA_real_, tdTest = NA_real_))
+  period <- stats::frequency(x)
+  y <- auto_scale_series(as.numeric(x))
+  c(seasTest = adjusted_qs_pvalue(y, period),
+    tdTest = adjusted_td_pvalue(y, period, stats::start(x), stats::end(x)))
+}
+
+adjustedTests <- function(x) round(adjusted_test_pvalues(x), 3)
 
 # one row of the quality overview for the indirectly adjusted aggregate
 # `component` with the adjusted series `series`. The indicators of a model fit

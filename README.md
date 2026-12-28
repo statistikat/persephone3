@@ -7,11 +7,11 @@ output: github_document
 
 # persephone3
 
-[![R-CMD-check](https://github.com/statistikat/persephone3/workflows/R-CMD-check/badge.svg)](https://github.com/statistikat/persephone3/actions)
+[![R-CMD-check](https://github.com/statistikat/persephone3/actions/workflows/check-full.yaml/badge.svg?branch=rkalos_backend)](https://github.com/statistikat/persephone3/actions/workflows/check-full.yaml?query=branch%3Arkalos_backend)
+[![Native integration](https://github.com/statistikat/persephone3/actions/workflows/native-foundations.yaml/badge.svg?branch=rkalos_backend)](https://github.com/statistikat/persephone3/actions/workflows/native-foundations.yaml?query=branch%3Arkalos_backend)
 [![](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 [![](https://img.shields.io/github/languages/code-size/statistikat/persephone3.svg)](https://github.com/statistikat/persephone3)
-[![](https://img.shields.io/github/last-commit/statistikat/persephone3.svg)](https://github.com/statistikat/persephone3/commits/master)
-[![R test coverage workflow](https://github.com/statistikat/persephone3/actions/workflows/test-coverage.yaml/badge.svg?branch=master)](https://github.com/statistikat/persephone3/actions/workflows/test-coverage.yaml?query=branch%3Amaster)
+[![](https://img.shields.io/github/last-commit/statistikat/persephone3/rkalos_backend.svg)](https://github.com/statistikat/persephone3/commits/rkalos_backend)
 
 
 Persephone3 fits, compares and reviews seasonal adjustments for individual
@@ -21,9 +21,10 @@ backend. Choose `backend = "rjd3"` to fit with the JDemetra+ reference engine.
 
 ## Installation
 
-The release-review features documented here are on the `rkalos_backend`
-branch. The following command installs Persephone3 and its pinned
-rkalos dependency (at least 0.9.1). Building rkalos from source requires
+Install the `rkalos_backend` branch for the native workflows described here.
+It requires R 4.1 or later and rkalos 0.9.1 or later. The
+[package metadata](DESCRIPTION) pins the rkalos source revision directly.
+Version 0.9.1 is untagged. Building rkalos from source requires
 a C++17 toolchain and Rcpp. By default it uses the LP64 BLAS and LAPACK
 configured by R. A separate OpenBLAS installation with CBLAS and LAPACKE
 is needed only for the optional OpenBLAS build.
@@ -61,10 +62,28 @@ engine's preprocessing results.
 
 ![](man/figures/README-unnamed-chunk-1-1.png)
 
+## Read the quality grade
+
+Use `fit$diagnosticsTable()` to see the overall grade in `TotalQ` alongside
+the individual tests. For successful native X-13 and TRAMO/SEATS fits,
+Persephone3 derives the grade from the available diagnostics, including
+residual checks, outliers, seasonal effects and component consistency.
+This covers a subset of the JDemetra+ diagnostics. The two engines can
+therefore report different grades. The dashboard reads the fitted results
+without refitting or starting Java for native objects.
+
+On a fitted hierarchy, `$qualityTable()` reports seasonal and trading-day
+p-values for the directly and indirectly adjusted series. An indirect
+aggregate has no fitted model of its own, so its `TotalQ` is missing.
+See the [diagnostics guide](vignettes/persephone-diagnostics.Rmd) for
+the individual tests.
+
 ## Review an automatic adjustment
 
-`perAuto()` screens a monthly or quarterly series for seasonality and
-reports one of three decisions. An `adjusted` series passed the checks,
+`perAuto()` uses the individual checks for native fits. The displayed
+overall grade adds no decision rule. The function screens a monthly or
+quarterly series for seasonality and reports one of three decisions.
+An `adjusted` series passed the checks,
 an `unadjusted` series retains its input, and a `review` series needs an
 analyst's decision. A review result can still contain candidate adjusted
 levels. Set `calendar = "test"` when calendar effects are plausible or
@@ -162,19 +181,28 @@ in R. Open it with `vignette("release-review", package = "persephone3")`.
 
 ## Native X-13
 
-The native backend is the default since 2026-11-25, so the `backend = "native"`
-argument in the examples below is optional.
+Use `perX13(series, template)` on a complete monthly or quarterly series
+and call `$run()`. The default template is `"rsa3"`.
 
-For stock monthly X-13 estimation, use
-`perX13(series, template, backend = "native")` with `"rsa0"`, `"rsa1"`
-or `"rsa2c"` and call `$run()`. All three estimate the airline coefficients and select X-11 filters.
-RSA1 also selects the transformation and outliers. RSA2c additionally tests working days, leap year and Easter. The fitted object
-returns its likelihood, dated residuals, independence and normality tests,
-final components and twelve-month original-series forecast intervals.
+- `"rsa0"`, `"rsa1"` and `"rsa2c"` estimate the airline coefficients and
+  select X-11 filters. RSA1 also selects the transformation and outliers.
+  RSA2c tests working days, leap year and Easter. The fitted object includes
+  one year of forecasts.
+- `"rsa3"`, `"rsa4"` and `"rsa5c"` select SARIMA orders automatically.
+  RSA4 tests working days and RSA5c tests individual weekday contrasts.
+- `"restricted"` accepts fixed coefficients, specified filters and zero
+  forecast and backcast horizons.
+
+See `backend_capabilities("native")` for the supported options.
 
 ## Native TRAMO-SEATS
 
-The native monthly RSA1 route estimates the log or level transformation and
+Use `perTramo(series, template)` for monthly or quarterly RSA0 through
+RSA5 and RSAfull. The default is `"rsa3"`. RSA2 adds working-day and
+holiday tests to RSA1. RSA4 and RSA5 add calendar testing to RSA3 using
+working days and individual weekday contrasts, respectively.
+
+The native RSA1 route estimates the log or level transformation and
 detects outliers before SEATS decomposition. Use
 `perTramo(series, "rsa1", backend = "native")` and call `$run()`.
 Its `$result$model$outliers` lists the fitted coefficients and positions.

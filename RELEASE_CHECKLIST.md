@@ -1,4 +1,78 @@
-# Interim Release Checklist (first pass 2026-11-15; gates re-verified 2026-11-16)
+# Persephone3 release checklist
+
+## Current development branch
+
+The native engine is the default on `rkalos_backend`. The branch requires
+R 4.1 or later and rkalos 0.9.1 or later. [DESCRIPTION](DESCRIPTION) pins
+the rkalos source revision. Version 0.9.1 is untagged. Java 21 or newer is
+required for the optional rjd3 backend and examples that use it.
+
+## Local verification, 2026-12-27 to 2026-12-28
+
+Persephone3 `efcdd4a` with rkalos `b492b0d` and Kalos `02e9ddf` ran on
+Apple Silicon macOS with R 4.5.2. The reference used JD+ 3.9.0.
+
+- With each of Highcharter 0.9.5 and 12.6.0 the application suite passed
+  11,315 assertions in 75 files and the separate JVM comparison passed
+  5,923 assertions in six files. The 14 existing warnings were unchanged.
+- In an isolated library without Java, 1,020 assertions in 15 files and
+  all 41 lifecycle steps passed. The direct and indirect hierarchy tests
+  returned the same p-values with and without the reference packages.
+  The regressions cover quarterly fixed X-13 and the two backend errors
+  on the 48-month example with constant year-on-year changes.
+- The source archive passed `R CMD check --as-cran --no-manual --no-tests`
+  with incoming checks disabled, including examples and six vignettes.
+  The application tests ran separately.
+- Accelerate and OpenBLAS each reproduced the previous 937 successful
+  Eurostat fits byte for byte after excluding the core revision. The same
+  12 requests failed on short series. All 937 received an overall grade
+  on both providers, with identical outcomes.
+- On the 936 fits available from both engines, all 16,224 individual
+  grades and all 936 overall grades agreed for the shared tests. With
+  the full JD+ diagnostics, 432 of 432 X-13 and 489 of 504 TRAMO/SEATS
+  grades agreed. The three SEATS variance and cross-correlation tests
+  unavailable from saved native fits explain all 15 differences between
+  Good and Uncertain. See the [grading rules](vignettes/persephone-diagnostics.Rmd).
+
+Hosted checks and domain review for this revision remain open.
+
+## Checks for the release candidate
+
+| Area | Evidence to collect |
+| --- | --- |
+| Installation | Build and install from a clean library. Confirm the rkalos revision matches `Remotes` and record the R, provider and package versions. |
+| Native operation | Run [the Java-free checks](tools/verify-nojava.R) in isolation. Inspect both methods, monthly and quarterly data, direct and indirect hierarchy p-values, serialization and recovery from errors. |
+| Numerical comparisons | Run the application and reference suites, including the [separate JVM comparison](tools/run-oracle-bridge-pass.R) on x86-64. Compare models, components, forecasts and existing review decisions. Record differences and missing diagnostics. |
+| Quality and review | Compare grades and their contributing diagnostics on representative series. Verify that native grades are for reporting only. Inspect the Start tab, aggregate labels, plots and selected rows without refitting. |
+| Package and platforms | Record package checks, rendered vignettes, examples and PDF manual. Retain Linux and Windows results and the local macOS checks for the same revision. Track warnings, skips and failed or cancelled jobs separately. |
+| Compatibility and coverage | The [package workflow](.github/workflows/check-full.yaml) and [native integration](.github/workflows/native-foundations.yaml) cover the backend branch. Minimum-version and separate upstream-drift checks remain open. [Coverage](.github/workflows/test-coverage.yaml) and [pkgdown](.github/workflows/pkgdown.yaml) target `main` and `master`. Record equivalent evidence before claiming coverage or a site build for this branch. |
+| Domain review | Obtain and record reviewer, date, revision, cases, findings and disposition for weighting, calendars, uncertainty and quality grades. No sign-off for these changes is recorded here. |
+| Release decision | Review [NEWS](NEWS.md), support requirements and migration notes, then record the version and publication decision separately. |
+
+## Previous baseline, 2026-12-27
+
+[PR 16](https://github.com/statistikat/persephone3/pull/16) merged into
+`rkalos_backend` as [`8c50520`](https://github.com/statistikat/persephone3/commit/8c505209a83b5a8ac14edba70c349c985de54719).
+The [package](https://github.com/statistikat/persephone3/actions/runs/52079288532)
+and [native integration](https://github.com/statistikat/persephone3/actions/runs/52079288492)
+checks passed on Linux and Windows for the pull request. The macOS
+evidence came from local Apple Silicon runs with R 4.5.2.
+
+- The application suite passed 11,187 assertions in 73 files with each
+  of Highcharter 0.9.5 and 12.6.0. The separate JVM comparison passed
+  5,922 assertions with each version. The 14 pre-existing warnings remained.
+- The Java-free suite passed 911 assertions in 13 files and the lifecycle
+  check completed 41 steps. The source archive passed its package check
+  with all six vignettes and examples. The suites ran separately.
+- Browser inspection covered the Start tab, a selected aggregate on a
+  narrow display, and plotted outliers. The new native grade display still
+  requires its own inspection.
+
+## Historical interim review, 2026-11-15 to 2026-11-17
+
+The original review below predates the native cutover. Its gate labels,
+release actions and runtime requirements describe the interim reference
+implementation.
 
 Scope: first pass of item 15 for an **interim release of the rjd3 reference
 implementation** on branch `rkalos_backend`. No version bump and no release
@@ -9,7 +83,7 @@ Legend: **green** = verified on the Linux qualification host (Ubuntu 24.04,
 R 4.5.3, JVM 21); **amber** = partially evidenced, stale, or configured but
 unrun; **red** = known open defect or missing gate.
 
-## Gate states
+### Historical gate states
 
 | Gate | State | Evidence and gap |
 | --- | --- | --- |
@@ -26,10 +100,9 @@ unrun; **red** = known open defect or missing gate.
 | F10 CI and dependency hygiene | amber | Done here: Java 21 across check-full/test-coverage/pkgdown, pinned rjd3 tags in check-full/test-coverage, tinytest log upload. Open: minimum-R (4.1) lane, an upstream-drift lane beside the pinned lane, measured coverage, and a guard that CI cannot silently skip tests. |
 | Browser/dashboard manual checks | amber | Headless httpuv start/stop tests pass; interactive browser checks against the installed package have not been repeated on Linux. |
 | Domain review of representative outputs | red | No seasonal-adjustment domain reviewer has signed off on this branch. |
-
 | Difficult-model backend robustness | amber | New Linux observation (2026-11-16): a degenerate series makes rjd3toolkit's NA test-statistic conversion throw inside `perX13()$run()` (`.jd2r_test -> statisticaltest`). Backend-side; item-14 lane, follow-up slice. |
 
-## Remaining release actions (item 15)
+### Release actions recorded at that time (item 15)
 
 1. ~~Resolve or explicitly waive every reproduced P1 finding (F1–F8); then F9.~~
    Re-verified fixed on Linux at `1ceb6f0` (2026-11-16); no open reproduced

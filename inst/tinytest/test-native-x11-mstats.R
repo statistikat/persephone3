@@ -61,9 +61,7 @@ expect_identical(tab$nMstatOutside,
 dv <- persephone3:::diagnostic_dashboard_values(auto)
 expect_identical(dv$q1, b$q)
 expect_identical(dv$q2, b$qm2)
-# The native summary block keeps its compact honest form (the JDemetra
-# quality.summary aggregate stays honestly unavailable); the battery serves
-# the shared diagnostic surfaces asserted above.
+expect_identical(dv$quality, tab$TotalQ)
 expect_true(any(grepl("X-13 / X-11", capture.output(summary(auto)), fixed = TRUE)))
 
 # --- Estimated-template lane: the same wiring on the stock route -------------

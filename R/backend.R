@@ -184,6 +184,30 @@ backend_update_spec <- function(spec, method, freq, spec_list, backend = NULL) {
               spec_list = spec_list, backend = backend)
 }
 
+# An exact seasonal pattern plus a linear trend has constant annual changes.
+# Some specifications can fit it, so translate only the two observed failures
+# after estimation. The rjd3 conversion guard identifies the NA p-value in
+# every locale without catching unrelated missing-condition errors.
+backend_fit_error <- function(e, ts, method, backend) {
+  period <- stats::frequency(ts)
+  if (method != "x13" || !period %in% c(4, 12) || length(ts) < 3 * period ||
+      any(!is.finite(ts))) stop(e)
+  if (backend == "native") {
+    if (!identical(conditionMessage(e), "sarima_forecast_uncertainty: innovation variance"))
+      stop(e)
+  } else {
+    call <- conditionCall(e)
+    if (!is.call(call) || !identical(call[[1L]], as.name("if")) ||
+        !identical(call[[2L]], quote(pval < 0))) stop(e)
+  }
+  annual <- diff(as.numeric(ts), lag = period)
+  if (any(!is.finite(annual)) || !all(annual == annual[1L])) stop(e)
+  stop(errorCondition(
+    paste("X-13 could not estimate this model because the year-on-year change is constant.",
+          "Check the input series and review the model specification."),
+    class = "persephone_degenerate_series", backend = backend, parent = e))
+}
+
 backend_fit <- function(ts, spec, context = NULL, userdefined = NULL,
                         method, backend = NULL, batch = FALSE) {
   method <- backend_method(method)
@@ -201,14 +225,18 @@ backend_fit <- function(ts, spec, context = NULL, userdefined = NULL,
     stop("'userdefined' must be NULL or a character vector without missing values.", call. = FALSE)
   }
   spec <- backend_spec_parameters(spec, method, backend)
+  failed <- function(e) backend_fit_error(e, ts, method, backend)
   if (backend == "native") {
     if (inherits(context, "persephone_native_regressors"))
-      return(native_external_fit(ts, spec, context, userdefined, method))
+      return(tryCatch(native_external_fit(ts, spec, context, userdefined, method),
+                      error = failed))
     if (method == "tramoseats") return(backend_native_tramo_fit(ts, spec, context, userdefined, batch))
-    return(backend_native_fit(ts, spec, context, userdefined, batch))
+    return(tryCatch(backend_native_fit(ts, spec, context, userdefined, batch),
+                    error = failed))
   }
   validate_rjd3_history(ts, spec, method)
   fun <- backend_rjd3_function(paste0("rjd3", method),
                               if (method == "x13") "x13_fast" else "tramoseats_fast")
-  fun(ts = ts, spec = spec, context = context, userdefined = userdefined)
+  tryCatch(fun(ts = ts, spec = spec, context = context, userdefined = userdefined),
+           error = failed)
 }

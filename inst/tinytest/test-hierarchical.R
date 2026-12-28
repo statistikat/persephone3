@@ -1,6 +1,6 @@
 # Test hierarchical time series functionality
-# M7 default-backend cutover (item 27, decision 397cfe8): this file checks
-# rjd3 reference structure, so the rjd3 backend is pinned at every construction.
+# Pin the reference backend for structural checks. Compare diagnostics on
+# both native and reference adjustments with the JVM's tests of those levels.
 
 message("Test hierarchical - basic structure")
 
@@ -40,15 +40,32 @@ expect_error(
   "time"
 )
 
-message("Test hierarchical - qualityTable (known issue)")
+message("Test hierarchical - compare direct and indirect tests with the JVM")
 
-objX13_qt <- perX13(AirPassengers, "rsa3", backend = "rjd3")
-ht_qt <- perHts(a = objX13_qt, b = objX13_qt, method = "x13", backend = "rjd3")
-ht_qt$run()
+reference_tests <- function(x) {
+  c(seasTest = rjd3toolkit::seasonality_qs(x)$pvalue,
+    tdTest = rjd3toolkit::td_f(x, model = "WN")$pvalue)
+}
+for (engine in c("native", "rjd3")) {
+  h <- perHts(a = mdeaths, b = fdeaths, method = "x13", template = "rsa0",
+              backend = engine)
+  h$run()
+  rows <- list(h$adjustedDirect, h$adjustedIndirect, h$components$a$adjusted,
+               h$components$b$adjusted)
+  expected <- round(t(vapply(rows, reference_tests, numeric(2L))), 3L)
+  quality <- h$qualityTable()
+  expect_identical(quality$seasTest, expected[, "seasTest"])
+  expect_identical(quality$tdTest, expected[, "tdTest"])
+}
 
-# qualityTable may have issues, just check it doesn't crash completely
-# TODO: Fix qualityTable implementation
-expect_true(!is.null(ht_qt))
+# Include nonzero Qs probabilities, partial years, both signs of the first
+# seasonal correlation, a rank-four quarterly design and a default ts start.
+for (x in list(ts(sin(seq_len(61)^2) + 0.25, start = c(2003, 7), frequency = 12),
+               ts(sin(seq_len(12)), start = c(1992, 2), frequency = 4),
+               ts(sin(seq_len(72)), frequency = 12), UKgas)) {
+  actual <- persephone3:::adjusted_test_pvalues(x)
+  expect_true(all(abs(actual - reference_tests(x)) < 1e-8))
+}
 
 message("Test hierarchical - print method")
 

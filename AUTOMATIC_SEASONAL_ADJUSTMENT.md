@@ -2,11 +2,17 @@
 
 ## Purpose and policy
 
-Implement `perAuto()` for an initial adjustment or a scheduled specification review of one regular monthly or quarterly indicator. The output must let an analyst answer three questions: was seasonality identifiable, did the selected adjustment remove it, and which observations or model decisions need attention? Keep the fitted Persephone object usable with its usual plots, diagnostics and release tools. Use deterministic rules. An LLM has no role in estimating a seasonal component, choosing a holiday calendar or resolving contradictory tests.
+`perAuto()` reviews an initial adjustment or an existing specification for
+one regular monthly or quarterly indicator. It records whether seasonality
+was identifiable, whether the adjustment removed it and which observations
+or model decisions need attention. The fitted object remains available for
+plots, diagnostics and release comparisons. The decision rules are
+deterministic. An LLM has no role in estimating a seasonal component,
+choosing a holiday calendar or resolving contradictory tests.
 
 The policy below translates the [2024 ESS Guidelines on Seasonal Adjustment](https://doi.org/10.2785/705102) into actions, using the [2018 Handbook on Seasonal Adjustment](https://doi.org/10.2785/279605) for methods. Guideline references refer to sections. The Handbook covers calendar regressors in chapter 5, outliers in chapter 7, transformations in chapter 9 and operational practice in chapter 30. The numerical test thresholds and the choice of default engine are local policy.
 
-## Implementation sequence
+## Decision steps
 
 1. **Check eligibility.** Accept a single numeric R time series. Return a review decision for unsupported frequencies, nonfinite observations or fewer than three full cycles. Keep the dates and raw data. Defer imputation and construction of historical backcasts to the producer. Flag 3 to under 7 years for six-monthly specification review, and over 20 years for inspection of breaks and changing seasonality. For ordinary spans recommend annual review. See ESS §§4.2, 8.3–8.6, 9.1 and Handbook §30.8.
 2. **Test raw seasonality before fitting.** Check seasonal-lag autocorrelation and differences across seasons after differencing away trend. Report both tests and probabilities. For flat series and constant increments use an explicit deterministic result. If both tests detect seasonality at 5%, proceed. If both are valid and neither detects it, return the original series with a no-adjustment decision. Disagreement or unavailable evidence goes to review. These screens have limited power under breaks or changing seasonal patterns. See ESS §5.1 and Handbook §§30.4–30.5.
@@ -28,6 +34,12 @@ if (!is.null(assessment$fit)) plot(assessment$fit)
 
 The monthly screen reuses the TRAMO tests in rkalos. The quarterly screen uses positive seasonal autocorrelations at lags four and eight and a Friedman test on complete blocks of four first differences. The adjusted-series check prefers the backend's Qs and seasonal F tests. If the backend omits either test, the report identifies the corresponding Qs or Friedman check on adjusted observations. Diagnostic sources and probabilities stay visible. A normality warning alone has no veto.
 
+For native fits, `TotalQ` summarizes the available diagnostics for reporting.
+It adds no veto to the rules above. For example, a trading-day flag affects
+the decision under the existing calendar rules. The optional reference
+backend still uses its own overall quality assessment. A failed fit, including
+an X-13 refusal on constant year-on-year changes, goes to `review`.
+
 Set `calendar = "test"` for stock RSA4 working-day and Easter testing, `td` for a producer-supplied calendar design, or `calendar = "none"` when calendar effects are economically inapplicable. The default `"unspecified"` keeps an RSA3 candidate for inspection. For a fitted series, use `assessment$fit$getRegressors()` to inspect estimated effects and `assessment$fit$getOutliers()` to inspect dated interventions. An analyst can examine problematic periods on the plot, investigate the source data, and rerun with a documented intervention or corrected calendar. A no-adjustment decision concerns seasonality only. A producer seeking a calendar-only series should assess that effect separately.
 
 On a later specification review, supply the archived fitted release through `previous`. Inspect `assessment$revision$periods` for changes in levels and growth and `assessment$revision$drivers` for attribution. A sign reversal triggers review. Use the publishing institution's own materiality threshold for a change that keeps the same growth sign. The function returns observed-span estimates and never writes to the released history.
@@ -44,7 +56,10 @@ Retain the first qualifying fit, its adjusted levels and diagnostics. Apply any 
 
 Use `fallback = "none"` for the initial specification alone. For monthly series, the optional `fallback = "with_reference_log"` also tests fixed-log X-13 on the reference backend if strictly positive data produced a negative adjusted level. It verifies the transformation and checks local residual seasonality as well as the reference diagnostics. Both fallback-enabled modes use native RSA5c for eligible quarterly series. Inspect `$fallback$baseline_reasons`, `$fallback$selected` and `$fallback$attempts` for the decision record. The shorter fits use truncated current data and measure the effect of additional observations and re-estimation.
 
-## Verification outcomes
+## Historical verification outcomes
+
+These are decisions on the recorded panels. The review counts identify
+series for analysts to inspect.
 
 * With native X-13, AirPassengers passes with `calendar = "test"`. With the calendar unspecified, the procedure returns a candidate for review. Comparing calendar-free fits ending in December 1959 and December 1960 flags one reversal in previously observed growth.
 * On the local Eurostat panel of 58 national air-passenger and industrial-production series, a common January 2011 to December 2025 window and initial native X-13 with stock calendar testing yielded 20 adjusted and 38 review decisions before fallbacks. The most frequent flag was negative adjusted levels in 26 nonnegative series. This exercise measures how the rules behave on those inputs. An official release would also need the producer's calendar and domain review.

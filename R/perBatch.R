@@ -268,7 +268,10 @@ multipleTimeSeries <- R6::R6Class(
           i <- queued[j]
           tryCatch({
             if (inherits(fits, "error")) stop(fits)
-            if (!is.null(fits[[j]]$error)) stop(fits[[j]]$error, call. = FALSE)
+            if (!is.null(fits[[j]]$error)) {
+              backend_fit_error(simpleError(fits[[j]]$error), nodes[[i]]$ts,
+                                nodes[[i]]$method, "native")
+            }
             store(i, plans[[i]]$accept(fits[[j]]$value))
           }, error = function(e) failed(i, conditionMessage(e)))
         }

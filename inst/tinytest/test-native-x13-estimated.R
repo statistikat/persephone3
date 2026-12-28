@@ -119,4 +119,4 @@ for (header in names(cases)) {
 obj <- perX13(AirPassengers, "rsa1", backend = "native")
 expect_error(obj$updateParams(forecast = 3L), "one year of forecasts")
 expect_error(obj$updateParams(log = FALSE), "estimated_x13_fit.templates")
-expect_error(perX13(ts(as.numeric(UKgas), frequency = 6), "rsa0", backend = "native"), "monthly_only")
+expect_error(perX13(ts(as.numeric(UKgas), frequency = 6), "rsa0", backend = "native"), "frequencies")

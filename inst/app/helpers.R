@@ -50,8 +50,12 @@ dashboard_series <- function(x, id, registry) {
   x
 }
 
-get_quality <- function(obj) {
+get_quality <- function(obj, metrics = NULL) {
   quality <- obj$output$user_defined$quality.summary
+  if (is.null(quality) && identical(obj$result$backend, "native")) {
+    if (is.null(metrics)) metrics <- utils::getFromNamespace("diagnostic_metrics", "persephone3")(obj)
+    quality <- metrics$quality$value
+  }
   if (is.null(quality)) quality <- obj$diagnostics$quality
   if (is.null(quality) || length(quality) != 1L || is.na(quality) ||
       !nzchar(trimws(as.character(quality)))) return("unavailable")

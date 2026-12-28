@@ -13,7 +13,9 @@ auto_quality <- function(fit, x, calendar) {
     return(failure("The adjusted series lacks finite values across the observed span."))
 
   reasons <- character()
-  metrics <- diagnostic_metrics(fit)
+  # Keep the versioned selection policy on engine-supplied diagnostics and
+  # its own adjusted-series screen. Native report grades are descriptive.
+  metrics <- diagnostic_metrics(fit, reporting = FALSE)
   diagnostics$engine <- metrics
   # Include coefficient estimates for the calendar design, interventions,
   # and other retained terms alongside the series-level tests.

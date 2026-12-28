@@ -61,17 +61,9 @@
 # native-vs-rjd3 metric violates 1e-8 the harness must STOP with full
 # diagnostics (it prints max diffs before the expectation), never widen.
 #
-# Known issue (difficult-model lane, backend-side, NOT a persephone3 defect):
-# a deliberately degenerate 48-month series (linear trend plus a strict
-# 3-period pattern) makes rjd3toolkit's protobuf-to-R conversion throw
-# "missing value where TRUE/FALSE needed" at `if (pval < 0)` inside
-# .jd2r_test -> statisticaltest while computing an NA test statistic. This is
-# encoded as regression protection, not as a desired behavior:
-#   - fit succeeds  -> upstream fixed the conversion: assert the fit is sane
-#     (green, known issue retires itself);
-#   - fit fails with the pinned message -> documented current state (green);
-#   - other failures must fail the check in every locale. Generate the
-#     interpreter's exact missing-condition message in the active R session.
+# The difficult-model lane checks a deterministic series. Require either
+# a usable fit or an explicit diagnosis of constant annual changes, even if
+# rjd3toolkit cannot convert an undefined statistical test.
 #
 # Capture domain: default (x86_64-default). The demand-run dispatch against
 # fixtures/native/refusals-m4gap/demand-jvm-profiles.tsv pins THIS host's
@@ -259,6 +251,8 @@ local({
   expect_false("sigma_policy_required" %in% names(rf))
   expect_identical(rf$sigma_policy_default, "legacy")
   expect_identical(rf$frequency, 12L)
+  expect_identical(rf$frequencies, c(4L, 12L))
+  expect_false(rf$monthly_only)
   expect_true(all(c("additive", "multiplicative", "log_additive",
                     "pseudo_additive") %in% rf$modes))
 })
@@ -297,8 +291,8 @@ local({
   }
   # The automatic X-13 and TRAMO-SEATS routes have separate frequency gates.
   outside <- stats::aggregate(series_m, nfrequency = 6)
-  expect_error(perX13(outside, "rsa4", backend = "native"), "monthly_only")
-  expect_error(perTramo(outside, "rsa2", backend = "native"), "monthly_only")
+  expect_error(perX13(outside, "rsa4", backend = "native"), "frequencies")
+  expect_error(perTramo(outside, "rsa2", backend = "native"), "frequencies")
 })
 
 # Representative stock templates on both supported frequencies.
@@ -388,7 +382,17 @@ local({
   expect_match(refuse(mod(fixed, trend_length = 0L)), "fixed_trend_length_only")
   expect_match(refuse(mod(fixed, seasonal = rep("msr", 12L))),
                "fixed_seasonal_requests_only")
-  expect_match(refuse(fixed, series = series_q), "monthly_only")
+  expect_match(refuse(fixed, series = series_q), "fixed_seasonal_requests_only")
+  expect_error(perX13(ts(as.numeric(UKgas), frequency = 6), "restricted",
+                      backend = "native"), "restricted_fit.frequencies")
+  q <- perX13(UKgas, "restricted", backend = "native",
+              speclist = list(seasonal = rep("s3x5", 4L), trend_length = 5L))
+  q$run()
+  expect_identical(q$specification$parameters$frequency, 4L)
+  expect_identical(q$result$status$code, "success")
+  expect_identical(tsp(q$result$components$sa), tsp(UKgas))
+  expected <- rkalos::native_x13_fit(UKgas, seasonal = rep("s3x5", 4L), trend_length = 5L)
+  expect_identical(as.numeric(q$result$components$sa), as.numeric(expected$finalSA))
   expect_match(refuse(mod(fixed, forecast = 6)),
                "not part of the restricted native specification")
   badvar <- list(list(class = "user", effect = "series", coefficient = NA_real_,
@@ -1180,22 +1184,23 @@ expect_true(all(is.finite(hts_ref$indirect)))
 # distinct results (re-verified in M2); equality would hide a routing defect.
 expect_true(max(abs(hts_ref$direct - hts_ref$indirect)) > TOL_HTS)
 
-# Known issue: degenerate series, rjd3toolkit NA test-statistic conversion
-# (policy and rationale in the file header).
+# An undefined test statistic in the rjd3 conversion should have a useful
+# diagnosis. A future backend may be able to fit this series successfully.
 degenerate <- ts(10 + 0.5 * seq_len(48) + rep(c(0, 1, 5), 16),
                  start = c(2016, 1), frequency = 12)
 outcome <- tryCatch({
   bad <- perX13(degenerate, backend = "rjd3")
   bad$run()
   bad
-}, error = function(e) conditionMessage(e))
+}, error = identity)
 if (is.persephone(outcome)) {
-  # Upstream fixed the conversion: require a sane fit, retiring the pin.
-  expect_false(is.null(outcome$adjusted))
-  expect_true(all(is.finite(stats::na.omit(as.numeric(outcome$adjusted)))))
+  expect_identical(tsp(outcome$adjusted), tsp(degenerate))
+  expect_true(all(is.finite(outcome$adjusted)))
 } else {
-  missing_condition <- tryCatch(if (NA) TRUE, error = conditionMessage)
-  expect_match(outcome, missing_condition, fixed = TRUE)
+  expect_inherits(outcome, "persephone_degenerate_series")
+  expect_identical(outcome$backend, "rjd3")
+  expect_inherits(outcome$parent, "error")
+  expect_match(conditionMessage(outcome), "year-on-year change is constant")
 }
 
 }
