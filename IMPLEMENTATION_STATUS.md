@@ -19,6 +19,11 @@ for the branch and the optional Java reference backend.
   workflows run without Java. The optional reference backend and live
   comparisons still require Java. For the native output names, see
   `?native_userdefined`.
+- Live CI comparisons use the [JDemetra+ 3.9.0 reference packages](.github/scripts/install-jd-reference.R)
+  on all platforms. With 3.10.0, combined ramps and interventions can give
+  different component values and regressor order. The `l` output and the
+  quarterly TRAMO `ylin` and `det` outputs also differ in the comparison
+  cases. These differences remain open for a future reference upgrade.
 - Successful native fits report overall quality from the saved diagnostics.
   For TRAMO/SEATS these include Wiener–Kolmogorov tests of seasonal and
   irregular variance and their lag-zero correlation. Older fits without

@@ -137,6 +137,9 @@ jobs:
           remotes::install_cran("rcmdcheck")
         shell: Rscript {0}
 
+      - name: Match the JDemetra+ 3.9.0 reference data
+        run: Rscript --vanilla .github/scripts/install-jd-reference.R
+
       - name: Session info
         run: |
           options(width = 100)
