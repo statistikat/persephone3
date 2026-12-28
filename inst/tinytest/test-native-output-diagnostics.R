@@ -21,7 +21,8 @@ local({
                        values[["diagnostics.seas-lin-friedman"]]$value), expected, tolerance = 1e-6)
         expect_equal(values$residuals.nruns$pvalue, 0.460115208579297, tolerance = 1e-6)
       }
-      if (requireNamespace(paste0("rjd3", method), quietly = TRUE)) {
+      if (requireNamespace(paste0("rjd3", method), quietly = TRUE) &&
+          persephone3:::oracle_domain_allows("bridge", "test-native-output-diagnostics.R")) {
         ref <- construct(x, template, backend = "rjd3", userdefined = keys)
         ref$run()
         for (key in keys) {

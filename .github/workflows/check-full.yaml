@@ -38,7 +38,7 @@ jobs:
       RSPM: ${{ matrix.config.rspm }}
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       PERSEPHONE_REQUIRE_ORACLE: 'true'
-      # Oracle lane pass A (default JVM math-flag domain). On x86-64 the five
+      # Oracle lane pass A (default JVM math-flag domain). On x86-64 the
       # bridge-parity files defer their live-JVM blocks to the required
       # bridge-domain step below (capture domains: R/helpers.R); on aarch64
       # the domains coincide and the guards are inert.

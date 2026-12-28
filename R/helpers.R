@@ -143,7 +143,7 @@ specfun_list <- as.list(c(
 
 
 # ---- Oracle JVM math-flag capture domains (oracle-lane test infrastructure) ----
-# The live-JVM parity blocks of the five bridge-parity files consume the
+# The live-JVM parity blocks in tools/run-oracle-bridge-pass.R use the
 # tramo-seats-bridge / x13-estimated JVM captures, which were produced on
 # macOS ARM64 with Temurin 21.0.11+10 and HotSpot's _dexp/_dlog intrinsics
 # DISABLED (kalos/docs/contracts/tramo-seats-bridge-contract.md; proof and
@@ -155,10 +155,10 @@ specfun_list <- as.list(c(
 # failures) and no single JVM greens both; on aarch64 the flags are inert and
 # the domains coincide. The oracle lane therefore runs in TWO passes on
 # x86-64, announced by PERSEPHONE_ORACLE_PASS:
-#   default -- every file under a default JVM; the five bridge-parity files
+#   default -- every file under a default JVM; the bridge-parity files
 #              DEFER their live-JVM blocks to the bridge pass (documented
 #              skip message, backed by the required pass step);
-#   bridge  -- the five bridge-parity files under
+#   bridge  -- the bridge-parity files under
 #              JAVA_TOOL_OPTIONS="-XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_dexp,_dlog"
 #              (tools/run-oracle-bridge-pass.R); the x86_64-default demand
 #              dispatch of test-parity.R defers back to the default pass.

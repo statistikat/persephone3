@@ -45,8 +45,11 @@ if (requireNamespace("rjd3x13", quietly = TRUE) &&
   }
 }
 
+# Compare the estimated values with the same JVM math settings as the
+# native X-13 and TRAMO reference fits. Structural checks above run in both.
 if (requireNamespace("rjd3x13", quietly = TRUE) &&
-    requireNamespace("rjd3tramoseats", quietly = TRUE)) {
+    requireNamespace("rjd3tramoseats", quietly = TRUE) &&
+    persephone3:::oracle_domain_allows("bridge", "test-conversion-parity.R")) {
   message("Convert live RSA0 fits with missing runs near the start and end")
   for (series in list(AirPassengers, UKgas)) {
     observed <- replace(series, c(2, 13, 16, 19, 20, length(series) - 1), NA_real_)

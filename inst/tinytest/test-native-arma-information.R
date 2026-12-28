@@ -16,7 +16,8 @@ local({
       expect_equal(values$regression.ml.pcorr, stats::cov2cor(values$regression.ml.pcovar))
       expect_true(any(grepl("ARIMA parameters", capture.output(summary(fit)))))
       expect_silent(invisible(persephone3:::getArimaCoef(fit)))
-      if (requireNamespace(paste0("rjd3", method), quietly = TRUE)) {
+      if (requireNamespace(paste0("rjd3", method), quietly = TRUE) &&
+          persephone3:::oracle_domain_allows("bridge", "test-native-arma-information.R")) {
         ref <- construct(x, template, backend = "rjd3", userdefined = keys)
         ref$run()
         expect_equal(table, persephone3:::sumArimaTable(ref), tolerance = 1e-6)
