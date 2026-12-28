@@ -60,6 +60,10 @@ for (method in c("x13", "tramoseats")) {
     } else {
       expect_identical(report$`Final Henderson Filter`, NA_character_)
       expect_identical(report$`Q-Stat`, NA_real_)
+      # Only the native backend grades the saved WK tests in R.
+      x$output$diagnostics$seats_wk <- list(seasonal_variance = list(status = "available", p_value = 0))
+      expect_identical(persephone3:::diagnostic_metrics(x)$quality, metrics$quality)
+      expect_identical(persephone3:::native_wk_pvalues(x), numeric())
     }
   }
 }

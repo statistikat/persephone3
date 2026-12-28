@@ -25,3 +25,5 @@
 ^indat3\.Rds$
 ^investments_nl\.Rds$
 ^\.git$
+^tools/seats-quality$
+^tools/verify-seats-quality\.R$

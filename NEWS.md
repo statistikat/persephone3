@@ -2,6 +2,10 @@
 
 ## Native diagnostics
 
+* Native TRAMO/SEATS grades now include the Wiener–Kolmogorov tests of
+  seasonal variance, irregular variance and their lag-zero correlation.
+  `getQualityTable()` displays each p-value and grade. Older fits keep
+  their previous grade. The `perAuto()` selection rules are unchanged.
 * Successful monthly and quarterly fits report overall quality in summaries,
   tables, Eurostat reports and dashboards. Native grades use the available
   saved diagnostics. See `vignette("persephone-diagnostics")` for the

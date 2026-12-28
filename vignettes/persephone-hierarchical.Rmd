@@ -74,7 +74,8 @@ monthly and quarterly native fits without Java. They may differ from
 diagnostics computed on the model's transformed components.
 
 For successful native X-13 and TRAMO/SEATS fits, `TotalQ` summarizes the
-available diagnostics. An indirect aggregate has no fitted model, so
+available diagnostics, including the three Wiener–Kolmogorov tests
+when saved by SEATS. An indirect aggregate has no fitted model, so
 its row leaves the grade and model details blank. A missing p-value
 indicates that the series or test is unavailable.
 

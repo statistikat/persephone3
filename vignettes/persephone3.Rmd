@@ -141,10 +141,10 @@ obj_x13$output
 obj_x13$diagnosticsTable()
 ```
 
-`TotalQ` summarizes the diagnostic evidence. For successful native X-13
-and TRAMO/SEATS fits it uses a subset of the reference diagnostics.
-Inspect the individual tests alongside the grade. The native summary
-can differ from the grade returned by JDemetra+. See
+`TotalQ` summarizes the diagnostic evidence saved in the fit. Use
+`getQualityTable()` to inspect the individual tests. For native
+TRAMO/SEATS fits these include the Wiener–Kolmogorov tests of seasonal
+and irregular variance and their lag-zero correlation. See
 `vignette("persephone-diagnostics", package = "persephone3")`.
 
 ### Visualization

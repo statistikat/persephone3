@@ -4,7 +4,7 @@
 
 The `rkalos_backend` branch uses Kalos through rkalos by default. The
 [package metadata](DESCRIPTION) requires rkalos 0.9.1 or later and pins
-source revision `b492b0d7d2e600f88f39768882013ab845faf976` for development.
+the development revision in `Remotes`.
 Version 0.9.1 is untagged. See the [installation instructions](README.md#installation)
 for the branch and the optional Java reference backend.
 
@@ -12,10 +12,12 @@ for the branch and the optional Java reference backend.
   restricted fixed-coefficient route. TRAMO/SEATS supports RSA0 through
   RSA5 and RSAfull at both frequencies. See `backend_capabilities("native")`
   for supported options.
-- Successful native fits can report overall quality from the available
-  diagnostics for either method. This uses a subset of the reference
-  diagnostics. The dashboard reads existing results without refitting
-  or loading Java. The [automatic decision policy](AUTOMATIC_SEASONAL_ADJUSTMENT.md)
+- Successful native fits report overall quality from the saved diagnostics.
+  For TRAMO/SEATS these include Wiener–Kolmogorov tests of seasonal and
+  irregular variance and their lag-zero correlation. Older fits without
+  these tests retain their previous grade. The dashboard reads existing
+  results without refitting or loading Java. The
+  [automatic decision policy](AUTOMATIC_SEASONAL_ADJUSTMENT.md)
   continues to use the individual checks for native fits.
 - Hierarchy quality tables compute seasonal and trading-day tests on the
   adjusted levels for direct and indirect rows. Indirect rows have no

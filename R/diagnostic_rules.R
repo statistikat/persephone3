@@ -29,13 +29,14 @@ diagnostic_probability <- function(value) {
 }
 
 diagnostic_classify <- function(value, rule) {
-  rule <- match.arg(rule, c("normality", "residual", "regression_td", "outliers", "q"))
+  rule <- match.arg(rule, c("normality", "residual", "regression_td", "seats_wk", "outliers", "q"))
   value <- diagnostic_number(value)
-  if (is.na(value) || value < 0 || (rule %in% c("normality", "residual", "regression_td") && value > 1)) return("Undefined")
+  if (is.na(value) || value < 0 || (rule %in% c("normality", "residual", "regression_td", "seats_wk") && value > 1)) return("Undefined")
   switch(rule,
     normality = if (value < 0.001) "Severe" else if (value < 0.01) "Bad" else if (value < 0.1) "Uncertain" else "Good",
     residual = if (value < 0.01) "Severe" else if (value < 0.05) "Bad" else if (value < 0.1) "Uncertain" else "Good",
     regression_td = if (value < 0.05) "Good" else if (value < 0.1) "Uncertain" else "Bad",
+    seats_wk = if (value <= 0.005) "Bad" else if (value <= 0.05) "Uncertain" else "Good",
     outliers = if (value < 0.03) "Good" else if (value < 0.05) "Uncertain" else "Severe",
     q = if (value < 1) "Good" else if (value < 2) "Bad" else "Severe",
     stop("Unknown diagnostic classification rule.", call. = FALSE))

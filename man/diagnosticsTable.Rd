@@ -36,9 +36,10 @@ function uses the iterate mechanism to process all components.
 Native fits use saved components and diagnostics to compute \code{TotalQ}
 without Java or refitting. Each test contributes a grade. Error and
 Severe take precedence, followed by the mean score of interpretable
-tests. Undefined means that no test was interpretable. The reference
-backend supplies its own \code{quality.summary}, which can differ because
-the test sets differ. See \code{vignette("persephone-diagnostics")}.
+tests. Undefined means that no test was interpretable. For native
+TRAMO/SEATS fits, see \code{\link[=getQualityTable]{getQualityTable()}} for the three saved
+Wiener-Kolmogorov tests. The reference backend supplies its own
+\code{quality.summary}. See \code{vignette("persephone-diagnostics")}.
 
 The diagnostics table provides an overview of key quality indicators:
 \itemize{

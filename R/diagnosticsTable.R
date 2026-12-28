@@ -407,9 +407,10 @@ diagnosticsDatatable <- function(df, dark = TRUE, ...) {
 #' Native fits use saved components and diagnostics to compute `TotalQ`
 #' without Java or refitting. Each test contributes a grade. Error and
 #' Severe take precedence, followed by the mean score of interpretable
-#' tests. Undefined means that no test was interpretable. The reference
-#' backend supplies its own `quality.summary`, which can differ because
-#' the test sets differ. See `vignette("persephone-diagnostics")`.
+#' tests. Undefined means that no test was interpretable. For native
+#' TRAMO/SEATS fits, see [getQualityTable()] for the three saved
+#' Wiener-Kolmogorov tests. The reference backend supplies its own
+#' `quality.summary`. See `vignette("persephone-diagnostics")`.
 #'
 #' @param x a persephone object created with \code{\link{perX13}},
 #'   \code{\link{perTramo}}, or \code{\link{perHts}}

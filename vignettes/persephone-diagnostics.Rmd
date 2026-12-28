@@ -51,6 +51,7 @@ from the colour thresholds used for individual table columns.
 | Model residuals | Normality and Ljung–Box probabilities below 0.01 are Bad and those below 0.1 are Uncertain. Seasonal and monthly trading-day spectral peaks also have a Severe threshold at 0.001. |
 | Outliers | Shares above 3%, 5% and 10% are Uncertain, Bad and Severe respectively. |
 | X-11 statistics | Q and Q-M2 each contribute a grade for X-13 when available. |
+| SEATS Wiener–Kolmogorov tests | Seasonal variance, irregular variance and their lag-zero correlation each receive Bad for p ≤ 0.005, Uncertain for 0.005 < p ≤ 0.05 and Good for p > 0.05. |
 | Combined seasonality | Tests on one-quarter changes in adjusted levels and on irregular levels use both the full history and the last three years. Identifiable seasonality is Severe, probable absence is Uncertain and absence is Good. |
 | Residual seasonality | Qs and seasonal F tests use the fitted model scale. For adjusted observations, ordinary differences follow the fitted sum of regular and seasonal orders. The irregular is tested without differencing. |
 | Residual trading days | Monthly F tests on the adjusted series and irregular use the saved probabilities. A model with a retained trading-day regressor receives at worst Bad for these tests. |
@@ -61,10 +62,22 @@ trading-day rule above. The irregular contributes to these two groups only
 when its population standard deviation exceeds 0.5% of the root mean square
 of the adjusted series on the model scale.
 
-Missing tests contribute no points and no weight. For example, the native
-SEATS output lacks the theoretical Wiener–Kolmogorov variance and correlation
-diagnostics. These are omitted, so a native grade can differ from the
-reference grade even when the adjusted series agree.
+SEATS compares the observed component statistics on the model scale with
+the theoretical values from the fitted Wiener–Kolmogorov estimators. Read
+the three p-values and grades together in `getQualityTable()`. The saved
+record in `fit$output$diagnostics$seats_wk` also contains the effective
+sample size, estimate, theoretical value, standard error and availability
+of each test. Grades use the unrounded p-values.
+
+```{r seats-quality}
+fit <- perTramo(UKgas, "rsa0", backend = "native")
+fit$run()
+quality <- getQualityTable(fit)
+quality[grepl("^WK |^Total quality$", quality$Item), ]
+```
+
+Missing tests appear as `Undefined` and contribute no points or weight.
+Older fits saved without these tests keep their previous overall grade.
 
 In a hierarchy, `$qualityTable()` also tests each displayed adjusted series
 directly. The `seasTest` and `tdTest` columns use Qs and weekday contrasts on

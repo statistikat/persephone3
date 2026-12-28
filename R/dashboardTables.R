@@ -190,6 +190,10 @@ getOutlierTable <- function(x) {
 #' less than 3% of the observations. Overall quality uses the same source
 #' and aggregation as [diagnosticsTable()].
 #'
+#' Successful native TRAMO/SEATS fits also show the Wiener-Kolmogorov
+#' p-values for the seasonal and irregular variances and their lag-zero
+#' correlation. Missing tests appear as `Undefined` and carry no weight.
+#'
 #' @param x a `persephone` object of a single series (created with [perX13()]
 #'   or [perTramo()]) for which [run][persephone] has been called.
 #'
@@ -274,6 +278,14 @@ getQualityTable <- function(x) {
     )
   })
   res <- do.call(rbind, rows)
+  wk <- native_wk_pvalues(x)
+  if (length(wk)) {
+    labels <- c(seasonal_variance = "WK seasonal variance",
+                irregular_variance = "WK irregular variance",
+                cross_correlation = "WK seasonal-irregular correlation")
+    res <- rbind(res, data.frame(Item = labels[names(wk)], Value = vapply(wk, value, ""),
+                                Status = vapply(wk, diagnostic_classify, "", rule = "seats_wk")))
+  }
   rownames(res) <- NULL
   res
 }
