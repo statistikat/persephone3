@@ -35,6 +35,10 @@ p >= 0.1. For the normality and independence tests a "Good" result means
 p >= 0.1, for the seasonality tests p >= 0.1 and for the outlier share
 less than 3\% of the observations. Overall quality uses the same source
 and aggregation as \code{\link[=diagnosticsTable]{diagnosticsTable()}}.
+
+Successful native TRAMO/SEATS fits also show the Wiener-Kolmogorov
+p-values for the seasonal and irregular variances and their lag-zero
+correlation. Missing tests appear as \code{Undefined} and carry no weight.
 }
 \examples{
 obj <- perX13(AirPassengers, "rsa3")

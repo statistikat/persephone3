@@ -53,3 +53,9 @@ jobs:
           stopifnot(all(as.logical(residuals)))
           tramo <- tinytest::run_test_file("inst/tinytest/test-native-tramoseats.R")
           stopifnot(all(as.logical(tramo)))
+      - name: Compare native quality with frozen JDemetra+ grades
+        if: runner.os == 'Linux'
+        env:
+          KALOS_NUM_THREADS: 2
+          OPENBLAS_NUM_THREADS: 1
+        run: Rscript --vanilla tools/verify-seats-quality.R

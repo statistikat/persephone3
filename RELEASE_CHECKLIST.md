@@ -7,7 +7,17 @@ R 4.1 or later and rkalos 0.9.1 or later. [DESCRIPTION](DESCRIPTION) pins
 the rkalos source revision. Version 0.9.1 is untagged. Java 21 or newer is
 required for the optional rjd3 backend and examples that use it.
 
-## Local verification, 2026-12-27 to 2026-12-28
+## Native SEATS quality verification
+
+From the repository root, run `Rscript tools/verify-seats-quality.R` with
+the candidate packages installed. Require exact agreement with JDemetra+
+3.9.0 on all 1,512 Wiener–Kolmogorov grades across 504 TRAMO/SEATS fits
+and all 936 overall grades, including 432 X-13 fits. Check that the 15
+previously different overall grades now agree. Compare unrounded p-values
+separately from the grades. Run [the regression tests](inst/tinytest/test-native-quality.R)
+for threshold boundaries, quarterly data, saved fits and older objects.
+
+## Local verification before the SEATS changes, 2026-12-27 to 2026-12-28
 
 Persephone3 `efcdd4a` with rkalos `b492b0d` and Kalos `02e9ddf` ran on
 Apple Silicon macOS with R 4.5.2. The reference used JD+ 3.9.0.

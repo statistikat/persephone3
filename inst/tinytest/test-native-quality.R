@@ -13,6 +13,10 @@ local({
                    c("Undefined", "Severe", "Bad", "Uncertain", "Good", "Undefined"))
   expect_identical(vapply(c(0, .03, .05, .1, .101), persephone3:::quality_share, "", uncertain = .03),
                    c("Good", "Good", "Uncertain", "Bad", "Severe"))
+  # Both SEATS cutoffs are inclusive. Zero is a valid probability.
+  expect_identical(vapply(c(0, .005, .0050001, .05, .0500001, 1, -1, 2, NaN, Inf),
+                          persephone3:::diagnostic_classify, "", rule = "seats_wk"),
+                   c("Bad", "Bad", "Uncertain", "Uncertain", "Good", "Good", rep("Undefined", 4)))
   metrics <- persephone3:::diagnostic_metrics
   missing <- list(result = list(backend = "native", status = list(code = "success")),
                   ts = UKgas, output = list())
@@ -26,6 +30,8 @@ local({
                perTramo(AirPassengers, "rsa0", backend = "native"),
                perTramo(UKgas, "rsa0", backend = "native"))
   expected <- c("Good", "Severe", "Uncertain", "Good")
+  wk <- c("wk_seasonal_variance", "wk_irregular_variance", "wk_cross_correlation")
+  labels <- c("WK seasonal variance", "WK irregular variance", "WK seasonal-irregular correlation")
   for (i in seq_along(fits)) {
     fit <- fits[[i]]
     fit$run()
@@ -38,12 +44,26 @@ local({
     tab <- getQualityTable(fit)
     expect_identical(tab$Value[tab$Item == "Total quality"], expected[i])
     expect_identical(tab$Status[tab$Item == "Total quality"], expected[i])
+    if (i <= 2L) {
+      expect_false(any(wk %in% names(m$quality$grades)))
+      expect_false(any(labels %in% tab$Item))
+    } else {
+      expect_identical(unname(m$quality$grades[wk]), rep("Good", 3))
+      expect_identical(tab$Status[match(labels, tab$Item)], rep("Good", 3))
+      expect_identical(fit$result$diagnostics$seats_wk, fit$output$diagnostics$seats_wk)
+    }
     expect_identical(persephone3:::generate_Qr_List(fit)$Quality, expected[i])
     expect_identical(persephone3:::diagnostic_dashboard_values(fit)$quality, expected[i])
     expect_true(any(grepl(paste("Overall quality", expected[i]), capture.output(summary(fit)))))
     expect_identical(metrics(unserialize(serialize(fit, NULL)))$quality, m$quality)
     expect_identical(serialize(list(fit$result, fit$output), NULL), before)
   }
+  # Quarterly UKgas RSA0, JDemetra+ 3.9.0. The formatted probabilities
+  # in getQualityTable() must come from the corresponding saved tests.
+  quarterly <- unname(persephone3:::native_wk_pvalues(fits[[4]]))
+  expect_equal(quarterly, c(.44717859, .86535526, .84792094), tolerance = 1e-6)
+  tab <- getQualityTable(fits[[4]])
+  expect_identical(tab$Value[match(labels, tab$Item)], vapply(quarterly, format, "", digits = 4))
   # A tiny TD probability is capped at Bad only when a weekday term was
   # actually retained. Easter alone is not a weekday term.
   x <- list(result = fits[[2]]$result, output = fits[[2]]$output, ts = AirPassengers)
@@ -62,6 +82,32 @@ local({
   # An external regressor only counts if the fitted table retains it as
   # a TD term. The supplied series or its label alone says nothing.
   friday <- genTd(firstYear = 1949, lastYear = 1962, hd = character())[[3]][, 5]
+  # Without the three Good SEATS tests this fit scores 41/17. Including
+  # them gives exactly 50/20, the Good boundary reported by JDemetra+.
+  tramo <- perTramo(AirPassengers, "rsa0", backend = "native", td = friday, td.test = "None")
+  tramo$run()
+  expect_identical(diagnosticsTable(tramo)$TotalQ, "Good")
+  expect_identical(unname(metrics(tramo)$quality$grades[wk]), rep("Good", 3))
+  old <- list(result = tramo$result, output = tramo$output, ts = tramo$ts)
+  old$output$diagnostics$seats_wk <- NULL
+  old$result$diagnostics$seats_wk <- NULL
+  old$result$raw$diagnostics$seats_wk <- NULL
+  old <- unserialize(serialize(old, NULL))
+  expect_identical(metrics(old)$quality$value, "Uncertain")
+  expect_identical(unname(metrics(old)$quality$grades[wk]), rep("Undefined", 3))
+  expect_identical(metrics(tramo, reporting = FALSE), metrics(old, reporting = FALSE))
+  # A refused test, a malformed p-value and an absent test cannot earn
+  # points. An available test in a partial record still counts.
+  old$output$diagnostics$seats_wk <- list(
+    seasonal_variance = list(status = "unavailable", p_value = 1),
+    irregular_variance = list(status = "available", p_value = c(.1, .2)))
+  expect_identical(unname(metrics(old)$quality$grades[wk]), rep("Undefined", 3))
+  old$output$diagnostics$seats_wk$cross_correlation <- list(status = "available", p_value = .005)
+  expect_identical(unname(metrics(old)$quality$grades[wk]), c("Undefined", "Undefined", "Bad"))
+  old$result$status$code <- "failed"
+  expect_identical(metrics(old)$quality$availability, "missing")
+  x$output$diagnostics$seats_wk <- tramo$output$diagnostics$seats_wk
+  expect_false(any(wk %in% names(metrics(x)$quality$grades)))
   external <- perX13(AirPassengers, "rsa0", backend = "native", td = friday, td.test = "None")
   external$run()
   expect_identical(external$output$external_regression$table$type, "TD")

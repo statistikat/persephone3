@@ -68,9 +68,11 @@ Use `fit$diagnosticsTable()` to see the overall grade in `TotalQ` alongside
 the individual tests. For successful native X-13 and TRAMO/SEATS fits,
 Persephone3 derives the grade from the available diagnostics, including
 residual checks, outliers, seasonal effects and component consistency.
-This covers a subset of the JDemetra+ diagnostics. The two engines can
-therefore report different grades. The dashboard reads the fitted results
-without refitting or starting Java for native objects.
+For TRAMO/SEATS, `getQualityTable(fit)` also shows three Wiener–Kolmogorov
+tests of seasonal variance, irregular variance and their lag-zero correlation.
+Each available test contributes to `TotalQ`. Older fits without these tests
+keep their previous grade. Native reports read the saved fit without
+refitting or starting Java.
 
 On a fitted hierarchy, `$qualityTable()` reports seasonal and trading-day
 p-values for the directly and indirectly adjusted series. An indirect

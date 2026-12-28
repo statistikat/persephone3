@@ -125,6 +125,21 @@ quality_seasonality <- function(y, period, order, center) {
   p
 }
 
+# Use only the tests saved by the SEATS extraction. A missing record on an
+# older fit leaves all three tests undefined and the previous grade intact.
+native_wk_pvalues <- function(x) {
+  result <- x$result
+  if (!inherits(result, "persephone_native_tramo_fit") ||
+      !identical(result$backend, "native") || !identical(result$status$code, "success"))
+    return(numeric())
+  wk <- diagnostic_at(x$output, c("diagnostics", "seats_wk"))
+  vapply(c("seasonal_variance", "irregular_variance", "cross_correlation"), function(field) {
+    test <- diagnostic_at(wk, field)
+    if (!identical(diagnostic_at(test, "status"), "available")) return(NA_real_)
+    diagnostic_probability(diagnostic_number(diagnostic_at(test, "p_value")))
+  }, numeric(1))
+}
+
 native_quality_metrics <- function(x, metrics) {
   result <- x$result
   n <- length(x$ts)
@@ -194,6 +209,8 @@ native_quality_metrics <- function(x, metrics) {
     }
   }
   if (is.na(metrics$quality$source)) {
+    wk <- native_wk_pvalues(x)
+    if (length(wk)) grades[paste0("wk_", names(wk))] <- vapply(wk, diagnostic_classify, "", rule = "seats_wk")
     grade <- quality_summary(grades)
     metrics$quality <- list(kind = "category", value = grade, status = "",
       availability = if (grade == "Undefined") "missing" else "available",
