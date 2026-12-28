@@ -41,8 +41,8 @@ and a C++17 toolchain. It uses R's configured BLAS and LAPACK by default.
 remotes::install_github("statistikat/persephone3", ref = "rkalos_backend")
 ```
 
-The optional reference examples in this guide also require Java 21 or
-newer and the following R packages.
+All examples below run with the native backend. To compare results with
+JDemetra+, install Java 21 or newer and the optional reference packages.
 
 ```r
 install.packages(c("rjd3toolkit", "rjd3x13", "rjd3tramoseats"))
@@ -174,51 +174,42 @@ For detailed documentation on all plotting options, see `vignette("persephone-pl
 
 ## Parameter Structure
 
-`persephone3` provides a unified interface to the underlying `{rjd3toolkit}` and `{rjd3x13}` specification functions of the reference backend (the native backend accepts the subset of settings documented for its qualified routes). Parameters are organized into **spec-blocks**, where each block corresponds to a specific `{rjd3*}` function.
+Use the same parameter names at construction and in `$updateParams()`.
+The part before the first dot identifies the specification block. For
+example, `transform.fun` sets the transformation, and `arima.p` sets the
+non-seasonal autoregressive order. The native backend applies these
+settings in R and Kalos.
 
-The parameter name format is:
+## Updating parameters
 
-```
-block.parameter
-```
-
-- **block**: The first part (before the dot) indicates the spec-block and maps to an `{rjd3*}` function
-- **parameter**: The second part (after the dot) specifies the parameter within that block
-
-When you pass parameters to `updateParams()` or during object creation, `persephone3` internally routes them to the appropriate `{rjd3*}` function based on the block name.
-
-## Updating Parameters
-
-Use `updateParams()` to modify seasonal adjustment settings. The spec-block
-notation below maps to the `{rjd3*}` functions of the reference backend, so
-this example selects `backend = "rjd3"` explicitly:
+This example fits on the original scale, fixes the ARIMA orders and
+requests three named series for later reporting.
 
 ```{r update-params}
-# Reference-backend object for the spec-block example
-obj_rjd3 <- perX13(AirPassengers, backend = "rjd3")
-obj_rjd3$run()
-
-# Disable log transformation and enable iterative estimation
-obj_rjd3$updateParams(
+custom <- perX13(AirPassengers, userdefined = c("y", "sa", "t"))
+custom$run()
+custom$updateParams(
   transform.fun = "None",
   arima.p = 1,
-  arima.d = 2,
+  arima.d = 1,
   arima.q = 0,
-  arima.bp = 1,
+  arima.bp = 0,
   arima.bd = 1,
-  arima.bq = 0
+  arima.bq = 1,
+  automdl.enabled = FALSE
 )
 
 # Re-run with new parameters
-obj_rjd3$run()
+custom$run()
 
 # Check updated diagnostics
-obj_rjd3$diagnosticsTable()
+custom$diagnosticsTable()
 ```
 
 ## Available Spec-Blocks
 
-Each spec-block corresponds to a specific function in `{rjd3toolkit}` or `{rjd3x13}`. You can pass parameters directly using the block.parameter notation, and `persephone3` will route them to the appropriate `{rjd3*}` function:
+These reference functions document the names of the options. Use the
+`seats` block for native TRAMO/SEATS decomposition settings.
 
 | Block | `{rjd3*}` Function | Package | Description |
 |-------|----------|---------|-------------|
@@ -238,8 +229,10 @@ Each spec-block corresponds to a specific function in `{rjd3toolkit}` or `{rjd3x
 | `x11` | [`set_x11()`](https://rjdverse.github.io/rjd3x13/reference/x11_spec.html) | `{rjd3x13}` | X-11 specific options (X-13 only) |
 | `benchmarking` | [`set_benchmarking()`](https://rjdverse.github.io/rjd3toolkit/reference/set_benchmarking.html) | `{rjd3toolkit}` | Benchmarking settings |
 
-**Note:** The parameter names you use in `persephone3` (e.g., `arima.p`, `transform.fun`) correspond to the argument names in the underlying `{rjd3*}` functions. For complete parameter documentation, refer to the linked `{rjd3*}` function documentation.
-
+Use `basic.type` to change the span of the result. For example,
+`basic.type = "Last", basic.n1 = 120` keeps the last 120 observations.
+Use `estimate.type = "Last", estimate.n1 = 120` to estimate on that span
+while retaining the full series for decomposition.
 
 ## Simplified Syntax for Some parameters
 
@@ -257,11 +250,9 @@ This combines the outlier type and date into a single, more intuitive format.
 
 ## Trading Days and Further Regressors
 
-The `td` argument of `perX13()` and `perTramo()` takes trading day regressors
-without any further work: a `rjd3toolkit` national calendar, precomputed
-regressors or the output of `genTd()` (its centered day regressors are used
-then). They are registered in the modelling context and the trading days
-spec-block is set to `"UserDefined"` (see `perTd()`).
+The `td` argument of `perX13()` and `perTramo()` accepts a calendar
+created with `perCalendar()`, precomputed regressors or the output of
+`genTd()`. Use `perTd()` to customize the day groups.
 
 The `user` argument takes the regressors of the regression model that are no
 trading days, one regressor per column of a `ts`/`mts` object or one per entry
@@ -278,12 +269,9 @@ obj$run()
 summary(obj)
 ```
 
-`summary()` reports the regressor with its coefficient, standard error and
-p-value; a regressor named like a leap year is counted as the leap year effect
-of the model ("Leap year: Yes"), the further ones are shown in a table of their
-own and tested by a joint F test. Tramoseats does not estimate trading day
-regressors and further regressors at once, it uses the regressors of `user`
-alone and says so by a warning.
+Both native methods estimate trading-day and user regressors together.
+Use `obj$getRegressors()` to see the coefficients and their standard errors.
+Supply values through the forecast horizon when future effects are known.
 
 `perHts()` takes the same two arguments for the series of a hierarchical object,
 either one regressor set for all of them or a named list with one set per
@@ -308,8 +296,8 @@ summary(ht$components$C20)
 ## Preprocessing Results
 
 ```{r preprocessing}
-# Access preprocessing output of the reference backend output object
-obj_rjd3$output$preprocessing
+custom$output$model$coefficients
+head(custom$output$residuals$tsres)
 ```
 
 ## Original Series
@@ -328,15 +316,19 @@ sa_series <- obj_x13$adjusted
 head(sa_series)
 ```
 
-## Access Original, Seasonally Adjusted and Trend Series via `{rjd3*}` `user_defined` Slot
+## Request named series
+
+The `userdefined` argument selects values for `$output$user_defined`.
+See `?native_userdefined` for the supported model outputs. To refit an
+existing reference object without Java, use `asNative(old_fit)`.
 
 ```{r rjd3-user_defined}
 # Original series
-head(obj_rjd3$output$user_defined$y)
+head(custom$output$user_defined$y)
 # Seasonally adjusted
-head(obj_rjd3$output$user_defined$sa)
+head(custom$output$user_defined$sa)
 # Trend
-head(obj_rjd3$output$user_defined$t)
+head(custom$output$user_defined$t)
 ```
 
 # Next Steps

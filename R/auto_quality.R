@@ -1,7 +1,7 @@
 auto_residual_td_reason <- "Trading-day effects remain in the adjusted series."
 
 # Candidate validation under step 4 of AUTOMATIC_SEASONAL_ADJUSTMENT.md.
-auto_quality <- function(fit, x, calendar) {
+auto_quality <- function(fit, x, calendar, fixed_log = FALSE) {
   diagnostics <- list(fit_status = fit$result$status)
   failure <- function(reason) list(adjusted = NULL, reasons = reason, diagnostics = diagnostics)
   if (!identical(fit$result$status$code, "success"))
@@ -13,9 +13,10 @@ auto_quality <- function(fit, x, calendar) {
     return(failure("The adjusted series lacks finite values across the observed span."))
 
   reasons <- character()
-  # Keep the versioned selection policy on engine-supplied diagnostics and
-  # its own adjusted-series screen. Native report grades are descriptive.
-  metrics <- diagnostic_metrics(fit, reporting = FALSE)
+  # The opt-in fixed-log trial has always checked JD+ overall quality and
+  # model-scale residual seasonality in addition to the local level screen.
+  # Ordinary native fits retain their original selection rules.
+  metrics <- diagnostic_metrics(fit, reporting = fixed_log)
   diagnostics$engine <- metrics
   # Include coefficient estimates for the calendar design, interventions,
   # and other retained terms alongside the series-level tests.

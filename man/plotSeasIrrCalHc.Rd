@@ -4,10 +4,16 @@
 \alias{plotSeasIrrCalHc}
 \title{Interactive Seasonal, Irregular, and Calendar Effects Plot}
 \usage{
-plotSeasIrrCalHc(x)
+plotSeasIrrCalHc(x, forecasts = TRUE, main = NULL, rangeSelector = TRUE)
 }
 \arguments{
 \item{x}{an object of class \link{persephone}}
+
+\item{forecasts}{Include forecasts supplied by the fitted model.}
+
+\item{main}{Optional chart title.}
+
+\item{rangeSelector}{Show the range selector below the chart.}
 }
 \value{
 An object of class \code{highchart}

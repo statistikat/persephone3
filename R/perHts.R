@@ -12,7 +12,7 @@
 #'             automdl.enabled = FALSE,
 #'             arima.p = 1, arima.d = 2, arima.q = 0,
 #'             arima.bp = 1, arima.bd = 1, arima.bq = 0,
-#'             iterate = TRUE)
+#'             iterate = TRUE, adjustment = "direct")
 #'
 #' ht$run()
 #' ht
@@ -34,31 +34,30 @@ hierarchicalTimeSeries <- R6::R6Class(
   public = list(
     #' @description create a new hierarchical time series
     #' @param ... one or more objects which are either of class persephone or
-    #'  can be coerced to persephone objects with asPersephone. If more than
+    #'  can be converted by [as.persephone()]. If more than
     #'  one element is supplied, the underlying time series must have the same
     #'  time instances. All elements supplied in ... must be named.
     #'
     #'  In addition to the ts/mts/persephone objects,
     #'  `...` accepts arguments for customizing the model specifications as alternative input to speclist.
-    #'  These are passed to the rjd3 specification functions internally.
+    #'  The selected backend validates and applies these settings.
     #' @param list a list of persephone objects as alternative input to `...`.
     #'   This argument can also handle mts objects
     #' @param method specifies the method to be used for the direct adjustment
     #'   of the aggregate series. tramoseats or x13
-    #' @param template the name of the predefined specification template, passed
-    #' as the `name` argument to [rjd3x13::x13_spec()] or [rjd3tramoseats::tramoseats_spec()].
+    #' @param template Predefined model name for new series.
     #' Must be one of:
     #' `"rsa0"`, `"rsa1"`, `"rsa2c"`, `"rsa3"`, `"rsa4"`, `"rsa5c"` for x13
     #' `"rsafull"`, `"rsa0"`, `"rsa1"`, `"rsa2"`, `"rsa3"`, `"rsa4"`, `"rsa5"` for tramoseats.
     #' Defaults to `"rsa3"`.
-    #' @param context passed as the `context` argument of [rjd3x13::x13_fast()] or
-    #'   [rjd3tramoseats::tramoseats_fast()], a list of external regressors (calendar or other) to be used for estimation.
-    #' @param userdefined passed as the userdefined argument to x13_fast() or
-    #'   tramoseats_fast()
-    #' @param speclist a list of additional arguments for customizing the model specifications,
-    #' passed to the rjd3 specification functions internally. As alternative input to `...`.
-    #' @param spec a model specification object of class JD3_X13_SPEC or JD3_TRAMOSEATS_SPEC
-    #'   returned by [rjd3x13::x13_spec()] or [rjd3tramoseats::tramoseats_spec()].
+    #' @param context Regression context for the aggregate and, when `iterate`
+    #'   is true, new child series. Existing objects retain their own context.
+    #'   Use named `td` or `user` inputs for individual nodes.
+    #' @param userdefined Character vector of additional output names. See
+    #'   [native_userdefined] for the native backend and `$output$user_defined`.
+    #' @param speclist Model changes supplied as a named list instead of `...`.
+    #' @param spec Saved `$specification` or `$params` to use instead of the
+    #'   template for new series. Existing objects retain their initial model.
     #' @param backend Backend for the aggregate and new components; existing objects retain theirs.
     #' @param aggregate_name Optional nonblank display label for the top aggregate.
     #'   Use only without `groups`. Component paths and reconciliation keys stay unchanged.
@@ -82,8 +81,7 @@ hierarchicalTimeSeries <- R6::R6Class(
     #'   [perX13()]. Either a single regressor set (a calendar, precomputed
     #'   regressors, the output of [genTd()] or a [td_context()] list) that is
     #'   used for all series, or a named list of them with one entry per series.
-    #'   Sub-series that are not named in the list are adjusted without
-    #'   user-defined trading day regressors.
+    #'   Nodes omitted from the list keep their current trading-day settings.
     #' @param user further user-defined regressors of the regression model (no
     #'   trading days), see the `user` argument of [perX13()]. Either a single
     #'   set of regressors (a `ts`/`mts` object or a named list of them) used
@@ -103,8 +101,10 @@ hierarchicalTimeSeries <- R6::R6Class(
     #'   only the direct adjustment and `"indirect"` only the indirect one (the
     #'   seasonal adjustment of the aggregate series themselves is skipped,
     #'   which saves a lot of computing time for many aggregates).
-    #' @param iterate logical, if TRUE apply the given ... spec/params also to all components.
-    #'   For plain ts/mts components, method and template are inherited only if iterate is TRUE.
+    #' @param iterate Apply the aggregate's model settings to new child series
+    #'   and additional changes in `...` or `speclist` to existing children.
+    #'   With `FALSE`, only aggregates inherit these settings, including those
+    #'   named by `groups`. New leaves use the defaults of [perTramo()].
     initialize = function(
       ...,
       list = NULL,
@@ -145,7 +145,7 @@ hierarchicalTimeSeries <- R6::R6Class(
       # keep context and userdefined in private state for runDirect
       private$context_internal <- context
       # userdefined_default expected to be defined elsewhere in the package
-      private$userdefined <- union(userdefined, userdefined_default)
+      private$userdefined <- backend_userdefined(userdefined, self$backend)
       private$params_internal <- spec
 
       if (!is.null(list)) {
@@ -166,26 +166,7 @@ hierarchicalTimeSeries <- R6::R6Class(
         if (!is.null(speclist)) {
           spec_list <- speclist
         } else {
-          # detect and separate potential spec arguments passed in dots via naming convention
-          sel_spec <- integer(0)
-          if (
-            exists(
-              "specfun_list",
-              envir = asNamespace("persephone3"),
-              inherits = FALSE
-            )
-          ) {
-            for (cp in paste0(names(specfun_list), ".")) {
-              sel_spec <- c(sel_spec, which(startsWith(names(components), cp)))
-            }
-            for (cp in p3_spec_names) {
-              #p3_spec_names werden auch in helpers.R definiert
-              sel_spec <- c(sel_spec, which(startsWith(names(components), cp)))
-            }
-          }
-          # TO DO: Hier abfangen wenn falsche spec-Block-Namen!!!
-          # Checken, ob dann eh alle components ts/mts/persephone Objekte
-          sel_spec <- unique(sel_spec)
+          sel_spec <- collection_spec_indices(components)
           spec_list <- list()
           if (length(sel_spec) > 0) {
             spec_list <- components[sel_spec]
@@ -194,25 +175,17 @@ hierarchicalTimeSeries <- R6::R6Class(
         }
       }
 
-      # Nur wenn iterate = TRUE gilt die Konfiguration der Aggregatsreihe auch
-      # fuer die Subreihen; sonst erhalten rohe ts-Objekte die Paket-Defaults.
-      if (isTRUE(iterate)) {
-        components <- lapply(
-          components,
-          as.persephone,
-          method = private$method,
-          template = private$template,
-          backend = self$backend
-        )
-        check_component_method(components, private$method, iterate)
-      } else {
-        components <- lapply(components, as.persephone, backend = self$backend)
-      }
+      # In grouped mode the aggregate series are among the supplied inputs.
+      targets <- if (isTRUE(iterate)) names(components) else names(groups)
+      components <- collection_components(components, private$method, private$template,
+                                          self$backend, spec, context, targets)
+      if (isTRUE(iterate)) check_component_method(components, private$method, iterate)
       private$check_classes(components)
       names(components) <- private$coerce_component_names(components)
       if (!is.null(groups)) {
         if (any(vapply(components, inherits, logical(1), "hierarchicalTimeSeries")))
           stop("Grouped hierarchies require single series components.", call. = FALSE)
+        if (length(userdefined)) spec_list$userdefined <- userdefined
         private$init_groups(components, groups, weights, td, user, cl_weights, ref_year, spec_list, iterate)
         return(invisible(NULL))
       }
@@ -243,6 +216,7 @@ hierarchicalTimeSeries <- R6::R6Class(
         spec_list = request$changes
       )
 
+      if (self$backend == "native") private$template <- private$params_internal$template
       if (length(request$vars))
         private$params_internal <- spec_add_usrdefvars(private$params_internal, request$vars)
       # If requested, also apply the same ... updates to all components
@@ -255,6 +229,7 @@ hierarchicalTimeSeries <- R6::R6Class(
       #   })
       # }
       # If requested, also apply the same spec updates to all components
+      if (length(userdefined)) spec_list$userdefined <- userdefined
       if (isTRUE(iterate) && exists("spec_list") && length(spec_list) > 0) {
         lapply(self$components, function(node) {
           args_for_node <- c(list(iterate = TRUE), spec_list)
@@ -523,7 +498,7 @@ hierarchicalTimeSeries <- R6::R6Class(
       if (!is.null(template)) private$template <- template
       if (!is.null(spec)) private$template <- NULL
       private$context_internal <- request$context
-      if (!missing(userdefined)) private$userdefined <- union(userdefined, userdefined_default)
+      if (!missing(userdefined)) private$userdefined <- backend_userdefined(userdefined, self$backend)
       if (iterate) update_nodes(self$components, FALSE)
       invisible(NULL)
     },
@@ -559,8 +534,10 @@ hierarchicalTimeSeries <- R6::R6Class(
     #' @field adjustmentMode The configured fitting mode ("both", "direct" or
     #'   "indirect"). Indirect-only hierarchies skip direct aggregate fits.
     adjustmentMode = function() private$adjustment,
-    #' @field specification Canonical specification for the direct aggregate.
+    #' @field specification Canonical specification for the direct aggregate,
+    #'   or the named specifications of all nodes in a grouped hierarchy.
     specification = function() {
+      if (!is.null(private$struct)) return(super$specification)
       new_backend_spec(self$method, private$template, frequency(private$ts_internal),
                        private$params_internal, self$backend)
     },
@@ -1311,32 +1288,30 @@ hierarchicalTimeSeries <- R6::R6Class(
 #' The resulting time series can perform direct and indirect adjustments.
 #'
 #' @param ... one or more objects which are either of class persephone or
-#'  can be coerced to persephone objects with asPersephone. If more than
+#'  can be converted by [as.persephone()]. If more than
 #'  one element is supplied, the underlying time series must have the same
 #'  time instances. All elements supplied in ... must be named.
 #'
 #'  In addition to the ts/mts/persephone objects,
 #'  `...` accepts arguments for customizing the model specifications as alternative input to speclist.
-#'  These are passed to the rjd3 specification functions internally.
+#'  The selected backend validates and applies these settings.
 #' @param list a list of persephone objects as alternative input to `...`. This
 #'   argument can also handle mts objects.
 #' @param method specifies the method to be used for the direct adjustment of
 #'   the aggregate series, i.e. "tramoseats" or "x13".
-#' @param template the name of the predefined specification template, passed
-#' as the `name` argument to [rjd3x13::x13_spec()] or [rjd3tramoseats::tramoseats_spec()].
+#' @param template Predefined model name for new series.
 #' Must be one of:
 #' `"rsa0"`, `"rsa1"`, `"rsa2c"`, `"rsa3"`, `"rsa4"`, `"rsa5c"` for x13
 #' `"rsafull"`, `"rsa0"`, `"rsa1"`, `"rsa2"`, `"rsa3"`, `"rsa4"`, `"rsa5"` for tramoseats.
 #' Defaults to `"rsa3"`.
-#' @param context a list of external regressors (calendar or other) to be used for estimation,
-#' passed as the `context` argument of [rjd3x13::x13_fast()] or [rjd3tramoseats::tramoseats_fast()]..
-#' @param userdefined a character vector of user-defined variables to be included in the output,
-#' passed as the `userdefined` argument to [rjd3x13::x13_fast()] or
-#' [rjd3tramoseats::tramoseats_fast()].
-#' @param speclist a list of additional arguments for customizing the model specifications,
-#' passed to the rjd3 specification functions internally. As alternative input to `...`.
-#' @param spec a model specification object of class JD3_X13_SPEC or JD3_TRAMOSEATS_SPEC
-#'   returned by [rjd3x13::x13_spec()] or [rjd3tramoseats::tramoseats_spec()].
+#' @param context Regression context for the aggregate and, when `iterate`
+#'   is true, new child series. Existing objects retain their own context.
+#'   Use named `td` or `user` inputs for individual nodes.
+#' @param userdefined Character vector of additional output names. See
+#'   [native_userdefined] for the native backend and `$output$user_defined`.
+#' @param speclist Model changes supplied as a named list instead of `...`.
+#' @param spec Saved `$specification` or `$params` to use instead of the
+#'   template for new series. Existing objects retain their initial model.
 #' @param backend Backend for the aggregate and newly created components. Existing
 #'   component objects retain their recorded backend, independently of iterate.
 #' @param weights  either a vector if the same weight is used for all time
@@ -1364,8 +1339,7 @@ hierarchicalTimeSeries <- R6::R6Class(
 #'   [perX13()]. Either a single regressor set (a calendar, precomputed
 #'   regressors, the output of [genTd()] or a [td_context()] list) that is
 #'   used for all series, or a named list of them with one entry per series.
-#'   Sub-series that are not named in the list are adjusted without
-#'   user-defined trading day regressors.
+#'   Nodes omitted from the list keep their current trading-day settings.
 #' @param user further user-defined regressors of the regression model (no
 #'   trading days), see the `user` argument of [perX13()]. Either a single
 #'   set of regressors (a `ts`/`mts` object or a named list of them) used
@@ -1385,10 +1359,10 @@ hierarchicalTimeSeries <- R6::R6Class(
 #'   only the direct adjustment and `"indirect"` only the indirect one (the
 #'   seasonal adjustment of the aggregate series themselves is skipped,
 #'   which saves a lot of computing time for many aggregates).
-#' @param iterate logical, if TRUE apply the given spec/params also to all components recursively
-#'   (only takes effect when a spec/parameter is supplied). Plain ts/mts components inherit
-#'   method and template only if iterate is TRUE; otherwise they are created with the
-#'   method-specific defaults of [perTramo()] / [perX13()].
+#' @param iterate Apply the aggregate's model settings to new child series
+#'   and additional changes in `...` or `speclist` to existing children.
+#'   With `FALSE`, only aggregates inherit these settings, including those
+#'   named by `groups`. New leaves use the defaults of [perTramo()].
 #' @param aggregate_name Optional nonblank display label for the top aggregate
 #'   in printed summaries, plots and dashboards. When supplied, `qualityTable()`
 #'   adds a `label` column. The root component ID remains `""`, child paths
@@ -1417,7 +1391,7 @@ hierarchicalTimeSeries <- R6::R6Class(
 #'             automdl.enabled = FALSE,
 #'             arima.p = 1, arima.d = 2, arima.q = 0,
 #'             arima.bp = 1, arima.bd = 1, arima.bq = 0,
-#'             iterate = TRUE)
+#'             iterate = TRUE, adjustment = "direct")
 #'
 #' ht$run()
 #' ht

@@ -67,8 +67,13 @@ for (id in names(cases)) {
     expect_identical(c(metrics[[name]]$statistic, metrics[[name]]$pvalue), expected, info = id)
   }
   if (id == "fit_tr0_air") {
-    expect_error(obj$fixModel(), "automatic_spec_pinned")
-    expect_error(obj$fixOutlier(timespan = 0), "automatic_spec_pinned")
+    refit <- obj$clone(deep = TRUE)
+    refit$fixModel()
+    expect_equal(unname(refit$params$control$orders), unname(obj$result$model$orders))
+    expect_identical(refit$fixOutlier(timespan = 0), refit)
+    expect_identical(refit$params$control$outlier_types, character())
+    refit$run()
+    expect_false(any(refit$getOutliers()$autoout))
   }
   regs <- obj$getRegressors()
   selected <- td | labels %in% c("lp", "easter")

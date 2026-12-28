@@ -41,9 +41,10 @@ the preceding month or quarter on the two vintages.}
 \item{fallback}{The default, \code{"validated"}, tries native alternatives for
 eligible native X-13 RSA4 fits using stock calendar testing. The rules
 below depend on the frequency. Use \code{"none"} for the initial specification
-alone. For monthly series, \code{"with_reference_log"} also permits a fixed-log
-X-13 fit using the optional rjd3 backend when strictly positive
-observations produce negative adjusted levels.}
+alone. For monthly series, \code{"with_reference_log"} also tries native X-13
+RSA4 with a fixed log transformation when strictly positive observations
+produce negative adjusted levels. This option retains its historical
+name and reference quality checks and runs without Java.}
 
 \item{country}{Optional two-letter country code, case-insensitive, for
 the quarterly national trading-day fallback with \code{calendar = "test"}.

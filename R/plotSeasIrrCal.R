@@ -16,12 +16,13 @@ effect_chart_series <- function(x, forecasts = TRUE) {
 #' Interactive Seasonal, Irregular, and Calendar Effects Plot
 #'
 #' Create interactive plots of seasonal, irregular, and calendar effects using
-#' either dygraphs or plotly. This is a unified interface for
-#' [plotSeasIrrCalDygraph] and [plotSeasIrrCalPlotly].
+#' dygraphs, plotly or Highcharts. This is a unified interface for
+#' [plotSeasIrrCalDygraph], [plotSeasIrrCalPlotly] and [plotSeasIrrCalHc].
 #'
 #' @param x an object of class [persephone].
-#' @param plotEngine character. Either `"dygraph"` (default, dygraphs) or
-#'   `"plotly"` (plotly).
+#' @param plotEngine One of `"dygraph"`, `"plotly"` or `"hc"`. Native fits
+#'   default to Highcharts. Specifying smoothing, point markers or an annual
+#'   comparison selects dygraphs by default.
 #' @param main plot title
 #' @param forecasts logical flag indicating if forecasts should be plotted
 #' @param rangeSelector if `plotEngine="dygraph"`: logical flag specifying if a range selector should be
@@ -40,8 +41,7 @@ effect_chart_series <- function(x, forecasts = TRUE) {
 #' @param ... passed to the underlying plot function (for
 #'   `plotEngine="plotly"` to [plotly::plot_ly()])
 #'
-#' @return A dygraph object (if `plotEngine="dygraph"`) or a plotly object
-#'   (if `plotEngine="plotly"`).
+#' @return A dygraph, plotly or highchart object.
 #'
 #' @examples
 #' x <- perX13(AirPassengers)
@@ -62,9 +62,10 @@ plotSeasIrrCal <- function(
     ...
 ) {
   stopifnot(inherits(x, "persephone"))
-  if (missing(plotEngine) && identical(x$result$backend, "native")) plotEngine <- "hc"
+  if (missing(plotEngine) && identical(x$result$backend, "native") &&
+      missing(smooth) && !drawPoints && is.null(annualComparison)) plotEngine <- "hc"
   plotEngine <- match.arg(plotEngine)
-  if (plotEngine == "hc") return(plotSeasIrrCalHc(x))
+  if (plotEngine == "hc") return(plotSeasIrrCalHc(x, forecasts, main, rangeSelector %||% TRUE))
   if (missing(smooth) && identical(x$result$backend, "native")) smooth <- FALSE
   # NULL: the default of the engine: the dygraphs plot has always shown the
   # range selector, the plotly plot hides the range slider below the plot

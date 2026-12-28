@@ -66,10 +66,12 @@ for (header in names(cases)) {
   }
   variables <- lapply(lines[startsWith(lines, "variable ")], tokens)
   labels <- unname(vapply(variables, `[[`, character(1), 2L))
+  refit <- obj$clone(deep = TRUE)
+  expect_identical(refit$fixOutlier(timespan = 0L), refit, info = header)
   if (any(labels %in% c("AO", "LS", "TC"))) {
-    expect_error(obj$fixOutlier(timespan = 0L), "estimated_x13_fit.templates", info = header)
-  } else {
-    expect_identical(obj$fixOutlier(timespan = 0L), obj, info = header)
+    expect_identical(refit$params$control$outliers$type, obj$getOutliers()$type, info = header)
+    refit$run()
+    expect_false(any(refit$getOutliers()$autoout), info = header)
   }
   si_id <- paste("x13", parts[1L], parts[2L], sep = "_")
   si_case <- si_panel[[which(startsWith(names(si_panel), paste0(si_id, " ")))]]
@@ -117,6 +119,9 @@ for (header in names(cases)) {
   }
 }
 obj <- perX13(AirPassengers, "rsa1", backend = "native")
-expect_error(obj$updateParams(forecast = 3L), "one year of forecasts")
+obj$updateParams(forecast = 3L, backcast = 2L)
+obj$run()
+expect_identical(length(obj$forecasts$points$y), 3L)
+expect_identical(obj$result$provenance$effective_backcast, 2L)
 expect_error(obj$updateParams(log = FALSE), "estimated_x13_fit.templates")
 expect_error(perX13(ts(as.numeric(UKgas), frequency = 6), "rsa0", backend = "native"), "frequencies")

@@ -16,16 +16,16 @@ local({
   germ <- subset(nat, series == "German fixed investment")
   expect_identical(germ$outcome[germ$stage == "endpoints"], "not attempted")
   expect_identical(germ$outcome[germ$stage == "full_sample"], "failed")
-  expect_true(any(grepl("3 outlier interventions in 60 quarters", germ$detail)))
-  expect_identical(sort(germ$period[germ$stage == "intervention"]), c("2013-Q1", "2020-Q2", "2021-Q3"))
-  expect_true(any(grepl("0.71809", germ$detail, fixed = TRUE)))
+  expect_true(any(grepl("1 outlier intervention in 60 quarters", germ$detail)))
+  expect_identical(sort(germ$period[germ$stage == "intervention"]), "2020-Q2")
+  expect_true(any(grepl("-2.9795", germ$detail, fixed = TRUE)))
   czech <- subset(nat, series == "Czech GDP")
   expect_identical(czech$period[czech$stage == "endpoint" & czech$outcome == "passed"], c("2024-Q4", "2025-Q2"))
   expect_equal(sum(grepl("retained 6 of 6", czech$detail, fixed = TRUE)), 3L)
-  expect_true(any(grepl("36.468", czech$detail, fixed = TRUE)))
+  expect_true(any(grepl("5.3864", czech$detail, fixed = TRUE)))
   expect_true(any(grepl("+0.50423%", czech$detail, fixed = TRUE)))
-  expect_true(any(grepl("+0.54019%", czech$detail, fixed = TRUE)))
-  expect_true(any(grepl("-0.10647 percentage points", czech$detail, fixed = TRUE)))
+  expect_true(any(grepl("+0.54018%", czech$detail, fixed = TRUE)))
+  expect_true(any(grepl("-0.10646 percentage points", czech$detail, fixed = TRUE)))
 
   # Early audit versions retained only the rejection reason for national fits.
   old <- de

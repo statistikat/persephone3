@@ -40,11 +40,10 @@ is needed only for the optional OpenBLAS build.
 remotes::install_github("statistikat/persephone3", ref = "rkalos_backend")
 ```
 
-The native engine runs without Java. The JDemetra+ backend and several
-of the package vignettes use Java and the `rjd3toolkit`, `rjd3x13` and
-`rjd3tramoseats` packages. To include all vignettes during installation,
-install Java 21 or newer and Pandoc, then add `dependencies = TRUE, build_vignettes = TRUE`
-to the command above.
+The native engine and all six guides run without Java. Building the guides
+requires Pandoc and the R packages knitr, rmarkdown and prettydoc. Only
+the optional reference backend (`backend = "rjd3"`) needs Java 21 or newer
+and the rjd3toolkit, rjd3x13 and rjd3tramoseats packages.
 
 ## Fit a series
 
@@ -65,6 +64,33 @@ inspect the adjustment and its diagnostics. For a fit constructed with
 engine's preprocessing results.
 
 ![](man/figures/README-unnamed-chunk-1-1.png)
+
+## Use a custom specification without Java
+
+Pass model settings to the constructor or change them with
+`$updateParams()`. For example, estimate on the final ten years and adjust
+the full series. Request additional output by name.
+
+```r
+fit <- perX13(AirPassengers, "rsa3", transform.fun = "Log",
+              estimate.type = "Last", estimate.n1 = 120L,
+              userdefined = c("likelihood.aicc", "decomposition.d8"))
+fit$run()
+fit$output$user_defined$likelihood.aicc
+```
+
+Use `$fixModel()` to retain the selected orders and `$fixOutlier()` to
+retain detected outliers. Both engines estimate internal gaps in monthly
+and quarterly data. Define a holiday calendar with
+`perCalendar(list("01-01", "EasterMonday", "12-25"))` and pass it to
+`td`. See `?native_userdefined` for output names and `?perAuto` for the
+optional `fallback = "with_reference_log"` decision log.
+
+To refit a saved reference series, batch or hierarchy without Java, use
+`native_fit <- asNative(saved_fit)`. The original stays unchanged. For a
+detached specification, also supply `ts` and any required `context`.
+The two engines have different raw output structures. Use `$adjusted`,
+`$forecasts`, `$getRegressors()` and `$getOutliers()` across both.
 
 ## Read the quality grade
 
@@ -187,7 +213,7 @@ in R. Open it with `vignette("release-review", package = "persephone3")`.
 
 ## Native X-13
 
-Use `perX13(series, template)` on a complete monthly or quarterly series
+Use `perX13(series, template)` on a monthly or quarterly series
 and call `$run()`. The default template is `"rsa3"`.
 
 - `"rsa0"`, `"rsa1"` and `"rsa2c"` estimate the airline coefficients and
@@ -241,10 +267,11 @@ getTradingDaysTable(fit)
 `td.test = "None"` retains all supplied columns. Native X-13 compares the models with and without the trading-day block by
 AICc at the fitted SARIMA covariance. TRAMO uses a joint F test or
 individual t tests with `"Separate_T"`. Calendar definitions passed to `perTd()`
-extend through the requested forecast. For a supplied matrix, forecasts
-that depend on missing future regressor values are returned as `NA`.
+extend through the requested forecast. For a supplied matrix, both engines use zero
+for regressor values beyond its span. Extend the matrix to include known
+future effects.
 
-For a complete monthly series, the native RSA0 route estimates the airline model
+For monthly data, the native RSA0 route estimates the airline model
 and decomposes it with SEATS. It runs without Java and defaults to 24 forecast
 months.
 

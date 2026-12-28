@@ -65,9 +65,9 @@ local({
     scores[scores$stage == "External regression", ]
   }
   expect_identical(external(cz)$selected, c(FALSE, TRUE))
-  expect_equal(external(cz)$difference[1L], 36.46843, tolerance = 1e-4)
+  expect_equal(external(cz)$difference[1L], 5.386353, tolerance = 1e-4)
   expect_identical(external(ro)$selected, c(TRUE, FALSE))
-  expect_equal(external(ro)$difference[2L], 9.317919, tolerance = 1e-4)
+  expect_equal(external(ro)$difference[2L], 9.795789, tolerance = 1e-4)
   ro_trials <- persephone3:::dashboard_decision_refits(ro)
   expect_true(all(ro_trials[["Exclude trading days"]]$change == 0))
   expect_equal(min(ro_trials[["Require supplied trading days"]]$change), -1131.09, tolerance = 1e-4)

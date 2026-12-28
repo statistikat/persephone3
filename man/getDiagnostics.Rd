@@ -2,36 +2,26 @@
 % Please edit documentation in R/get_functions.R
 \name{getDiagnostics}
 \alias{getDiagnostics}
-\title{Extract outliers and create time series for plotting}
+\title{Print diagnostics for a fitted model}
 \usage{
 getDiagnostics(x, ..., funcs = c("getOutliers", "getArimaCoef"))
 }
 \arguments{
-\item{x}{A Persephone object (e.g., \code{x13Single} or \code{tramoseatsSingle})}
+\item{x}{A fitted \code{x13Single} or \code{tramoseatsSingle} object.}
+
+\item{...}{Additional names of diagnostic functions to run on \code{x}.}
+
+\item{funcs}{Names of diagnostic functions to run first.}
 }
 \value{
-A list with two elements:
-\item{\verb{[[1]]}}{A \code{ts} object with columns for each outlier type (otlAO, otlLS, otlTC).
-Values at outlier dates contain the original series values,
-all other dates are NA.}
-\item{\verb{[[2]]}}{A named list of Date objects, one per outlier type (AO, LS, TC),
-containing the dates where outliers occurred. Used for dygraph
-event annotations.}
+A named list of non-NULL results, returned invisibly.
 }
 \description{
-This function processes outlier information from a Persephone object and
-creates time series objects that can be used for plotting outliers on graphs.
-It is primarily used internally by plot functions to display outlier events
-(AO, LS, TC) on time series visualizations.
-}
-\note{
-This is an internal function; use it only if you know what you're doing.
+Print diagnostics for a fitted model
 }
 \examples{
-# obj <- perX13(AirPassengers, "rsa3")
+# obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
 # obj$run()
-# otl <- gettsout(obj)
-# otl[[1]]  # time series with outlier values
-# otl[[2]]  # dates for event annotations
+# getDiagnostics(obj, "getRegressors")
 }
 \keyword{internal}

@@ -44,6 +44,18 @@ diagnostic_classify <- function(value, rule) {
 
 diagnostic_metrics <- function(x, reporting = TRUE) {
   output <- x$output
+  native <- identical(x$result$backend, "native")
+  # With the default last-years setting (zero), JD+ uses the same fitted
+  # residual TD test for the full and most recent windows. An explicitly
+  # supplied descriptor, including a refusal, always takes precedence.
+  td_last <- function(component) {
+    if (native) c("diagnostics", paste0("td.ftest.", component))
+  }
+  if (native && reporting && !is.null(output$regression_covariance) &&
+      is.null(output$external_regression) && is.null(output$user_defined[["regression.td-ftest"]])) {
+    joint <- tdJointFTest(x)
+    if (NROW(joint) && joint$df1 > 1L) output$diagnostics$td_regression <- joint
+  }
   pick <- function(paths) {
     for (path in paths) {
       value <- diagnostic_at(output, path)
@@ -120,11 +132,13 @@ diagnostic_metrics <- function(x, reporting = TRUE) {
     seasonality = category(list(seasonality_path)),
     residual_qs = metric("diagnostics.seas-sa-qs", c("diagnostics", "seas.qstest.sa")),
     residual_f = metric("diagnostics.seas-sa-f", c("diagnostics", "seas.ftest.sa")),
-    td_regression = metric("regression.td-ftest", c("external_regression", "joint"), rule = "regression_td"),
+    td_regression = metric("regression.td-ftest",
+      if (native && is.null(output$external_regression)) c("diagnostics", "td_regression")
+      else c("external_regression", "joint"), rule = "regression_td"),
     td_sa_all = metric("diagnostics.td-sa-all", c("diagnostics", "td.ftest.sa")),
-    td_sa_last = metric("diagnostics.td-sa-last"),
+    td_sa_last = metric("diagnostics.td-sa-last", td_last("sa")),
     td_i_all = metric("diagnostics.td-i-all", c("diagnostics", "td.ftest.i")),
-    td_i_last = metric("diagnostics.td-i-last"),
+    td_i_last = metric("diagnostics.td-i-last", td_last("i")),
     td_sa_f = metric("diagnostics.td-sa-all", c("diagnostics", "td.ftest.sa")),
     q = number(q_paths),
     q2 = number(q2_paths),

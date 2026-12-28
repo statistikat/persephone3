@@ -1,3 +1,6 @@
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 # Test summary() for single objects
 
 suppressMessages(library(rjd3toolkit))

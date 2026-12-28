@@ -28,7 +28,7 @@ It is primarily used internally by plot functions to display outlier events
 This is an internal function; use it only if you know what you're doing.
 }
 \examples{
-# obj <- perX13(AirPassengers, "rsa3")
+# obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
 # obj$run()
 # otl <- gettsout(obj)
 # otl[[1]]  # time series with outlier values

@@ -24,10 +24,9 @@
 #' If that intersection is empty, automatic detection is disabled. Existing
 #' manually specified outliers, names and fixed coefficients are preserved.
 #'
-#' Native RSA3 requires automatic detection over the full span. Requesting a
-#' shorter detection window raises an error during preflight. Native X-13 RSA1 and RSA2c and
-#' TRAMO RSA1 and RSAfull also require their full span when eligible outliers are present. Native RSA0 and
-#' restricted X-13 use specifications with automatic detection disabled.
+#' Native X-13 and TRAMO estimate specified effects on the full sample and
+#' search only the remaining eligible periods for new outliers. RSA0 and
+#' restricted X-13 have automatic detection disabled by default.
 #'
 #' Results remain the results of the previous fit and become stale after a
 #' specification changes. Call `$run()` again to estimate the new specification.
@@ -89,24 +88,23 @@ prepare_fixed_outliers <- function(x, timespan) {
   protected <- if (timespan >= length(periods) * 12 / frq) length(periods) else ceiling(timespan * frq / 12)
   if (protected == length(periods)) return(unchanged)
   current <- if (inherits(x, "hierarchicalTimeSeries")) x$paramsDirect else x$params
-  if (inherits(current, "persephone_native_auto_spec"))
-    backend_native_refusal("fixing detected outlier locations", x$method, "automatic_spec_pinned",
-                           "RSA3 requires its full detection span and has no manual outlier inputs;")
-  if (inherits(current, "persephone_native_tramo_spec") && current$template %in% c("rsa1", "rsa2", "rsa3", "rsa4", "rsa5", "rsafull") &&
-      any(x$result$model$outliers$position <= length(periods) - protected))
-    backend_native_refusal("fixing detected outlier locations", x$method, "automatic_spec_pinned",
-                           paste0(toupper(current$template), " fits its outliers from the full input span; "))
-  if (inherits(current, "persephone_native_estimated_spec") &&
-      any(x$result$model$variables$position <= length(periods) - protected))
-    backend_native_refusal("fixing detected outlier locations", x$method, "estimated_x13_fit.templates",
-                           "the stock X-13 template selects its outliers over the full span; ")
-  if (inherits(current, "persephone_native_spec")) return(unchanged)
-  regression_spec <- if (x$method == "x13") current$regarima else current$tramo
-  detection <- regression_spec$outlier
-  enabled <- if (x$method == "x13") length(detection$outliers) > 0L else isTRUE(detection$enabled)
-  if (!enabled) return(unchanged)
-  variable_types <- vapply(x$output$preprocessing$description$variables,
-                           function(variable) variable$type, "")
+  if (inherits(current, "persephone_native_spec")) {
+    if (inherits(x$result, "persephone_native_restricted_fit") ||
+        !length(native_outlier_types(current))) return(unchanged)
+    detection <- list(span = current$control$span)
+    regression_spec <- list(basic = list(span = current$control[["basic"]]),
+                            estimate = list(span = current$control[["estimate"]]))
+    old_manual <- current$control[["outliers"]] %||% manual_outlier_table(regression_spec)
+    variable_types <- getOutliers(x)$type
+  } else {
+    regression_spec <- if (x$method == "x13") current$regarima else current$tramo
+    detection <- regression_spec$outlier
+    enabled <- if (x$method == "x13") length(detection$outliers) > 0L else isTRUE(detection$enabled)
+    if (!enabled) return(unchanged)
+    variable_types <- vapply(x$output$preprocessing$description$variables,
+                             function(variable) variable$type, "")
+    old_manual <- manual_outlier_table(regression_spec)
+  }
   if (any(variable_types == "SO")) {
     stop("fixOutlier currently supports AO, LS and TC; a fitted SO effect requires an explicit specification update.",
          call. = FALSE)
@@ -114,7 +112,6 @@ prepare_fixed_outliers <- function(x, timespan) {
 
   first_protected <- if (protected == 0) tail(periods, 1L) + 1 else periods[length(periods) - protected + 1L]
   outliers <- getOutliers(x)
-  old_manual <- manual_outlier_table(regression_spec)
   old_keys <- paste(old_manual$type, outlier_period_index(old_manual$date, frq))
   outlier_periods <- outlier_period_index(outliers$date, frq)
   keys <- paste(outliers$type, outlier_periods)
@@ -150,6 +147,7 @@ prepare_fixed_outliers <- function(x, timespan) {
     }
   }
   proposed <- backend_update_spec(current, x$method, frq, changes, x$backend)
+  if (inherits(proposed, "persephone_native_spec")) backend_validate_native_spec(proposed, x$method, x$ts)
   if (identical(proposed, current)) return(unchanged)
   list(changes = changes, messages = messages)
 }

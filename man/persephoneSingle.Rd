@@ -71,15 +71,14 @@ a \code{summary()} method that prints a report of the model run, see
 \code{\link[rjd3tramoseats:tramoseats_fast]{tramoseats_fast()}}}
       \item{\code{context}}{passed as the \code{context} argument of \code{\link[rjd3x13:x13_fast]{x13_fast()}} or
 \code{\link[rjd3tramoseats:tramoseats_fast]{tramoseats_fast()}}, a list of external regressors (calendar or other) to be used for estimation}
-      \item{\code{userdefined}}{passed as the \code{userdefined} argument of \code{\link[rjd3x13:x13_fast]{x13_fast()}} or
-\code{\link[rjd3tramoseats:tramoseats_fast]{tramoseats_fast()}}}
+      \item{\code{userdefined}}{Character vector of additional output names. See
+\link{native_userdefined} for the native backend and \verb{$output$user_defined}.}
       \item{\code{speclist}}{a list of additional arguments for customizing the model specifications,
 passed to the rjd3 specification functions internally. As alternative input to \code{...}.}
       \item{\code{...}}{passed to \code{\link[rjd3x13:x13_spec]{x13_spec()}} or \code{\link[rjd3tramoseats:tramoseats_spec]{tramoseats_spec()}} if no speclist parameter is set.}
-      \item{\code{td}}{trading day regressors for the regression model. Either a
-national calendar of class \code{JD3_CALENDAR}
-(\code{\link[rjd3toolkit:national_calendar]{rjd3toolkit::national_calendar()}}), from which the regressors are
-computed with \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}}, a precomputed \code{mts} object
+      \item{\code{td}}{trading day regressors for the regression model. Use a
+calendar from \code{\link[=perCalendar]{perCalendar()}} or an existing \code{JD3_CALENDAR} object
+to generate the regressors in R. Also accepted are a precomputed \code{mts} object
 (e.g. \code{genTd()[[3]][, 1:6]}), or a list as returned by
 \code{\link[=td_context]{td_context()}}. The regressors are added to \code{context} and the trading
 days spec block is set to \code{"UserDefined"} (see \code{\link[=perTd]{perTd()}}). \verb{td.*}

@@ -22,7 +22,7 @@ output and reporting.
 This is an internal function for console output.
 }
 \examples{
-# obj <- perX13(AirPassengers, "rsa3")
+# obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
 # obj$run()
 # getRegressors_formatted(obj)
 }

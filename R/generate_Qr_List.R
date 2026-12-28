@@ -63,15 +63,6 @@ generate_Qr_List <- function(x) {
   if (inherits(x$result, c("persephone_native_tramo_fit", "persephone_native_estimated_fit")) ||
       (inherits(x$result, "persephone_native_automatic_fit") &&
        !is.null(x$result$model$calendar))) {
-    # The stage-3 admitted templates (rsa4/rsa5c) run the ATD and Easter
-    # detectors on the core, but their landed per-variable decisions (TD count,
-    # leap year, Easter duration) are only observable as chain scalars and the
-    # pinned replay evidence, not as named calendar coefficients: rkalos
-    # delivers model$calendar = NULL for automatic fits. A build that starts
-    # publishing the landed calendar state on model$calendar (the estimated
-    # route's shape) is picked up here verbatim; until then rsa4/rsa5c report
-    # NA (honest silence -- never the rsa3 zeros, which would deny the
-    # detectors that demonstrably ran).
     calendar <- x$result$model$calendar
     ntd <- sum(startsWith(names(calendar$coefficients) %||% character(), "td"))
     leap_year <- isTRUE(calendar$leap_year) || "lp" %in% names(calendar$coefficients)
@@ -94,7 +85,17 @@ generate_Qr_List <- function(x) {
     else if (!custom_calendar) moving_holiday <- FALSE
   }
 
-  if (!is.null(x$output$preprocessing) && hasLeapYear(x)) leap_year <- TRUE
+  # Automatic X-13 reports its final selection separately from the
+  # estimated templates. Older saved results can lack that record.
+  if (inherits(x$result, "persephone_native_automatic_fit") &&
+      !is.null(x$result$model$selected_calendar)) {
+    terms <- native_regression_records(x$result)
+    ntd <- sum(terms$type == "TD")
+    moving_holiday <- any(terms$type == "EASTER")
+    leap_year <- any(terms$type == "LP")
+  }
+  if ((!is.null(x$output$preprocessing) || identical(x$result$backend, "native")) &&
+      hasLeapYear(x)) leap_year <- TRUE
   external <- x$output$external_regression$table
   if (NROW(external)) {
     ntd <- sum(external$type == "TD")

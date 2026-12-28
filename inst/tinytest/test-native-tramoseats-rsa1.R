@@ -68,7 +68,9 @@ for (id in names(cases)) {
     expect_true(all(outliers$autoout & outliers$coef.type == "ESTIMATED"), info = id)
     for (j in seq_along(expected_outliers)) {
       var <- tokens(expected_outliers[j])
-      expect_identical(outliers$name[j], paste(var[2:3], collapse = " "), info = id)
+      expect_identical(outliers$name[j], persephone3:::outlier_label(var[2L],
+      as.Date(gsub("[()]", "", var[3L])), frequency(x)), info = id)
+    expect_true(is.finite(outliers$stde[j]) && is.finite(outliers$pvalue[j]), info = id)
       expect_identical(as.character(outliers$date[j]), gsub("[()]", "", var[3L]), info = id)
       expect_identical(outliers$coef.value[j], helper$fixture_hex_doubles(var[4L]), info = id)
     }
@@ -113,8 +115,13 @@ for (id in names(cases)) {
     points <- points + length(value)
   }
   if (id == "fit_multi") {
-    expect_error(obj$fixOutlier(timespan = 0), "automatic_spec_pinned")
-    expect_identical(obj$fixModel(), obj$params)
+    refit <- obj$clone(deep = TRUE)
+    refit$fixModel()
+    expect_equal(unname(refit$params$control$orders), unname(obj$result$model$orders))
+    expect_identical(refit$fixOutlier(timespan = 0), refit)
+    expect_identical(refit$params$control$outlier_types, character())
+    refit$run()
+    expect_false(any(refit$getOutliers()$autoout))
   }
   if (requireNamespace("rjd3tramoseats", quietly = TRUE) &&
       persephone3:::oracle_domain_allows("bridge", "test-native-tramoseats-rsa1.R")) {

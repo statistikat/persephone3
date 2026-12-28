@@ -40,7 +40,9 @@ local({
     y[] <- 100 + seq_len(n[i]) + i ^ 2 * cos(seq_len(n[i]))
     list(date = dates[i], input = v, adjusted = y)
   })
-  archive[[3L]]$input[100L] <- NA_real_
+  # An interior NA can now be estimated by RSA0. An infinite observation
+  # still makes a release unusable under both refresh policies.
+  archive[[3L]]$input[100L] <- Inf
   archive[[4L]]$input[100L] <- archive[[4L]]$input[100L] + 25
   a <- backtestRefresh(archive, "rsa0", horizons = c(1, 3), minimum_pairs = 2L)
   expect_identical(a$source, "archived releases")
@@ -58,7 +60,7 @@ local({
   expect_true(is.na(a$empirical_ranges$p10_revision_pp[2L]))
   expect_error(backtestRefresh(rev(archive)), "strictly increasing")
   bad_initial <- archive
-  bad_initial[[1L]]$input[100L] <- NA_real_
+  bad_initial[[1L]]$input[100L] <- Inf
   expect_error(backtestRefresh(bad_initial, "rsa0"), "Cannot establish the initial refresh model")
   expect_error(persephone3:::refresh_observed(NULL, x), "dated adjusted series")
   expect_error(persephone3:::refresh_observed(stats::window(x, end = c(1959, 12)), x), "incomplete")
@@ -78,7 +80,9 @@ local({
   expect_equal(unlist(locked$structure$x11[c("backcast", "forecast")]), c(backcast = 2L, forecast = 3L))
   args$mode <- "pseudo_additive"
   pseudo <- do.call(rkalos::native_x13_fit_automatic, args)
-  expect_error(rkalos::native_x13_refresh(q, pseudo), "additive or multiplicative")
+  replay <- rkalos::native_x13_refresh(q, pseudo)
+  expect_identical(replay$structure$x11$mode, "pseudo_additive")
+  expect_equal(replay$adjusted, pseudo$finalSA, tolerance = 1e-6)
 
   quarterly <- backtestRefresh(q, "rsa0", initial = length(q) - 4L)
   expect_equal(quarterly$summary$paired[quarterly$summary$policy == "full"], c(0, 4, 1))

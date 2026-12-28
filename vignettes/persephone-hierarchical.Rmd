@@ -205,33 +205,21 @@ hts_nested$iterate(asTable = TRUE, function(obj) {
 
 ## Setting Options Recursively
 
-When creating a `perHts` object, you can pass specification parameters that will be applied to the aggregate series. With `iterate = TRUE` (the default), these parameters are also applied to all components recursively. Spec-block parameters such as `automdl.enabled` drive the rjd3 specification functions, so this example selects the reference backend `backend = "rjd3"` explicitly:
+With `iterate = TRUE`, the aggregate and its components receive the same
+settings. This example fixes the airline orders and retains each
+component's adjustment method.
 
 ```{r, warning=FALSE}
-# Create hierarchical object with custom parameters applied to all nodes
 hts_custom <- perHts(
-  a = perX13(AirPassengers, backend = "rjd3"),
-  b = perTramo(AirPassengers, backend = "rjd3"),
+  a = perX13(AirPassengers),
+  b = perTramo(AirPassengers),
   template = "rsa1",
-  automdl.enabled = FALSE,
-  backend = "rjd3"
+  automdl.enabled = FALSE
 )
-
 hts_custom$run()
-hts_custom
-```
-
-The `automdl.enabled = FALSE` setting was applied to both the aggregate series and both components (`a` and `b`). You can verify this by inspecting the specifications:
-
-```{r}
-# Check aggregate spec
-hts_custom$paramsDirect$tramo$automodel$enabled
-
-# Check component a spec
-hts_custom$components$a$params$regarima$automodel$enabled
-
-# Check component b spec
-hts_custom$components$b$params$tramo$automodel$enabled
+hts_custom$paramsDirect$control$orders
+hts_custom$components$a$params$control$orders
+hts_custom$components$b$params$control$orders
 ```
 
 Existing `perX13()` and `perTramo()` components retain their adjustment method;

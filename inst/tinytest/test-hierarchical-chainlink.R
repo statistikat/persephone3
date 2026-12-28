@@ -183,6 +183,9 @@ expect_equal(
 )
 expect_equal(as.numeric(persephone3:::cl_weighted_sum(list(s1, s2)))[1], 150)
 
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 message("Test chain linked groups - the five steps of the indirect adjustment")
 
 hts_cl <- suppressWarnings(perHts(backend = "rjd3",

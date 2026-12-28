@@ -19,7 +19,9 @@ genTd(
 \item{firstYear, lastYear}{First and last Gregorian years, integers from 1583
 through 9999, with \code{firstYear <= lastYear}.}
 
-\item{hd}{Character vector or list of scalar character holiday definitions.
+\item{hd}{A \code{\link[=perCalendar]{perCalendar()}} calendar, a vector of holiday names or a list
+of names or \code{\link[=perHoliday]{perHoliday()}} rules. Existing \code{JD3_HOLIDAY} and
+\code{JD3_CALENDAR} objects are accepted without loading Java.
 Use fixed dates (\code{"mm-dd"}), Easter-relative dates (\code{"easter"},
 \code{"easter+39"}, \code{"easter-2"}), or the named aliases listed below. Easter
 offsets must be integers between -80 and 250, keeping every possible date
@@ -28,7 +30,8 @@ in the same calendar year. \code{character()} gives a calendar without holidays.
 \item{weight}{Numeric nonnegative finite vector with one value per holiday.
 Zero ignores a holiday, one transfers a full day, and fractional values
 transfer part of a day. Values above one remain supported as legacy scaling
-weights. Coincident definitions use their maximum, not their sum.}
+weights. These weights multiply any weights stored in the holiday rules.
+Coincident definitions use their largest effective weight.}
 
 \item{adjustEaster}{Either \code{"exact"} or \code{"approximate"}, selecting the packaged
 Easter-date probability distribution used for centering.}
@@ -64,12 +67,14 @@ Easter-relative dates. Fixed-date occurrence counts (including February 29)
 are averaged over the requested years. Easter probabilities are shifted on
 each year's calendar and averaged over those years. Only the additional
 holiday weight beyond an overlapping fixed holiday is included in the Easter
-correction. All corrections use the supplied weights.
+correction. Weekday rules and Julian Easter use the distribution of
+observed dates. A one-off holiday counts once in the fixed-date average.
 
-The first result deliberately retains the historical implementation's raw
-weekday counts. Holiday-adjusted contrasts, rather than adjusted counts,
-are returned in the second and third results. No working-day regressor is
-returned. Quarterly values are sums of the three corresponding months.
+The first result contains raw weekday counts. The second and third
+contain holiday-adjusted contrasts. Quarterly values sum three months.
+For JDemetra+ long-run centering and grouped regressors, use
+\code{\link[=td_context]{td_context()}} with the \code{calendar} argument. Only that calculation uses
+the calendar's \code{mean_correction} flag.
 }
 \examples{
 calendar <- genTd(firstYear = 2020, lastYear = 2021,

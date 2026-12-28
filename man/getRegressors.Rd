@@ -45,8 +45,8 @@ mistaken for one.
 This is an internal function used by diagnostics and reporting.
 }
 \examples{
-# obj <- perX13(AirPassengers, "rsa3")
-# obj$run()
-# getRegressors(obj)
+obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
+obj$run()
+obj$getRegressors()
 }
 \keyword{internal}

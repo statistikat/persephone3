@@ -1,5 +1,17 @@
 # persephone3 (development version)
 
+## Native modelling
+
+* Refit saved reference models, batches and hierarchies with `asNative()`.
+  The six guides now run without Java.
+* Both methods support custom ARIMA orders, outlier settings, estimation
+  spans, internal missing observations, joint estimation with external
+  regressors and Cholette benchmarking. Use `perCalendar()` and
+  `perHoliday()` to create calendars locally.
+* Request additional fit outputs through `userdefined` and inspect
+  coefficients, standard errors and regression tests in R. The optional
+  `perAuto(fallback = "with_reference_log")` records the alternative fits.
+
 ## Native diagnostics
 
 * Native TRAMO/SEATS grades now include the Wiener–Kolmogorov tests of

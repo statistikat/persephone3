@@ -53,6 +53,9 @@ jobs:
           stopifnot(all(as.logical(residuals)))
           tramo <- tinytest::run_test_file("inst/tinytest/test-native-tramoseats.R")
           stopifnot(all(as.logical(tramo)))
+      - name: Run the full suite without Java
+        if: runner.os == 'Linux'
+        run: Rscript --vanilla tests/tinytest.R
       - name: Compare native quality with frozen JDemetra+ grades
         if: runner.os == 'Linux'
         env:

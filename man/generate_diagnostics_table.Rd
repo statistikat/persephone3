@@ -43,9 +43,9 @@ preserved as text rather than interpreted as a p-value.
 \item{QS_seas}{Classification of QS test for residual seasonality}
 \item{F_seas}{Classification of F-test for residual seasonality}
 \item{combSA_all}{Combined test for calendar effects in SA (all observations)}
-\item{combSA_last}{Combined test for calendar effects in SA (last year)}
+\item{combSA_last}{Combined test for calendar effects in SA (last window, full span by default)}
 \item{combI_all}{Combined test for calendar effects in irregular (all observations)}
-\item{combI_last}{Combined test for calendar effects in irregular (last year)}
+\item{combI_last}{Combined test for calendar effects in irregular (last window, full span by default)}
 \item{fTestSA_td}{F-test for trading day effects in SA series}
 \item{TD_Ftest}{P-value of regression F-test for trading days. \code{NA}
 if the final model contains no trading-day regressors — e.g.

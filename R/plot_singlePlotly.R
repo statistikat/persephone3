@@ -184,7 +184,7 @@ plotSinglePlotly <- function(
 ) {
   # as in the dygraph plots: markers only when the line is not smoothed
   dp <- drawPoints && !isSmoothed(smooth)
-  ud <- object$output$user_defined
+  ud <- fitted_plot_series(object)
   if (is.null(ud)) {
     # before the run: only the original series
     if (is.null(main)) {
@@ -208,17 +208,20 @@ plotSinglePlotly <- function(
 
     otlTF <- showOutliers && !all(is.na(getOutliers(object)))
 
-    withFc <- forecasts && !is.null(ppm_y_f) && !is.null(ppm_y_ef)
+    withFc <- forecasts && length(ppm_y_f) > 0L
+    withInterval <- withFc && length(ppm_y_ef) > 0L
     otl <- if (otlTF) gettsout(object) else NULL
     mats <- list(y = y, t = t_, sa = sa)
     cols <- c("y", "t", "sa")
     if (withFc) {
+      mats$ppm_y_f <- ppm_y_f
+      cols <- c(cols, "ppm_y_f")
+    }
+    if (withInterval) {
       lowerci <- ppm_y_f - 1.96 * ppm_y_ef
       upperci <- ppm_y_f + 1.96 * ppm_y_ef
-      mats <- c(mats, list(
-        ppm_y_f = ppm_y_f, lowerci = lowerci, upperci = upperci
-      ))
-      cols <- c(cols, "ppm_y_f", "lowerci", "upperci")
+      mats <- c(mats, list(lowerci = lowerci, upperci = upperci))
+      cols <- c(cols, "lowerci", "upperci")
     }
     ts <- do.call(cbind, mats)
     d <- dyData(ts, smooth = smooth, smooth_cols = cols)
@@ -268,6 +271,8 @@ plotSinglePlotly <- function(
           color = p3_series_colors[["Forecasts"]],
           drawPoints = dp, dashed = TRUE
         )
+    }
+    if (withInterval) {
       # the confidence band: filled between lowerci and upperci
       band <- stats::na.omit(d[, c("Date", "lowerci", "upperci")])
       if (nrow(band) > 1) {

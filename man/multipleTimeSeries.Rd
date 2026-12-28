@@ -12,7 +12,7 @@ be performed to all elements at once
 \dontrun{
 objX13 <- perX13(AirPassengers, "rsa3")
 
-bt <- perBatch(a = objX13, b = objX13)
+bt <- perBatch(a = objX13, b = objX13, method = "x13")
 bt$run()
 
 # access the list of unadjusted series
@@ -115,20 +115,18 @@ bt
     \describe{
       \item{\code{list}}{a list of persephone objects as alternative input to \code{...}.
 This argument can also handle mts objects}
-      \item{\code{method}}{specifies the method to be used for the direct adjustment of
-the aggregate series, i.e. "tramoseats" or "x13"}
-      \item{\code{template}}{the name of the predefined specification template, passed
-as the \code{name} argument to \code{\link[rjd3x13:x13_spec]{rjd3x13::x13_spec()}} or \code{\link[rjd3tramoseats:tramoseats_spec]{rjd3tramoseats::tramoseats_spec()}}
+      \item{\code{method}}{Method for new series, either "tramoseats" or "x13".}
+      \item{\code{template}}{Predefined model name for new series.
 Native X-13 also accepts \code{"restricted"} with fixed seasonal filters and trend length.}
-      \item{\code{context}}{a list of external regressors (calendar or other) to be used for estimation,
-passed as the \code{context} argument of \code{\link[rjd3x13:x13_fast]{rjd3x13::x13_fast()}} or \code{\link[rjd3tramoseats:tramoseats_fast]{rjd3tramoseats::tramoseats_fast()}}}
-      \item{\code{userdefined}}{a character vector of user-defined variables to be included in the output,
-passed as the \code{userdefined} argument to \code{\link[rjd3x13:x13_fast]{rjd3x13::x13_fast()}} or \code{\link[rjd3tramoseats:tramoseats_fast]{rjd3tramoseats::tramoseats_fast()}}}
-      \item{\code{speclist}}{a list of additional arguments for customizing the model specifications,
-passed to the rjd3 specification functions internally. As alternative input to \code{...}}
-      \item{\code{spec}}{a model specification object of class JD3_X13_SPEC or JD3_TRAMOSEATS_SPEC}
+      \item{\code{context}}{Regression context for new series, for example \code{fit$context}
+from a single-series fit. Existing objects retain their own context.}
+      \item{\code{userdefined}}{Character vector of additional output names. See
+\link{native_userdefined} for the native backend and \verb{$output$user_defined}.}
+      \item{\code{speclist}}{Model changes supplied as a named list instead of \code{...}.}
+      \item{\code{spec}}{Saved \verb{$specification} or \verb{$params} to use instead of the
+template for new series. Existing objects retain their initial model.}
       \item{\code{...}}{one or more objects which are either of class persephone or
-can be coerced to persephone objects with asPersephone. If more than
+can be converted by \code{\link[=as.persephone]{as.persephone()}}. If more than
 one element is supplied, the underlying time series must have the same
 time instances. All elements supplied in ... must be named.
 In addition to the ts/mts/persephone objects,
@@ -138,8 +136,8 @@ In addition to the ts/mts/persephone objects,
     \if{html}{\out{</div>}}
   }
   \subsection{Details}{
-    A batch has no aggregate series, so \code{method}, \code{template} and any spec
-arguments in \code{...}/\code{speclist} always apply to all components.
+    Model changes in \code{...} or \code{speclist} apply to every component.
+Existing objects retain their backend, initial model and regression context.
   }
 }
 

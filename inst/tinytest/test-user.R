@@ -1,3 +1,6 @@
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 # Test the `user` argument of perX13(backend = "rjd3", )/perTramo(backend = "rjd3", ) - user-defined regressors
 # (e.g. the leap year regressor of genTd()) next to the trading days
 

@@ -58,9 +58,13 @@ effective_horizon <- function(method, parameters, frequency) {
        effective_forecast = resolve(parameters$x11$nfcasts))
 }
 
-normalize_backend_result <- function(output, method, backend, spec, ts) {
+normalize_backend_result <- function(output, method, backend, spec, ts, sampled = FALSE) {
   method <- backend_method(method)
   backend <- resolve_backend(backend)
+  if (backend == "native" && !sampled) {
+    parameters <- if (inherits(spec, "persephone_spec")) spec$parameters else spec
+    ts <- native_sample(ts, parameters)
+  }
   if (inherits(output, "native_tramoseats_fit")) {
     return(normalize_native_tramo_result(output, spec, ts))
   }
@@ -87,6 +91,11 @@ normalize_backend_result <- function(output, method, backend, spec, ts) {
   component_names <- c("y", "t", "sa", "s", "i", "cal")
   components <- stats::setNames(lapply(component_names, function(name) user_defined[[name]]),
                                 component_names)
+  # A basic span may end before the last observation in the supplied series.
+  block <- if (method == "x13") "regarima" else "tramo"
+  basic <- specification$parameters[[block]]$basic$span
+  if (backend == "rjd3") ts <- trim_unobserved_ends(ts)
+  if (length(basic) && basic$type != "ALL" && stats::is.ts(components$sa)) ts <- components$sa
   forecasts <- forecasts_from_output(output, ts, method, specification$parameters)
   diagnostics_names <- names(user_defined)[grepl(
     "^(diagnostics\\.|residuals\\.(doornikhansen|lb)$|regression\\.td-ftest$|quality\\.summary$|m-statistics\\.)",

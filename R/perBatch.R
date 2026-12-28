@@ -4,39 +4,36 @@
 #'   persephone object. On the resulting objects seasonal adjustment can
 #'   be performed to all elements at once
 #' @param ... one or more objects which are either of class persephone or
-#'  can be coerced to persephone objects with asPersephone. If more than
+#'  can be converted by [as.persephone()]. If more than
 #'  one element is supplied, the underlying time series must have the same
 #'  time instances. All elements supplied in ... must be named.
 #'
 #'  In addition to the ts/mts/persephone objects,
 #'  `...` accepts arguments for customizing the model specifications as alternative input to speclist.
-#'  These are passed to the rjd3 specification functions internally.
+#'  The selected backend validates and applies these settings.
 #' @param list a list of persephone objects as alternative input to `...`. This
 #'   argument can also handle mts objects.
-#' @param method specifies the method to be used for the direct adjustment of
-#'   the aggregate series, i.e. "tramoseats" or "x13".
-#' @param template the name of the predefined specification template, passed
-#' as the `name` argument to [rjd3x13::x13_spec()] or [rjd3tramoseats::tramoseats_spec()].
+#' @param method Method for new series, either "tramoseats" or "x13".
+#' @param template Predefined model name for new series.
 #' Must be one of:
 #' `"rsa0"`, `"rsa1"`, `"rsa2c"`, `"rsa3"`, `"rsa4"`, `"rsa5c"` for x13
 #' `"rsafull"`, `"rsa0"`, `"rsa1"`, `"rsa2"`, `"rsa3"`, `"rsa4"`, `"rsa5"` for tramoseats.
 #' Defaults to `"rsa3"`. Native X-13 also accepts `"restricted"` with fixed seasonal filters and trend length.
-#' @param context a list of external regressors (calendar or other) to be used for estimation,
-#' passed as the `context` argument of [rjd3x13::x13_fast()] or [rjd3tramoseats::tramoseats_fast()]..
-#' @param userdefined a character vector of user-defined variables to be included in the output,
-#' passed as the `userdefined` argument to [rjd3x13::x13_fast()] or
-#' [rjd3tramoseats::tramoseats_fast()].
-#' @param speclist a list of additional arguments for customizing the model specifications,
-#' passed to the rjd3 specification functions internally. As alternative input to `...`.
+#' @param context Regression context for new series, for example `fit$context`
+#'   from a single-series fit. Existing objects retain their own context.
+#' @param userdefined Character vector of additional output names. See
+#'   [native_userdefined] for the native backend and `$output$user_defined`.
+#' @param speclist Model changes supplied as a named list instead of `...`.
 #' @param backend Backend for newly created components; existing objects retain their backend.
 #' The shorthands `outliers` and `arima` described in [perX13()] are accepted
 #' as well and reach all components.
-#' @param spec a model specification object of class JD3_X13_SPEC or JD3_TRAMOSEATS_SPEC
+#' @param spec Saved `$specification` or `$params` to use instead of the
+#'   template for new series. Existing objects retain their initial model.
 #' @examples
 #' \dontrun{
 #' objX13 <- perX13(AirPassengers, "rsa3")
 #'
-#' bt <- perBatch(a = objX13, b = objX13)
+#' bt <- perBatch(a = objX13, b = objX13, method = "x13")
 #' bt$run()
 #'
 #' # access the list of unadjusted series
@@ -62,23 +59,21 @@ multipleTimeSeries <- R6::R6Class(
     #' @description create a new multiple time series object
     #' @param list a list of persephone objects as alternative input to `...`.
     #'   This argument can also handle mts objects
-    #' @param method specifies the method to be used for the direct adjustment of
-    #'   the aggregate series, i.e. "tramoseats" or "x13"
-    #' @param template the name of the predefined specification template, passed
-    #'   as the `name` argument to [rjd3x13::x13_spec()] or [rjd3tramoseats::tramoseats_spec()]
+    #' @param method Method for new series, either "tramoseats" or "x13".
+    #' @param template Predefined model name for new series.
     #'   Native X-13 also accepts `"restricted"` with fixed seasonal filters and trend length.
-    #' @param context a list of external regressors (calendar or other) to be used for estimation,
-    #'   passed as the `context` argument of [rjd3x13::x13_fast()] or [rjd3tramoseats::tramoseats_fast()]
-    #' @param userdefined a character vector of user-defined variables to be included in the output,
-    #'   passed as the `userdefined` argument to [rjd3x13::x13_fast()] or [rjd3tramoseats::tramoseats_fast()]
-    #' @param speclist a list of additional arguments for customizing the model specifications,
-    #'   passed to the rjd3 specification functions internally. As alternative input to `...`
+    #' @param context Regression context for new series, for example `fit$context`
+    #'   from a single-series fit. Existing objects retain their own context.
+    #' @param userdefined Character vector of additional output names. See
+    #'   [native_userdefined] for the native backend and `$output$user_defined`.
+    #' @param speclist Model changes supplied as a named list instead of `...`.
     #' @param backend Backend for newly created components; existing objects retain their backend.
-    #' @param spec a model specification object of class JD3_X13_SPEC or JD3_TRAMOSEATS_SPEC
-    #' @details A batch has no aggregate series, so `method`, `template` and any spec
-    #'   arguments in `...`/`speclist` always apply to all components.
+    #' @param spec Saved `$specification` or `$params` to use instead of the
+    #'   template for new series. Existing objects retain their initial model.
+    #' @details Model changes in `...` or `speclist` apply to every component.
+    #'   Existing objects retain their backend, initial model and regression context.
     #' @param ... one or more objects which are either of class persephone or
-    #'   can be coerced to persephone objects with asPersephone. If more than
+    #'   can be converted by [as.persephone()]. If more than
     #'   one element is supplied, the underlying time series must have the same
     #'   time instances. All elements supplied in ... must be named.
     #'   In addition to the ts/mts/persephone objects,
@@ -94,7 +89,8 @@ multipleTimeSeries <- R6::R6Class(
       ...,
       backend = NULL
     ) {
-      #browser()
+      if (stats::is.mts(list))
+        list <- setNames(lapply(seq_len(NCOL(list)), function(i) list[, i]), colnames(list))
       private$method <- match.arg(method)
       private$backend_internal <- resolve_backend(backend)
       # A batch has no aggregate series, so there is no `iterate`: method,
@@ -123,7 +119,7 @@ multipleTimeSeries <- R6::R6Class(
       # keep context and userdefined in private state for runDirect
       private$context_internal <- context
       # userdefined_default expected to be defined elsewhere in the package
-      private$userdefined <- union(userdefined, userdefined_default)
+      private$userdefined <- backend_userdefined(userdefined, self$backend)
       private$params_internal <- spec
 
       if (!is.null(list)) {
@@ -144,26 +140,7 @@ multipleTimeSeries <- R6::R6Class(
         if (!is.null(speclist)) {
           spec_list <- speclist
         } else {
-          # detect and separate potential spec arguments passed in dots via naming convention
-          sel_spec <- integer(0)
-          if (
-            exists(
-              "specfun_list",
-              envir = asNamespace("persephone3"),
-              inherits = FALSE
-            )
-          ) {
-            for (cp in paste0(names(specfun_list), ".")) {
-              sel_spec <- c(sel_spec, which(startsWith(names(components), cp)))
-            }
-            for (cp in p3_spec_names) {
-              #p3_spec_names werden auch in helpers.R definiert
-              sel_spec <- c(sel_spec, which(startsWith(names(components), cp)))
-            }
-          }
-          # TO DO: Hier abfangen wenn falsche spec-Block-Namen!!!
-          # Checken, ob dann eh alle components ts/mts/persephone Objekte
-          sel_spec <- unique(sel_spec)
+          sel_spec <- collection_spec_indices(components)
           spec_list <- list()
           if (length(sel_spec) > 0) {
             spec_list <- components[sel_spec]
@@ -172,19 +149,15 @@ multipleTimeSeries <- R6::R6Class(
         }
       }
 
-      # perBatch kennt keine Aggregatsreihe, daher gilt method fuer alle Reihen
-      components <- lapply(
-        components,
-        as.persephone,
-        method = private$method,
-        template = private$template,
-        backend = self$backend
-      )
+      components <- collection_components(components, private$method, private$template,
+                                          self$backend, spec, context)
       check_component_method(components, private$method)
       private$check_classes(components)
       names(components) <- private$coerce_component_names(components)
       private$tsp_internal <- private$check_time_instances(components)
       self$components <- components
+
+      if (length(userdefined)) spec_list$userdefined <- userdefined
 
       # apply the same spec updates to all components
       if (exists("spec_list") && length(spec_list) > 0) {
@@ -464,34 +437,31 @@ batch_check_fitted <- function(node, path) {
 #' On the resulting objects, you can perform seasonal adjustment.
 #'
 #' @param ... one or more objects which are either of class persephone or
-#'  can be coerced to persephone objects with asPersephone. If more than
+#'  can be converted by [as.persephone()]. If more than
 #'  one element is supplied, the underlying time series must have the same
 #'  time instances. All elements supplied in ... must be named.
 #'
 #'  In addition to the ts/mts/persephone objects,
 #'  `...` accepts arguments for customizing the model specifications as alternative input to speclist.
-#'  These are passed to the rjd3 specification functions internally.
+#'  The selected backend validates and applies these settings.
 #' @param list a list of persephone objects as alternative input to `...`. This
 #'   argument can also handle mts objects.
-#' @param method specifies the method to be used for the direct adjustment of
-#'   the aggregate series, i.e. "tramoseats" or "x13".
-#' @param template the name of the predefined specification template, passed
-#' as the `name` argument to [rjd3x13::x13_spec()] or [rjd3tramoseats::tramoseats_spec()].
+#' @param method Method for new series, either "tramoseats" or "x13".
+#' @param template Predefined model name for new series.
 #' Must be one of:
 #' `"rsa0"`, `"rsa1"`, `"rsa2c"`, `"rsa3"`, `"rsa4"`, `"rsa5c"` for x13
 #' `"rsafull"`, `"rsa0"`, `"rsa1"`, `"rsa2"`, `"rsa3"`, `"rsa4"`, `"rsa5"` for tramoseats.
 #' Defaults to `"rsa3"`. Native X-13 also accepts `"restricted"` with fixed seasonal filters and trend length.
-#' @param context a list of external regressors (calendar or other) to be used for estimation,
-#' passed as the `context` argument of [rjd3x13::x13_fast()] or [rjd3tramoseats::tramoseats_fast()]..
-#' @param userdefined a character vector of user-defined variables to be included in the output,
-#' passed as the `userdefined` argument to [rjd3x13::x13_fast()] or
-#' [rjd3tramoseats::tramoseats_fast()].
-#' @param speclist a list of additional arguments for customizing the model specifications,
-#' passed to the rjd3 specification functions internally. As alternative input to `...`.
+#' @param context Regression context for new series, for example `fit$context`
+#'   from a single-series fit. Existing objects retain their own context.
+#' @param userdefined Character vector of additional output names. See
+#'   [native_userdefined] for the native backend and `$output$user_defined`.
+#' @param speclist Model changes supplied as a named list instead of `...`.
 #' @param backend Backend for newly created components; existing objects retain their backend.
 #' The shorthands `outliers` and `arima` described in [perX13()] are accepted
 #' as well and reach all components.
-#' @param spec a model specification object of class JD3_X13_SPEC or JD3_TRAMOSEATS_SPEC
+#' @param spec Saved `$specification` or `$params` to use instead of the
+#'   template for new series. Existing objects retain their initial model.
 #' @export
 perBatch <- function(
   ...,

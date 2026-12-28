@@ -26,7 +26,7 @@ fitted_plot_series <- function(x) {
 #' # Monthly data
 #' data(AirPassengers, package = "datasets")
 #' # Generate a persephoneSingle object, in this case an x13Single object
-#' obj <- perX13(AirPassengers, "rsa1", backend = "rjd3")
+#' obj <- perX13(AirPassengers, "rsa1")
 #' # Plot before run of persephoneSingle object
 #' plot(obj, drawPoints = TRUE)
 #' obj$run()
@@ -490,7 +490,7 @@ plot_single_observations <- function(
     }
 
     graphObj <- dygraph(ts, main = main) %>%
-      dySeries("V1", label = "Original", drawPoints = drawPoints)
+      dySeries("V1", label = "Original", color = p3_series_colors[["Original"]], drawPoints = drawPoints)
 
     if (rangeSelector) {
       graphObj <- graphObj %>%
@@ -578,8 +578,7 @@ plot_single_observations <- function(
   includeOutGraphically <- function(otlType, otlColor = NULL, otl, graphObj) {
     if (any(grepl(otlType, names(otl[[2]])))) {
       if (is.null(otlColor)) {
-        otlColors <- list(AO = "red", LS = "orange", TC = "dodgerblue")
-        otlColor <- otlColors[[otlType]]
+        otlColor <- p3_outlier_colors[[otlType]]
       }
       seriesName <- paste0("otl", otlType)
       graphObj <- graphObj %>%
@@ -638,14 +637,14 @@ plot_single_observations <- function(
     }
     ts <- do.call(cbind, columns)
     graphObj <- dygraph(ts, main = main) %>%
-      dySeries("y", label = "Original", drawPoints = drawPoints) %>%
-      dySeries("sa", label = "Seasonally Adjusted") %>%
-      dySeries("t", label = "Trend")
+      dySeries("y", label = "Original", color = p3_series_colors[["Original"]], drawPoints = drawPoints) %>%
+      dySeries("sa", label = "Seasonally Adjusted", color = p3_series_colors[["Seasonally Adjusted"]]) %>%
+      dySeries("t", label = "Trend", color = p3_series_colors[["Trend"]])
     for (type in types) graphObj <- includeOutGraphically(type, otl = otl, graphObj = graphObj)
     if (show_forecast) {
       fields <- if (show_interval) c("lowerci", "y_f", "upperci") else "y_f"
       graphObj <- dySeries(graphObj, fields, label = "Forecasts", strokePattern = "dashed",
-                           drawPoints = drawPoints)
+                           color = p3_series_colors[["Forecasts"]], drawPoints = drawPoints)
     }
     legend_width <- if (!show_forecast) 290 else if (length(types)) 300 else 400
     graphObj <- dyLegend(graphObj, width = legend_width)

@@ -7,6 +7,33 @@ combined_seasonality_grade <- function(x, period, first, center) {
   if (n < 3L * period || any(!is.finite(x))) return("Undefined")
   if (all(x == x[1L])) return("Uncertain")
 
+  tests <- combined_seasonality_tests(x, period, first, center)
+  stable <- tests$stable
+  moving <- tests$moving
+  if (is.na(stable)) return("Uncertain")
+  if (tests$stable_p >= 0.001) return("Good")
+  t1 <- min(7 / stable, 9)
+  t2 <- min(3 * moving / stable, 9)
+  if (isTRUE(t1 + t2 >= 2) &&
+      isTRUE(tests$moving_p < 0.05))
+    return("Good")
+  if (t1 >= 1 || isTRUE(t2 >= 1)) return("Uncertain")
+
+  # The JD+ Kruskal-Wallis statistic uses mean ranks without the usual
+  # correction factor for ties.
+  h <- seasonal_rank_statistic(x, period)
+  if (stats::pchisq(h, period - 1, lower.tail = FALSE) >= 0.001) "Uncertain" else "Severe"
+}
+
+seasonal_rank_statistic <- function(x, period) {
+  n <- length(x)
+  group <- rep_len(seq_len(period), n)
+  sums <- rowsum(rank(x), group)[, 1L]
+  12 * sum(sums^2 / tabulate(group)) / (n * (n + 1)) - 3 * (n + 1)
+}
+
+combined_seasonality_tests <- function(x, period, first, center) {
+  n <- length(x)
   # One-way ANOVA across seasons, including incomplete years.
   group <- rep_len(seq_len(period), n)
   counts <- tabulate(group)
@@ -14,9 +41,7 @@ combined_seasonality_grade <- function(x, period, first, center) {
   between <- sum(counts * (averages - mean(x))^2)
   within <- max(0, sum((x - mean(x))^2) - between)
   stable <- (between / (period - 1)) / (within / (n - period))
-  if (is.na(stable)) return("Uncertain")
-  if (stats::pf(stable, period - 1, n - period, lower.tail = FALSE) >= 0.001)
-    return("Good")
+  stable_p <- stats::pf(stable, period - 1, n - period, lower.tail = FALSE)
 
   # Moving seasonality compares annual means of absolute deviations, after
   # accounting for season. Only complete calendar years enter this test.
@@ -28,18 +53,8 @@ combined_seasonality_grade <- function(x, period, first, center) {
   seasonal <- years * sum((rowMeans(a) - grand)^2)
   error <- max(0, sum((a - grand)^2) - seasonal - annual)
   moving <- annual * (period - 1) / error
-  t1 <- min(7 / stable, 9)
-  t2 <- min(3 * moving / stable, 9)
-  if (isTRUE(t1 + t2 >= 2) &&
-      stats::pf(moving, years - 1, (years - 1) * (period - 1), lower.tail = FALSE) < 0.05)
-    return("Good")
-  if (t1 >= 1 || isTRUE(t2 >= 1)) return("Uncertain")
-
-  # The JD+ Kruskal-Wallis statistic uses mean ranks without the usual
-  # correction factor for ties.
-  sums <- rowsum(rank(x), group)[, 1L]
-  h <- 12 * sum(sums^2 / counts) / (n * (n + 1)) - 3 * (n + 1)
-  if (stats::pchisq(h, period - 1, lower.tail = FALSE) >= 0.001) "Uncertain" else "Severe"
+  moving_p <- stats::pf(moving, years - 1, (years - 1) * (period - 1), lower.tail = FALSE)
+  list(stable = stable, moving = moving, stable_p = stable_p, moving_p = moving_p)
 }
 
 # Inputs are the observed SA and irregular levels, before taking logs.

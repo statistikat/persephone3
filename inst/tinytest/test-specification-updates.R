@@ -1,3 +1,6 @@
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 # Replacing templates must reset settings; incremental updates must not.
 # M7 default-backend cutover (item 27, decision 397cfe8): this file compares
 # rjd3 specification objects, so the rjd3 backend is pinned at every

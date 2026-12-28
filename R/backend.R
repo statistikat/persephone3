@@ -34,7 +34,7 @@ backend_block_registry <- function() {
 #' initializing Java. The native backend reports its qualified X-13 fits in
 #' `capabilities()$restricted_fit`, `capabilities()$automatic_fit` and
 #' `capabilities()$estimated_x13_fit`, and its
-#' monthly TRAMO-SEATS templates in `capabilities()$tramo_seats_fit`.
+#' monthly and quarterly TRAMO-SEATS templates in `capabilities()$tramo_seats_fit`.
 #' `capabilities()$fit` describes unrestricted fitting. Requests outside the qualified domains raise an
 #' explicit error naming the violated scope field(s) and never fall back to
 #' rjd3.
@@ -57,7 +57,11 @@ backend_capabilities <- function(backend = NULL, method = NULL) {
     cap <- rkalos::capabilities()
     tramo <- cap$tramo_seats_fit
     cap$methods <- intersect(methods, c("x13", if (isTRUE(tramo$available)) "tramoseats"))
+    cap$specification_blocks <- names(backend_block_registry())
+    if ("tramoseats" %in% cap$methods)
+      cap$specification_blocks <- c(cap$specification_blocks, "seats")
     if (!"x13" %in% methods) {
+      cap$specification_blocks <- setdiff(cap$specification_blocks, "x11")
       cap$native_x13_fit_restricted <- cap$native_x13_fit_automatic <- FALSE
       cap$restricted_fit <- cap$automatic_fit <- cap$estimated_x13_fit <- NULL
       cap$primitives <- cap$primitives[grepl("^(tramo|seats)", cap$primitives)]
@@ -227,12 +231,20 @@ backend_fit <- function(ts, spec, context = NULL, userdefined = NULL,
   spec <- backend_spec_parameters(spec, method, backend)
   failed <- function(e) backend_fit_error(e, ts, method, backend)
   if (backend == "native") {
-    if (inherits(context, "persephone_native_regressors"))
-      return(tryCatch(native_external_fit(ts, spec, context, userdefined, method),
-                      error = failed))
-    if (method == "tramoseats") return(backend_native_tramo_fit(ts, spec, context, userdefined, batch))
-    return(tryCatch(backend_native_fit(ts, spec, context, userdefined, batch),
-                    error = failed))
+    ts <- native_sample(ts, spec)
+    if (method == "x13" && identical(spec$control[["basic.preprocessing"]], FALSE)) context <- NULL
+    fit <- if (inherits(context, "persephone_native_regressors")) {
+      tryCatch(native_external_fit(ts, spec, context, userdefined, method), error = failed)
+    } else if (method == "tramoseats") {
+      backend_native_tramo_fit(ts, spec, context, userdefined, batch)
+    } else tryCatch(backend_native_fit(ts, spec, context, userdefined, batch), error = failed)
+    # Keep implicit requests (including saved objects) on the original raw schema.
+    if (is.null(userdefined) || identical(userdefined, userdefined_default)) return(fit)
+    project <- function(raw) native_userdefined(raw, method, spec, ts, userdefined, context)
+    if (!batch) return(project(fit))
+    finish <- fit$finish
+    fit$finish <- function(raw) project(finish(raw))
+    return(fit)
   }
   validate_rjd3_history(ts, spec, method)
   fun <- backend_rjd3_function(paste0("rjd3", method),

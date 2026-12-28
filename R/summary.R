@@ -75,25 +75,52 @@ sumCoefTable <- function(x, types, labels = NULL, also = NULL) {
 # zero: F = (b' V^-1 b)/q with q the number of coefficients, against F(q, df).
 # `also` is an optional predicate over the variables, as in sumCoefTable().
 sumWaldF <- function(x, types, also = NULL) {
-  pp <- x$output$preprocessing
-  variables <- pp$description$variables
-  n_est <- vapply(variables, function(v) {
-    if (is.null(v$coef$type)) {
-      0L
+  if (identical(x$result$backend, "native")) {
+    external <- x$output$external_regression
+    if (!is.null(external) && ("TD" %in% types || identical(also, isUserVar))) {
+      rows <- external$table
+      bvar <- external$covariance
+      idx <- which(if (identical(also, isUserVar)) isUserRow(rows) else rows$type %in% types)
+      idx <- idx[rows$name[idx] %in% rownames(bvar) & is.finite(rows$stde[idx]) & rows$stde[idx] > 0]
+      if (!length(idx)) return(NULL)
+      bvar <- bvar[rows$name[idx], rows$name[idx], drop = FALSE]
+      b <- rows$value[idx]
+      idx <- seq_along(b)
+      df <- external$df
     } else {
-      sum(as.character(v$coef$type) == "ESTIMATED")
+      rows <- native_regression_summary(x)
+      if (!NROW(rows)) return(NULL)
+      rows <- rows[!rows$fixed, , drop = FALSE]
+      idx <- which(rows$type %in% types)
+      b <- rows$value
+      bvar <- x$output$regression_covariance
+      df <- x$output$likelihood$effective - x$output$likelihood$estimated
     }
-  }, integer(1))
-  sel <- (vapply(variables, function(v) as.character(v$type) %in% types, TRUE) |
-    vapply(variables, function(v) !is.null(also) && isTRUE(also(v)), TRUE)) &
-    n_est > 0
-  b <- pp$estimation$b
-  bvar <- pp$estimation$bvar
-  if (!any(sel) || length(b) == 0 || nrow(bvar) != sum(n_est)) {
-    return(NULL)
+    if (!length(idx) || !is.matrix(bvar) || nrow(bvar) != length(b)) return(NULL)
+    if (length(df) != 1L || df <= 0) return(NULL)
+  } else {
+    pp <- x$output$preprocessing
+    variables <- pp$description$variables
+    n_est <- vapply(variables, function(v) {
+      if (is.null(v$coef$type)) {
+        0L
+      } else {
+        sum(as.character(v$coef$type) == "ESTIMATED")
+      }
+    }, integer(1))
+    sel <- (vapply(variables, function(v) as.character(v$type) %in% types, TRUE) |
+      vapply(variables, function(v) !is.null(also) && isTRUE(also(v)), TRUE)) &
+      n_est > 0
+    b <- pp$estimation$b
+    bvar <- pp$estimation$bvar
+    if (!any(sel) || length(b) == 0 || nrow(bvar) != sum(n_est)) {
+      return(NULL)
+    }
+    first <- cumsum(c(0L, head(n_est, -1))) + 1L
+    idx <- unlist(lapply(which(sel), function(i) first[i] + seq_len(n_est[i]) - 1L))
+    df <- pp$estimation$likelihood$neffectiveobs -
+      pp$estimation$likelihood$nparams
   }
-  first <- cumsum(c(0L, head(n_est, -1))) + 1L
-  idx <- unlist(lapply(which(sel), function(i) first[i] + seq_len(n_est[i]) - 1L))
   V <- bvar[idx, idx, drop = FALSE]
   bb <- b[idx]
   Vinv <- tryCatch(solve(V), error = function(e) {
@@ -104,8 +131,6 @@ sumWaldF <- function(x, types, also = NULL) {
                        nrow = length(ev$values)) %*% t(ev$vectors)
   })
   q <- length(idx)
-  df <- pp$estimation$likelihood$neffectiveobs -
-    pp$estimation$likelihood$nparams
   fstat <- drop(crossprod(bb, Vinv %*% bb)) / q
   list(value = fstat, df1 = q, df2 = df,
        pvalue = stats::pf(fstat, q, df, lower.tail = FALSE))
@@ -124,7 +149,11 @@ sumTdDays <- c("Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
 # day names of the default grouping (see perTd())
 sumTdLabels <- function(x, n) {
   users <- NULL
-  if (inherits(x, "x13Single")) {
+  if (identical(x$result$backend, "native")) {
+    terms <- x$output$external_regression$table
+    labels <- terms$name[terms$type == "TD"]
+    if (length(labels) == n && !all(grepl("^group_[0-6]$", labels))) return(labels)
+  } else if (inherits(x, "x13Single")) {
     users <- tryCatch(unclass(x$params)$regarima$regression$td$users,
                       error = function(e) NULL)
   } else if (inherits(x, "tramoseatsSingle")) {
@@ -192,6 +221,13 @@ sumVarLabels <- function(x, v) {
 # adjustment ("Auto") cannot be resolved from the specification and does not
 # count.
 hasLeapYear <- function(x) {
+  if (identical(x$result$backend, "native")) {
+    terms <- native_regression_records(x$result)
+    external <- x$output$external_regression$table
+    return(any(terms$type == "LP") || any(external$type == "LP") ||
+      any(isUserLeapRow(external)) || isTRUE(x$result$model$calendar$leap_year) ||
+      (isTRUE(x$result$model$log) && isTRUE(x$result$specification$control$period_adjustment > 0)))
+  }
   pp <- x$output$preprocessing
   variables <- pp$description$variables
   if (any(vapply(variables, function(v) {
@@ -239,8 +275,20 @@ hasLeapYear <- function(x) {
 sumTdSunday <- function(x) {
   if (identical(x$result$backend, "native")) {
     reg <- x$output$external_regression
+    if (is.null(reg)) {
+      rows <- native_regression_records(x$result)
+      td <- which(rows$type == "TD")
+      covariance <- x$output$regression_covariance
+      if (length(td) != 6L || !is.matrix(covariance) || nrow(covariance) != nrow(rows)) return(NULL)
+      value <- -sum(rows$value[td])
+      se <- sqrt(sum(covariance[td, td]))
+      df <- x$output$likelihood$effective - x$output$likelihood$estimated
+      return(data.frame(coef = value, stderr = se, t = value/se,
+        p = 2 * stats::pt(-abs(value/se), df), row.names = "Sunday (derived)"))
+    }
     rows <- reg$table[reg$table$type == "TD", , drop = FALSE]
-    if (NROW(rows) != 6L) return(NULL)
+    if (NROW(rows) != 6L || !all(rows$name %in% rownames(reg$covariance)) ||
+        !all(rows$name %in% names(reg$columns))) return(NULL)
     design <- rkalos::prepare_inputs(x$ts, reg$columns[rows$name])$regressors
     scale <- if (all(abs(rowSums(design)) < 0.75)) -1/7 else -1
     value <- scale * sum(rows$value)
@@ -342,6 +390,11 @@ sumFilterName <- function(s) {
 # with standard errors from the covariance matrix of the ML estimation;
 # the names follow the JD+ convention (ar.ar.1, ar.ma.1, ar.ar.b1, ar.ma.b1)
 sumArimaTable <- function(x) {
+  if (identical(x$result$backend, "native")) {
+    estimates <- native_arma_estimates(x)
+    if (is.null(estimates)) return(NULL)
+    return(estimates$table)
+  }
   pp <- x$output$preprocessing
   ar <- pp$description$arima
   pars <- pp$estimation$parameters
@@ -409,6 +462,7 @@ sumArimaTable <- function(x) {
 
 # regression ARIMA specification "(p d q)(P D Q)" from the final parameters
 sumArimaSpec <- function(x) {
+  if (identical(x$result$backend, "native")) return(generate_diagnostics_table(x)$arimaMdl)
   ud <- x$output$user_defined
   if (is.null(ud$arima.p)) {
     return(NA_character_)
@@ -523,24 +577,16 @@ summary.persephone <- function(object, ...) {
   if (is.null(x$output)) {
     stop("No results from run available.\n", call. = FALSE)
   }
-  if (identical(x$result$backend, "native")) {
-    d <- generate_diagnostics_table(x)
-    engine <- if (x$method == "tramoseats") "TRAMO / SEATS" else "X-13 / X-11"
-    cat("Native", engine, x$result$provenance$mode_effective, "\n")
-    cat("Observations", length(x$ts), "| Log transform", diagnostic_format(d$logTransform),
-        "| Outliers", d$nOutliers, "\n")
-    cat("ARIMA", diagnostic_format(d$arimaMdl), "\n")
-    coefficients <- unlist(x$result$model$coefficients)
-    if (length(coefficients)) print(coefficients)
-    reg <- getRegressors(x)
-    if (!is.null(reg)) print(reg)
-    cat("Overall quality", diagnostic_format(d$TotalQ), "\n")
-    if (is.null(x$output$external_regression)) cat("Coefficient standard errors are unavailable.\n")
-    return(invisible(x))
-  }
+  native <- identical(x$result$backend, "native")
   ts <- x$ts
   ud <- x$output$user_defined
   pp <- x$output$preprocessing
+  if (native) {
+    engine <- if (x$method == "tramoseats") "TRAMO / SEATS" else "X-13 / X-11"
+    cat("Native", engine, x$result$provenance$mode_effective, "\n")
+    ts <- x$result$components$y %||% ts
+    diagnostics <- generate_diagnostics_table(x)
+  }
 
   # ---- header ----
   cat("Frequency:", stats::frequency(ts), "  ",
@@ -549,21 +595,27 @@ summary.persephone <- function(object, ...) {
                      sumPeriod(ts, stats::end(ts))), "\n\n")
 
   # ---- model definition ----
-  var_types <- vapply(pp$description$variables, function(v)
-    as.character(v$type), "")
-  n_coef <- vapply(pp$description$variables, function(v)
-    length(v$coef$value), 0L)
-  # number of trading day regressors = number of TD coefficients (0 to 6/7)
-  n_td <- sum(n_coef[var_types == "TD"])
-  n_otl <- sum(var_types %in% c("AO", "LS", "TC"))
-  # user-defined regressors of the regression model (the `user` argument of
-  # perX13()/perTramo()); a leap year regressor among them is counted as leap
-  # year, not here
-  is_user <- vapply(pp$description$variables, isUserVar, TRUE)
-  n_user <- sum(n_coef[is_user])
+  if (native) {
+    reg <- getRegressors(x)
+    var_types <- reg$type
+    n_td <- sum(var_types == "TD")
+    n_otl <- sum(var_types == "outlier")
+    n_user <- sum(isUserRow(reg))
+    log_scale <- diagnostics$logTransform
+    orders <- diagnostics$arimaMdl
+  } else {
+    variables <- pp$description$variables
+    var_types <- vapply(variables, function(v) as.character(v$type), "")
+    n_coef <- vapply(variables, function(v) length(v$coef$value), 0L)
+    n_td <- sum(n_coef[var_types == "TD"])
+    n_otl <- sum(var_types %in% c("AO", "LS", "TC"))
+    n_user <- sum(n_coef[vapply(variables, isUserVar, TRUE)])
+    log_scale <- pp$description$log
+    orders <- sumArimaSpec(x)
+  }
   cat("-- Model definition ", strrep("-", 42), "\n", sep = "")
-  cat("ARIMA model:     ", sumArimaSpec(x), "\n")
-  cat("Transformation:  ", if (isTRUE(pp$description$log)) "Log" else "None", "\n")
+  cat("ARIMA model:     ", orders, "\n")
+  cat("Transformation:  ", if (isTRUE(log_scale)) "Log" else "None", "\n")
   cat("Leap year:       ", if (hasLeapYear(x)) "Yes" else "None", "\n")
   cat("Trading day:     ",
       paste0(n_td, if (n_td == 1) " regressor" else " regressors"), "\n")
@@ -576,18 +628,33 @@ summary.persephone <- function(object, ...) {
 
   # ---- coefficient tables ----
   labelFun <- function(x, v) sumVarLabels(x, v)
-  sumPrintCoef(
-    sumArimaTable(x),
-    paste("ARIMA parameters", sumArimaSpec(x))
-  )
-  otlTab <- sumCoefTable(x, c("AO", "LS", "TC"), labelFun)
-  if (!is.null(otlTab)) {
-    # as in getOutliers(): TRUE for the automatically detected outliers,
-    # FALSE for the ones the user set in the specification
-    otlTab$autoout <- sumOutlierAuto(x)
+  sumPrintCoef(sumArimaTable(x), paste("ARIMA parameters", orders))
+  if (native) {
+    otl <- getOutliers(x)
+    otlTab <- NULL
+    if (NROW(otl)) {
+      names(otl)[names(otl) == "coef.value"] <- "value"
+      labels <- if (stats::frequency(ts) == 12)
+        paste0(otl$type, format(otl$date, "%Y.%m")) else otl$name
+      otlTab <- sumCoefFromReg(otl, rep(TRUE, nrow(otl)), labels)
+      otlTab$autoout <- otl$autoout
+    }
+    tdTab <- sumCoefFromReg(reg, reg$type == "TD", sumTdLabels(x, n_td))
+    main <- reg$type %in% c("MEAN", "LP") | isUserLeapRow(reg)
+    labels <- ifelse(reg$type == "LP", "leap year", reg$name)
+    meanTab <- sumCoefFromReg(reg, main, labels[main])
+    userTab <- sumCoefFromReg(reg, isUserRow(reg))
+    sumPrintCoef(sumCoefFromReg(reg, reg$type == "EASTER"), "Easter")
+    other <- !main & !isUserRow(reg) & !reg$type %in% c("outlier", "TD", "EASTER")
+    sumPrintCoef(sumCoefFromReg(reg, other), "Other regressors")
+  } else {
+    otlTab <- sumCoefTable(x, c("AO", "LS", "TC"), labelFun)
+    if (!is.null(otlTab)) otlTab$autoout <- sumOutlierAuto(x)
+    tdTab <- sumCoefTable(x, "TD", labelFun)
+    meanTab <- sumCoefTable(x, c("MEAN", "LP"), labelFun, also = isUserLeapVar)
+    userTab <- sumCoefTable(x, character(0), labelFun, also = isUserVar)
   }
   sumPrintCoef(otlTab, "Outliers")
-  tdTab <- sumCoefTable(x, "TD", labelFun)
   if (!is.null(tdTab) && nrow(tdTab) == 6 &&
       !any(grepl("^sun", tolower(rownames(tdTab))))) {
     # six day regressors (Monday to Saturday): the effect of the reference
@@ -608,14 +675,9 @@ summary.persephone <- function(object, ...) {
           sumPTest(f_td$pvalue), "\n\n")
     }
   }
-  sumPrintCoef(
-    sumCoefTable(x, c("MEAN", "LP"), labelFun, also = isUserLeapVar),
-    "Mean / Leap year"
-  )
-  sumPrintCoef(
-    sumCoefTable(x, character(0), labelFun, also = isUserVar),
-    "User-defined regressors"
-  )
+  sumPrintCoef(meanTab, "Mean / Leap year")
+  sumPrintCoef(userTab, "User-defined regressors")
+  if (native && NROW(reg) && all(is.na(reg$stde))) cat("Coefficient standard errors are unavailable.\n")
 
   # ---- joint F test of the user-defined regressors ----
   if (n_user > 0) {
@@ -631,12 +693,20 @@ summary.persephone <- function(object, ...) {
 
   # ---- SA decomposition ----
   cat("-- SA decomposition ", strrep("-", 41), "\n", sep = "")
-  mode <- ud$mode
+  mode <- if (native) x$result$provenance$mode_effective else ud$mode
   cat("Seasonal adjustment: ", tolower(as.character(mode)), "\n")
-  if (inherits(x$output$decomposition, "JD3X11")) {
-    dec <- x$output$decomposition
-    cat("Final MA filter:     ", sumFilterName(dec$final_seasonal), "\n")
-    hend <- dec$final_henderson
+  if ((native && x$method == "x13") || inherits(x$output$decomposition, "JD3X11")) {
+    if (native) {
+      dec <- x$output$selection$d
+      filters <- unique(paste0("3x", dec$seas_filter))
+      if (length(dec$seas_filter) && !identical(x$params$control$seasonal_component, FALSE))
+        cat("Final MA filter:     ", paste(filters, collapse = ", "), "\n")
+      hend <- dec$final_henderson_length
+    } else {
+      dec <- x$output$decomposition
+      cat("Final MA filter:     ", sumFilterName(dec$final_seasonal), "\n")
+      hend <- dec$final_henderson
+    }
     if (!is.null(hend) && !is.na(hend)) {
       cat("Final trend-cycle:   ",
           paste0(hend, "-term Henderson filter"), "\n")
@@ -649,6 +719,12 @@ summary.persephone <- function(object, ...) {
   q1 <- ud[["m-statistics.q"]]
   q2 <- ud[["m-statistics.q-m2"]]
   totalQ <- ud$quality.summary
+  if (native) {
+    q1 <- x$output$x11_mstats$q
+    q2 <- x$output$x11_mstats$qm2
+    totalQ <- diagnostics$TotalQ
+    cat("Overall quality", diagnostic_format(totalQ), "\n")
+  }
   if ((!is.null(q1) && !is.na(q1)) || (!is.null(totalQ) && !is.na(totalQ))) {
     cat("\n-- Quality ", strrep("-", 54), "\n", sep = "")
     if (!is.null(q1) && !is.na(q1)) {
@@ -679,7 +755,7 @@ sumCoefFromReg <- function(reg, sel, labels = NULL) {
     coef = rows$value, stderr = rows$stde, t = rows$t, p = rows$pvalue,
     stringsAsFactors = FALSE
   )
-  rownames(out) <- if (is.null(labels)) rows$name else labels
+  rownames(out) <- make.unique(if (is.null(labels)) rows$name else labels)
   out[, c("coef", "stderr", "t", "p"), drop = FALSE]
 }
 

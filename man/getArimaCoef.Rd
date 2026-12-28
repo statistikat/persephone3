@@ -19,16 +19,15 @@ A data frame with columns:
 \item{pvalue}{Two-sided p-value for estimated coefficients}
 }
 \description{
-This function retrieves all regression and ARIMA coefficients from a fitted
-Persephone model, including outliers, trading day effects, Easter effects,
-and other regressors. It calculates standard errors, t-statistics, and
-p-values for estimated coefficients.
+This helper retrieves regression coefficients from a fitted regARIMA
+model, including outliers, trading day effects and Easter effects.
+For the ARIMA parameters, use \code{summary(x)}.
 }
 \note{
 This is an internal function used by diagnostics and reporting.
 }
 \examples{
-# obj <- perX13(AirPassengers, "rsa3")
+# obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
 # obj$run()
 # getArimaCoef(obj)
 }

@@ -17,7 +17,8 @@ selection. This does not fix free coefficient values; they can be
 re-estimated on the next run. Existing fixed-coefficient constraints remain.
 }
 \details{
-Native X-13 RSA0, RSA1 and RSA2c and TRAMO-SEATS RSA0, RSA1 and RSA2
-fix the airline orders when the model is constructed. Native TRAMO RSA3, RSA4, RSA5 and RSAfull require automatic order selection. The restricted
-X-13 decomposition receives its preprocessing inputs from the caller.
+For automatic templates this copies all six fitted orders into
+the specification. TRAMO drops the default mean when given explicit orders.
+Estimated X-13 templates already retain their orders.
+Restricted X-13 receives preprocessing inputs from the caller.
 }

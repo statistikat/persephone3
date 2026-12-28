@@ -69,7 +69,7 @@ diagnosticsTable(obj, view = TRUE)
 # Hierarchical series
 obj1 <- perX13(AirPassengers, "rsa3")
 obj2 <- perTramo(AirPassengers, "rsafull")
-ht <- perHts(x13_series = obj1, tramo_series = obj2)
+ht <- perHts(x13_series = obj1, tramo_series = obj2, iterate = FALSE)
 ht$run()
 diagnosticsTable(ht)
 

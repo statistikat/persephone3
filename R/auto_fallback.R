@@ -51,7 +51,7 @@ auto_fallback_endpoints <- function(x, adjusted, evaluate, offsets = NULL, count
 
 # The caller screens eligibility and protects outstanding baseline review
 # decisions. Try the bounded, prespecified alternatives in audit order.
-auto_select_fallback <- function(x, baseline, reference_log = FALSE, country = NULL) {
+auto_select_fallback <- function(x, baseline, fixed_log = FALSE, country = NULL) {
   candidates <- list()
   monthly <- stats::frequency(x) == 12L
   td_p <- baseline$diagnostics$engine$td_sa_all$pvalue
@@ -64,8 +64,9 @@ auto_select_fallback <- function(x, baseline, reference_log = FALSE, country = N
   }
   if (monthly) {
     candidates$tramoseats_rsa4 <- list(method = "tramoseats", template = "rsa4", backend = "native")
-    if (reference_log && all(x > 0) && any(baseline$adjusted < 0))
-      candidates$x13_rsa4_log <- list(method = "x13", template = "rsa4", backend = "rjd3")
+    if (fixed_log && all(x > 0) && any(baseline$adjusted < 0))
+      candidates$x13_rsa4_log <- list(method = "x13", template = "rsa4", backend = "native",
+                                      transform = "Log")
   }
 
   attempts <- list()
@@ -84,7 +85,7 @@ auto_select_fallback <- function(x, baseline, reference_log = FALSE, country = N
     evaluate <- function(input) {
       fit <- auto_fit_candidate(input, method = spec$method, template = spec$template,
                                 backend = spec$backend, calendar = spec$calendar %||% "test",
-                                td = td, fixed_log = key == "x13_rsa4_log")
+                                td = td, fixed_log = identical(spec$transform, "Log"))
       if (national) {
         table <- fit$fit$output$external_regression$table
         retained <- which(table$type == "TD")

@@ -73,13 +73,11 @@ x13Single <- R6::R6Class(
 #' `"rsa0"`, `"rsa1"`, `"rsa2c"`, `"rsa3"`, `"rsa4"`, `"rsa5c"`.
 #' Defaults to `"rsa3"`.
 #' @param context a list of external regressors (calendar or other) to be used for estimation,
-#' passed as the `context` argument of [rjd3x13::x13_fast()].
+#' including any variables named by `usrdefvar.name`.
 #' @param td trading day regressors to be used as user-defined regression
-#' variables. Either a national calendar of class `JD3_CALENDAR` created with
-#' [rjd3toolkit::national_calendar()], from which the regressors are computed
-#' with [rjd3toolkit::calendar_td()] (default grouping; for other groupings
-#' pass [td_context()] with `groups`, or the output of
-#' [rjd3toolkit::calendar_td()] directly), the output of [genTd()] (the
+#' variables. Use a calendar from [perCalendar()] or an existing
+#' `JD3_CALENDAR` object to generate the regressors in R. Use [td_context()]
+#' to change the default grouping. Also accepted are the output of [genTd()] (the
 #' centered day regressors `[[3]][, 1:6]` are then used), a precomputed
 #' `mts` object, or a list as returned by [td_context()]. The regressors are
 #' registered in
@@ -96,19 +94,25 @@ x13Single <- R6::R6Class(
 #' list element is used when a regressor has none) and must have the frequency
 #' of `ts` and cover its full span. Keep the column name by subsetting with
 #' `drop = FALSE` or by naming the list element: an unnamed regressor is
-#' called "user1", "user2", ... in the output and in `summary()`. They are registered in `context` and added to the regression model
-#' with [rjd3toolkit::add_usrdefvar()], and their coefficients are shown by
+#' called "user1", "user2", ... in the output and in `summary()`. The regression coefficients are shown by
 #' [summary][summary.persephone()]. Can be combined with `td`, which then
 #' estimates the trading day regressors and these regressors in one model.
-#' @param userdefined a character vector of user-defined variables to be included in the output,
-#' passed as the `userdefined` argument to [rjd3x13::x13_fast()].
-#' @param speclist a list of additional arguments for customizing the model specifications,
-#' passed to the rjd3 specification functions internally. As alternative input to `...`.
+#' @param userdefined Character vector of additional output names. See
+#'   [native_userdefined] for the native backend and `$output$user_defined`.
+#' @param speclist A named list of specification arguments, as an alternative to `...`.
 #' @param spec an existing model specification (`JD3_X13_SPEC`, e.g. the
 #' `params` of a run object or the result of [fixModel()]/[fixOutlier()]): it
 #' replaces the `template` and is still updated by `speclist`/`...`.
-#' @param ... additional arguments for customizing the model specifications,
-#' passed to the rjd3 specification functions internally.
+#' @param ... Additional arguments for customizing the model specifications.
+#' The native backend supports `transform.outliers = TRUE` to fit temporary
+#' additive outliers and level shifts during automatic log selection.
+#' Use `x11.seasonal.comp = FALSE` to omit seasonal filtering,
+#' `x11.exclude.forecast = TRUE` to exclude projections from dispersion
+#' estimation, or `x11.calendar.sigma` to select `"None"`, `"All"` or
+#' `"Signif"` (Cochran's test). Supplying `x11.sigma.vector` selects
+#' `"Select"` and assigns each month or quarter to group 1 or 2.
+#' In log-additive mode, `x11.bias` accepts `"RATIO"`, `"SMOOTH"` and
+#' `"LEGACY"`.
 #'
 #' These arguments allow you to set or update the specifications of the
 #' seasonal adjustment method by modifying one or more parameters.
@@ -135,6 +139,33 @@ x13Single <- R6::R6Class(
 #' - `x11`          → [`rjd3x13::set_x11`] (x13 only)
 #' - `benchmarking` → [`rjd3toolkit::set_benchmarking`]
 #'
+#' Native fits accept \code{addramp.start} and \code{addramp.end} as dates or
+#' YYYY-MM-DD strings. Each ramp rises from -1 at the first period to zero
+#' at the last. Supply \code{addramp.name} to label it and \code{addramp.coef}
+#' to fix its coefficient. Omit the coefficient or use zero to estimate it.
+#' Remove a ramp with \code{remramp.name} or the corresponding
+#' \code{remramp.start} and \code{remramp.end} dates.
+#'
+#' On the native backend, \code{interventions} replaces the list of dated
+#' interventions. Give each entry a \code{name} and a \code{sequences} list
+#' of inclusive \code{start} and \code{end} date pairs. Optional fields are
+#' \code{coef}, \code{regeffect} (default \code{"Undefined"}), \code{delta}
+#' and \code{seasonaldelta} for regular and seasonal decay. The defaults
+#' estimate one coefficient for all pulses in an entry with no decay.
+#' The native engine regenerates the dated columns for each forecast horizon.
+#'
+#' Use \code{benchmarking.enabled = TRUE} to reconcile the adjusted series
+#' to annual sums by the Cholette method. Request \code{benchmarking.original},
+#' \code{benchmarking.target} and \code{benchmarking.result} via
+#' \code{userdefined}. The ordinary adjusted series stays unchanged.
+#' \code{benchmarking.target} selects \code{"CalendarAdjusted"} (default)
+#' or \code{"Original"}. Set \code{benchmarking.forecast = TRUE} to extend
+#' the target by one year of preprocessing forecasts. The autoregressive
+#' coefficient \code{benchmarking.rho} and weight exponent
+#' \code{benchmarking.lambda} default to one. The bias correction
+#' \code{benchmarking.bias} accepts \code{"None"} (default),
+#' \code{"Additive"} or \code{"Multiplicative"}.
+#'
 #' The package offers two convenient shorthands among these arguments:
 #'
 #' - `outliers` takes the outliers as a character vector of type and date,
@@ -160,19 +191,19 @@ x13Single <- R6::R6Class(
 #' @examples
 #' data(AirPassengers, package = "datasets")
 #'
-#' # create an x13Single object with the specifications settings of the rjd3 "rsa3" template
+#' # create an x13Single object with the "rsa3" template
 #' obj <- perX13(AirPassengers, "rsa3")
 #' obj$run()
 #'
 #' # access the ts object stored in the x13Single object
 #' obj$ts
 #'
-#' # inspect the rjd3 output
+#' # inspect the engine output
 #' obj$output
 #'
 #' # set some additional parameters when initializing the object
 #' # by using the persephone3 parameters for setting outliers
-#' obj <- perX13(AirPassengers, "rsa3", backend = "rjd3",
+#' obj <- perX13(AirPassengers, "rsa3",
 #'               transform.fun = "Log", transform.adjust = NA,
 #'               easter.enabled = TRUE,
 #'               outliers = c("AO1953.7", "LS1954.6"),
@@ -188,8 +219,8 @@ x13Single <- R6::R6Class(
 #' obj$run()
 #'
 #' # set some additional parameters when initializing the object
-#' # by using the rjd3 parameters for setting outliers
-#' obj2 <- perX13(AirPassengers, "rsa3", backend = "rjd3",
+#' # by using the specification parameters for setting outliers
+#' obj2 <- perX13(AirPassengers, "rsa3",
 #'                transform.fun = "Log", transform.adjust = NA,
 #'                easter.enabled = TRUE,
 #'                addout.type = c("AO","LS"),
@@ -201,12 +232,10 @@ x13Single <- R6::R6Class(
 #' obj2$output
 #'
 #' # user-defined trading day regressors, see also perTd()
-#' library(rjd3toolkit)
-#' AT <- national_calendar(list(special_day("NEWYEAR"), fixed_day(1, 6),
-#'                              special_day("EASTERMONDAY")))
+#' AT <- perCalendar(list("01-01", "01-06", "EasterMonday"))
 #' obj3 <- perX13(AirPassengers, "rsa3", td = AT)
 #' obj3$run()
-#' obj3$output$diagnostics$td.ftest
+#' obj3$getRegressors()
 #'
 #' # trading days and the leap year regressor of genTd() in one model
 #' tdAT <- genTd(freq = 12, firstYear = 1949, lastYear = 1961, hd = "01-01")
@@ -220,30 +249,17 @@ x13Single <- R6::R6Class(
 #' For more details on x13 specifications and the underlying implementation,
 #' see the rjd3x13 documentation:
 #' \url{https://rjdverse.github.io/rjd3x13/}
-#' @param backend Backend name, or NULL to use option persephone.backend
-#'   (defaulting to native when unset; rjd3 remains fully supported through
-#'   explicit selection, Java optional).
-#'   The native backend qualifies the restricted fixed-coefficient X-13 fit
-#'   through `template = "restricted"` (rkalos gating contract
-#'   `capabilities()$native_x13_fit_restricted`) and the automatic X-13 fit
-#'   through `template = "rsa3"`, `"rsa4"` and `"rsa5c"`, whose module state
-#'   is a pinned decode table of the JDemetra+ specification
-#'   (`capabilities()$native_x13_fit_automatic`) -- never
-#'   `capabilities()$fit`. rsa4 and rsa5c additionally run the automatic
-#'   trading-day detection (CEDM ATD machine, TD2 clustering for rsa4, TD7 for
-#'   rsa5c) and the Easter detection battery at the core's pinned defaults
-#'   (21-I stage-3 admission, 2026-11-28); calendar and user-variable
-#'   detection remain deferred and are never requested. For the native
-#'   automatic routes the horizons default to the
-#'   JDemetra+ template's own: forecast one year (`-1`) and
-#'   backcast zero. Supply whole numbers through speclist or updateParams. Positive
-#'   counts specify observations and negative counts specify years. The forecasts field
-#'   returns dated original, trend, adjusted, seasonal and calendar points.
-#'   All native RSA templates accept complete monthly or quarterly series.
-#'   RSA0, RSA1 and RSA2c estimate airline coefficients and select X-11
-#'   filters, with one year of forecasts. Other native templates fail explicitly with
-#'   the violated scope field(s) named. See the examples in the README for a
-#'   restricted run.
+#' @param backend Either `"native"` (default) or `"rjd3"` (requires Java).
+#'   With `NULL`, the `persephone.backend` option takes precedence.
+#'   The native engine accepts monthly and quarterly data, including
+#'   internal missing observations. Leading and trailing gaps are trimmed
+#'   before the basic span is applied. The estimation span must contain
+#'   any remaining gaps. The original `ts` is preserved.
+#'   Supply whole numbers for `forecast`
+#'   and `backcast`. Positive values specify periods and negative values
+#'   specify years. X-13 defaults to one forecast year and no backcasts.
+#'   Set `basic.preprocessing = FALSE` to apply X-11 directly.
+#'   The additional `"restricted"` template takes fixed effects and filters.
 #' @export
 perX13 <- function(ts,
                    template = c( "rsa3", "rsa0", "rsa1", "rsa2c", "rsa4","rsa5c"),

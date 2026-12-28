@@ -17,12 +17,12 @@ local({
   trial <- cz$fallback$attempts[[country_fit]]
   expect_true(trial$accepted)
   expect_equal(trial$td_retained, 6L)
-  expect_equal(trial$residual_td_p, 0.0712620340, tolerance = 1e-5)
+  expect_equal(trial$residual_td_p, 0.07135566, tolerance = 1e-5)
   expect_identical(trial$endpoints$end, c("2024-Q4", "2025-Q2"))
   expect_equal(trial$endpoints$td_retained, c(6L, 6L))
   expect_identical(trial$endpoints$accepted, c(TRUE, TRUE))
   expect_equal(trial$endpoints$growth_then, c(0.5042291, 0.8502177), tolerance = 1e-5)
-  expect_equal(trial$endpoints$growth_final, c(0.5401887, 0.7437444), tolerance = 1e-5)
+  expect_equal(trial$endpoints$growth_final, c(0.5401788, 0.7437560), tolerance = 1e-5)
   expect_identical(cz$adjusted, releaseSnapshot(cz$fit)$adjusted)
 
   # Withhold the final two years. All six terms survive on every fit, but
@@ -53,13 +53,14 @@ local({
   expect_identical(rejected$adjusted, original$adjusted)
   expect_identical(rejected$diagnostics, original$diagnostics)
 
-  # A retained block and a clean residual calendar test alone cannot qualify.
+  # JD3 rejects the German design at the calendar comparison. Previously
+  # an approximation at the final covariance retained all six contrasts.
   de <- assess(series("german_investment"), country = "DE")
   trial <- de$fallback$attempts[[country_fit]]
   expect_identical(de$status, "review")
-  expect_equal(trial$td_retained, 6L)
-  expect_true(trial$residual_td_p > 0.05)
-  expect_true(any(grepl("Outlier interventions", trial$reasons)))
+  expect_equal(trial$td_retained, 0L)
+  expect_equal(trial$residual_td_p, 0.04927814, tolerance = 1e-5)
+  expect_true(any(grepl("None of the requested trading-day regressors survived", trial$reasons)))
   expect_identical(nrow(trial$endpoints), 0L)
 
   # Without a supported explicit country, the previous quarterly path applies.

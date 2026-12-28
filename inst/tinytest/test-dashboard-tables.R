@@ -1,3 +1,6 @@
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 # Test the dashboard tables (getTradingDaysTable, getOutlierTable,
 # getQualityTable) and the tabbed dashboard_single
 
@@ -48,8 +51,8 @@ expect_equal(
 )
 # the combined calendar tests of JDemetra+ are shown with their p-value
 comb_items <- c(
-  "Combined test on SA", "Combined test on SA (last y.)",
-  "Combined test on irregular", "Combined test on irregular (last y.)"
+  "Combined test on SA", "Combined test on SA (last window)",
+  "Combined test on irregular", "Combined test on irregular (last window)"
 )
 expect_true(all(comb_items %in% q$Item))
 expect_false(any(c("Calendar in SA (all)", "Calendar in Irregular (all)") %in%
