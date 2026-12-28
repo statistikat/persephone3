@@ -1,3 +1,6 @@
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 # Test the derived Sunday effect of sumTdSunday() and its parameterisation
 # detection: with regressors given as contrasts against Sunday (the default
 # of the trading day modules of JDemetra+ and of genTd()) the Sunday effect

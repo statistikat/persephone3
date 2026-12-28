@@ -59,7 +59,7 @@ si_plot_data <- function(x) {
 #' @param plotEngine character. Use `"hc"` for interactive Highcharts plots
 #'   (default for native fits), `"plotly"` for interactive plotly plots
 #'   (default for rjd3 fits) or `"ggplot"` for static ggplot2 plots.
-#' @param main plot title (`""`: no title). Ignored for `"hc"`.
+#' @param main Optional plot title. Use `""` to omit the title.
 #' @param interactive If `plotEngine="ggplot"`, whether to wrap in plotly for
 #'   basic interactivity. Ignored for the other engines.
 #' @param ... other parameters passed to the underlying plot function.
@@ -89,7 +89,11 @@ plotSiRatios <- function(
   stopifnot(inherits(x, "persephone"))
   if (missing(plotEngine) && identical(x$result$backend, "native")) plotEngine <- "hc"
   plotEngine <- match.arg(plotEngine)
-  if (plotEngine == "hc") return(plotSiRatiosHc(x))
+  if (plotEngine == "hc") {
+    hc <- plotSiRatiosHc(x)
+    if (!is.null(main)) hc <- highcharter::hc_title(hc, text = main)
+    return(hc)
+  }
 
   if (plotEngine == "ggplot") {
     plotSiRatiosGgplot(x, main = main, interactive = interactive, ...)

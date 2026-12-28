@@ -27,13 +27,13 @@ perHts(
 }
 \arguments{
 \item{...}{one or more objects which are either of class persephone or
-can be coerced to persephone objects with asPersephone. If more than
+can be converted by \code{\link[=as.persephone]{as.persephone()}}. If more than
 one element is supplied, the underlying time series must have the same
 time instances. All elements supplied in ... must be named.
 
 In addition to the ts/mts/persephone objects,
 \code{...} accepts arguments for customizing the model specifications as alternative input to speclist.
-These are passed to the rjd3 specification functions internally.}
+The selected backend validates and applies these settings.}
 
 \item{list}{a list of persephone objects as alternative input to \code{...}. This
 argument can also handle mts objects.}
@@ -41,25 +41,23 @@ argument can also handle mts objects.}
 \item{method}{specifies the method to be used for the direct adjustment of
 the aggregate series, i.e. "tramoseats" or "x13".}
 
-\item{template}{the name of the predefined specification template, passed
-as the \code{name} argument to \code{\link[rjd3x13:x13_spec]{rjd3x13::x13_spec()}} or \code{\link[rjd3tramoseats:tramoseats_spec]{rjd3tramoseats::tramoseats_spec()}}.
+\item{template}{Predefined model name for new series.
 Must be one of:
 \code{"rsa0"}, \code{"rsa1"}, \code{"rsa2c"}, \code{"rsa3"}, \code{"rsa4"}, \code{"rsa5c"} for x13
 \code{"rsafull"}, \code{"rsa0"}, \code{"rsa1"}, \code{"rsa2"}, \code{"rsa3"}, \code{"rsa4"}, \code{"rsa5"} for tramoseats.
 Defaults to \code{"rsa3"}.}
 
-\item{context}{a list of external regressors (calendar or other) to be used for estimation,
-passed as the \code{context} argument of \code{\link[rjd3x13:x13_fast]{rjd3x13::x13_fast()}} or \code{\link[rjd3tramoseats:tramoseats_fast]{rjd3tramoseats::tramoseats_fast()}}..}
+\item{context}{Regression context for the aggregate and, when \code{iterate}
+is true, new child series. Existing objects retain their own context.
+Use named \code{td} or \code{user} inputs for individual nodes.}
 
-\item{userdefined}{a character vector of user-defined variables to be included in the output,
-passed as the \code{userdefined} argument to \code{\link[rjd3x13:x13_fast]{rjd3x13::x13_fast()}} or
-\code{\link[rjd3tramoseats:tramoseats_fast]{rjd3tramoseats::tramoseats_fast()}}.}
+\item{userdefined}{Character vector of additional output names. See
+\link{native_userdefined} for the native backend and \verb{$output$user_defined}.}
 
-\item{speclist}{a list of additional arguments for customizing the model specifications,
-passed to the rjd3 specification functions internally. As alternative input to \code{...}.}
+\item{speclist}{Model changes supplied as a named list instead of \code{...}.}
 
-\item{spec}{a model specification object of class JD3_X13_SPEC or JD3_TRAMOSEATS_SPEC
-returned by \code{\link[rjd3x13:x13_spec]{rjd3x13::x13_spec()}} or \code{\link[rjd3tramoseats:tramoseats_spec]{rjd3tramoseats::tramoseats_spec()}}.}
+\item{spec}{Saved \verb{$specification} or \verb{$params} to use instead of the
+template for new series. Existing objects retain their initial model.}
 
 \item{weights}{either a vector if the same weight is used for all time
 points or a list of ts objects or a mts object if the weight varies for
@@ -88,8 +86,7 @@ aggregated directly to get another structure.}
 \code{\link[=perX13]{perX13()}}. Either a single regressor set (a calendar, precomputed
 regressors, the output of \code{\link[=genTd]{genTd()}} or a \code{\link[=td_context]{td_context()}} list) that is
 used for all series, or a named list of them with one entry per series.
-Sub-series that are not named in the list are adjusted without
-user-defined trading day regressors.}
+Nodes omitted from the list keep their current trading-day settings.}
 
 \item{user}{further user-defined regressors of the regression model (no
 trading days), see the \code{user} argument of \code{\link[=perX13]{perX13()}}. Either a single
@@ -114,10 +111,10 @@ only the direct adjustment and \code{"indirect"} only the indirect one (the
 seasonal adjustment of the aggregate series themselves is skipped,
 which saves a lot of computing time for many aggregates).}
 
-\item{iterate}{logical, if TRUE apply the given spec/params also to all components recursively
-(only takes effect when a spec/parameter is supplied). Plain ts/mts components inherit
-method and template only if iterate is TRUE; otherwise they are created with the
-method-specific defaults of \code{\link[=perTramo]{perTramo()}} / \code{\link[=perX13]{perX13()}}.}
+\item{iterate}{Apply the aggregate's model settings to new child series
+and additional changes in \code{...} or \code{speclist} to existing children.
+With \code{FALSE}, only aggregates inherit these settings, including those
+named by \code{groups}. New leaves use the defaults of \code{\link[=perTramo]{perTramo()}}.}
 
 \item{backend}{Backend for the aggregate and newly created components. Existing
 component objects retain their recorded backend, independently of iterate.}
@@ -157,7 +154,7 @@ ht <- perHts(a = objX13, b = objX13, method = "x13", template = "rsa0",
             automdl.enabled = FALSE,
             arima.p = 1, arima.d = 2, arima.q = 0,
             arima.bp = 1, arima.bd = 1, arima.bq = 0,
-            iterate = TRUE)
+            iterate = TRUE, adjustment = "direct")
 
 ht$run()
 ht

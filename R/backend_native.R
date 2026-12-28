@@ -264,6 +264,13 @@ backend_native_default_spec <- function(method, template, freq) {
 # and sigma policy. The automatic module state is pinned decode data; anything
 # else keeps the established refusal.
 backend_native_update_spec <- function(spec, spec_list, method) {
+  if (inherits(spec, c("persephone_native_auto_spec", "persephone_native_estimated_spec",
+                       "persephone_native_tramo_spec"))) {
+    update <- native_estimation_update(spec, spec_list)
+    spec <- update$spec
+    spec_list <- update$changes
+    if (!length(spec_list)) return(spec)
+  }
   if (inherits(spec, "persephone_native_tramo_spec")) {
     if (length(setdiff(names(spec_list), c("forecast", "backcast"))))
       backend_native_refusal("specification updates", method, "tramo_seats_fit.templates",
@@ -307,7 +314,8 @@ backend_native_update_spec <- function(spec, spec_list, method) {
 }
 
 # Check the same route and values used by run() before replacing R6 state.
-backend_validate_native_spec <- function(spec, method, ts, allow_unset_filters = FALSE) {
+backend_validate_native_spec <- function(spec, method, ts, allow_unset_filters = FALSE, sampled = FALSE) {
+  if (!sampled && anyNA(ts)) ts <- native_sample(ts, spec)
   if (method == "tramoseats") return(validate_native_tramo_spec(spec, ts))
   if (!inherits(spec, "persephone_native_spec") || !identical(spec$method, method) ||
       !identical(method, "x13") || !is.numeric(spec$frequency) ||
@@ -315,15 +323,23 @@ backend_validate_native_spec <- function(spec, method, ts, allow_unset_filters =
     stop("Native specification class, method or frequency does not match this series.", call. = FALSE)
   if (inherits(spec, "persephone_native_estimated_spec")) {
     if (!spec$template %in% c("rsa0", "rsa1", "rsa2c") || anyDuplicated(names(spec)) ||
-        !setequal(names(spec), c("method", "template", "frequency", "forecast", "backcast")))
+        !setequal(setdiff(names(spec), "control"), c("method", "template", "frequency", "forecast", "backcast")))
       stop("Invalid stock estimated X-13 specification.", call. = FALSE)
-    valid_count <- function(value, allowed) is.numeric(value) && is.null(dim(value)) &&
-      length(value) == 1L && !is.na(value) && value %in% allowed
-    if (!valid_count(spec$forecast, c(-1, spec$frequency)) || !valid_count(spec$backcast, 0))
-      backend_native_refusal("specification updates", method, "estimated_x13_fit.forecast",
-                             "the stock estimated X-13 template fixes one year of forecasts and zero backcasts; ")
+    control <- native_fit_control(spec, ts)
+    counts <- vapply(c("forecast", "backcast"), function(key) {
+      value <- spec[[key]]
+      if (!is.numeric(value) || is.object(value) || !is.null(dim(value)) || length(value) != 1L ||
+          !is.finite(value) || value != trunc(value) || abs(value) > .Machine$integer.max)
+        stop(key, " must be a whole number in the supported index range.", call. = FALSE)
+      if (value < 0) -as.double(value) * spec$frequency else as.double(value)
+    }, numeric(1))
+    if (length(ts) + sum(counts) > .Machine$integer.max)
+      stop("Extended X-13 series exceeds the supported index range.", call. = FALSE)
     backend_native_default_spec(method, spec$template, spec$frequency)
-    if (any(!is.finite(ts)))
+    gaps <- !identical(control[["preprocessing"]], FALSE) &&
+      (isTRUE(control$allow_endpoint_gaps) || all(is.finite(ts[c(1L, length(ts))]))) &&
+      !any(is.infinite(ts))
+    if (!gaps && any(!is.finite(ts)))
       stop("Stock estimated X-13 requires complete finite observations.", call. = FALSE)
     return(invisible(spec))
   }
@@ -336,7 +352,7 @@ backend_validate_native_spec <- function(spec, method, ts, allow_unset_filters =
     stop("Native specification template does not match its route.", call. = FALSE)
   shape <- backend_native_default_spec(method, route, spec$frequency)
   optional <- c("sigma_policy", if (automatic) c("backcast", "forecast") else c("trend_length", "seasonal"))
-  if (anyDuplicated(names(spec)) || length(setdiff(names(spec), names(shape))) ||
+  if (anyDuplicated(names(spec)) || length(setdiff(names(spec), c(names(shape), if (automatic) "control"))) ||
       length(setdiff(setdiff(names(shape), optional), names(spec))))
     stop("Invalid fields in native specification.", call. = FALSE)
   if (automatic) {
@@ -572,6 +588,11 @@ backend_native_auto_request <- function(spec, ts) {
     canonical_args <- c(canonical_args,
                         args[c("calendar", "trading_days", "easter",
                                "user_variables", "td_clustering")])
+  if (!is.null(spec$control)) {
+    args <- native_x13_auto_options(args, spec$control$automodel)
+    args$control <- native_fit_control(spec, ts)
+    canonical_args$control <- spec$control
+  }
   canonical <- native_auto_canonical_text(spec$template, canonical_args)
   list(args = args, fingerprint = native_text_fingerprint(canonical),
        sigma_stated = sigma_stated)
@@ -589,10 +610,6 @@ backend_native_fit <- function(ts, spec, context, userdefined, batch = FALSE) {
     backend_native_refusal("seasonal-adjustment fitting", "x13", "context",
       "use td or user to supply dated regressors to an estimated native template; ")
   }
-  if (!all(userdefined %in% userdefined_default)) {
-    backend_native_refusal("seasonal-adjustment fitting", "x13", "userdefined",
-      "user-defined output variables are an rjd3 descriptor-pool feature; ")
-  }
   if (inherits(spec, c("persephone_native_estimated_spec", "persephone_native_auto_spec"))) {
     minimum <- 3 * stats::frequency(ts)
     if (length(ts) < minimum) {
@@ -601,12 +618,18 @@ backend_native_fit <- function(ts, spec, context, userdefined, batch = FALSE) {
     }
   }
   if (inherits(spec, "persephone_native_estimated_spec")) {
-    backend_validate_native_spec(spec, "x13", ts)
+    backend_validate_native_spec(spec, "x13", ts, sampled = TRUE)
     args <- list(series = ts, template = spec$template)
+    args$control <- native_fit_control(spec, ts)
+    if (spec$forecast != -1L || spec$backcast != 0L) {
+      args$control$forecast <- spec$forecast
+      args$control$backcast <- spec$backcast
+    }
     return(native_submit_fit("x13_estimated", args, rkalos::native_x13_estimated_fit, function(fit) {
       if (!identical(fit$status, "available")) stop("Stock estimated X-13 fit: ", fit$status, call. = FALSE)
       attr(fit, "persephone_request_fingerprint") <- native_text_fingerprint(
-        paste(c("x13", spec$template, stats::start(ts), spec$forecast, spec$backcast), collapse = "/"))
+        paste(c("x13", spec$template, stats::start(ts), spec$forecast, spec$backcast,
+                if (length(spec$control)) native_auto_canonical_text(spec$template, spec$control)), collapse = "/"))
       fit
     }, batch))
   }

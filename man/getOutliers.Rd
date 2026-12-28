@@ -85,9 +85,9 @@ output and is therefore not reflected in \code{crit.value}.
 This is an internal function used by other get* functions and diagnostics.
 }
 \examples{
-# obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
-# obj$run()
-# getOutliers(obj)                  # all outliers
-# subset(getOutliers(obj), autoout) # without the manually specified one
+obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
+obj$run()
+obj$getOutliers()                  # all outliers
+subset(obj$getOutliers(), autoout) # without the manually specified one
 }
 \keyword{internal}

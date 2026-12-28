@@ -128,7 +128,7 @@ persephone <- R6::R6Class(
       if (!is.null(template)) private$template_internal <- template
       if (!is.null(spec)) private$template_internal <- NULL
       private$context_internal <- request$context
-      if (!missing(userdefined)) private$userdefined <- union(userdefined, userdefined_default)
+      if (!missing(userdefined)) private$userdefined <- backend_userdefined(userdefined, self$backend)
       invisible(proposed)
     },
     #' @description visualize the results of an adjustment

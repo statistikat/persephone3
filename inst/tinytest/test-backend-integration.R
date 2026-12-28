@@ -1,3 +1,6 @@
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 # The adapter must preserve current fitted results and object identity semantics.
 original_backend_option <- getOption("persephone.backend")
 options(persephone.backend = "rjd3")

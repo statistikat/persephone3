@@ -23,38 +23,33 @@ perTd(
 )
 }
 \arguments{
-\item{ts}{a time series.}
+\item{ts}{The unadjusted time series. A calendar requires a frequency
+that divides 12.}
 
-\item{calendar}{a national calendar of class \code{JD3_CALENDAR}, created with
-\code{\link[rjd3toolkit:national_calendar]{rjd3toolkit::national_calendar()}}. The trading day regressors are then
-computed from this calendar on \code{ts}. Exactly one of \code{calendar} and \code{td}
-must be provided.}
+\item{calendar}{National calendar from \code{\link[=perCalendar]{perCalendar()}} or an existing
+\code{JD3_CALENDAR} from \code{rjd3toolkit}. Supply either \code{calendar} or \code{td}.}
 
-\item{td}{precomputed trading day regressors as a \code{mts} object, for example
-\code{genTd()[[3]][, 1:6]} (the centered day regressors) or the output of
-\code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}}, or the full output of \code{\link[=genTd]{genTd()}} (its
-centered day regressors \verb{[[3]][, 1:6]} are then used). It must have the
-same frequency as \code{ts} and cover its full span; a single regressor is
-supported, see \code{\link[=td_context]{td_context()}}.}
+\item{td}{Precomputed trading day regressors as a \code{ts} or \code{mts} covering
+the full span of \code{ts}. The output of \code{\link[=genTd]{genTd()}} selects its centered day
+regressors (\verb{[[3]][, 1:6]}).}
 
-\item{method}{the seasonal adjustment method, i.e. "x13" or
-"tramoseats".}
+\item{method}{The seasonal adjustment method, \code{"x13"} or \code{"tramoseats"}.}
 
-\item{template}{the name of the predefined specification template, passed
-as the \code{name} argument to \code{\link[rjd3x13:x13_spec]{rjd3x13::x13_spec()}} or
-\code{\link[rjd3tramoseats:tramoseats_spec]{rjd3tramoseats::tramoseats_spec()}}. Defaults to \code{"rsa3"}.}
+\item{template}{The predefined specification template. Defaults to \code{"rsa3"}.}
 
-\item{groups}{integer vector passed to \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}}, the
-group of each day of the week (Monday to Saturday, then the holiday).
-Only used if \code{calendar} is given.}
+\item{groups}{Seven consecutive group codes starting at zero, ordered
+from Monday through Sunday. Group zero is the reference. For a single
+weekday versus weekend contrast, use \code{c(1, 1, 1, 1, 1, 0, 0)}.}
 
-\item{holiday}{integer passed to \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}}, the day
-considered as holiday. Only used if \code{calendar} is given.}
+\item{holiday}{JDemetra+ treats holidays as Sundays. The default is
+\code{7}. Other values give a warning and use the same Sunday convention.}
 
-\item{contrasts}{logical passed to \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}}. If \code{TRUE}
-(default), one regressor less than the number of groups is used and the
-regressors are centered, as in \code{\link[=genTd]{genTd()}}. Only used if \code{calendar} is
-given. See the remark on the log transformation under \code{\link[=td_context]{td_context()}}.}
+\item{contrasts}{If \code{TRUE}, subtract the reference group count scaled
+by relative group size. The calendar's \code{mean_correction} flag controls
+JDemetra+ long-run holiday centering. If \code{FALSE}, return observed,
+holiday-adjusted counts for every group. These counts can be nearly
+collinear with a regression constant. The arguments \code{groups}, \code{holiday}
+and \code{contrasts} apply only when \code{calendar} is supplied.}
 
 \item{name}{name under which the regressors are registered in the
 modelling context; the individual regressors are addressed as
@@ -63,7 +58,7 @@ modelling context; the individual regressors are addressed as
 \item{td_labels}{optional character vector with one name per trading day
 regressor (e.g. \code{c("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")}) naming the regressors; see \code{\link[=td_context]{td_context()}}. The
 labels are shown in \link[=summary.persephone]{summary} instead of the
-default \verb{group_*} names of \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}}.}
+default \verb{group_*} names.}
 
 \item{test}{significance tests for the trading day regression coefficients
 (\code{td.test}). For x13, one of \code{"Add"}, \code{"Remove"} or \code{"None"}, optionally
@@ -89,63 +84,42 @@ passed to \code{\link[=perX13]{perX13()}} or \code{\link[=perTramo]{perTramo()}}
 An object of class \code{\link{x13Single}} or \code{\link{tramoseatsSingle}}.
 }
 \description{
-Wrapper around \code{\link[=perX13]{perX13()}} and \code{\link[=perTramo]{perTramo()}} that performs a seasonal
-adjustment with user-defined trading day regressors. The regressors are
-either derived from a national calendar using
-\code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}} or provided directly as a \code{mts} object, for
-example from \code{\link[=genTd]{genTd()}}. Internally, the regressors are registered in a
-\code{\link[rjd3toolkit:modelling_context]{rjd3toolkit::modelling_context()}} and the trading days spec block is set
-to \code{option = "UserDefined"}, equivalent to using \code{\link[rjd3toolkit:set_tradingdays]{rjd3toolkit::set_tradingdays()}}
-and passing \code{context} to \code{\link[rjd3x13:x13_fast]{rjd3x13::x13_fast()}} or
-\code{\link[rjd3tramoseats:tramoseats_fast]{rjd3tramoseats::tramoseats_fast()}}.
+Fit \code{\link[=perX13]{perX13()}} or \code{\link[=perTramo]{perTramo()}} with user-defined trading day
+regressors. Generate them in R from \code{\link[=perCalendar]{perCalendar()}} or supply existing
+regressors. With the native backend, a calendar is extended automatically
+to cover the forecast and backcast periods.
 }
 \details{
-The returned object is an ordinary \code{\link{x13Single}} or \code{\link{tramoseatsSingle}}
-object; call \verb{$run()} to perform the seasonal adjustment and access the
-rjd3 output via \verb{$output}. The estimated coefficients of the trading day
-groups are part of \verb{$output$preprocessing$description$variables}, the
-residual trading day F-tests are in
-\verb{$output$diagnostics$td.ftest.sa} and \verb{$output$diagnostics$td.ftest.i}.
+Call \verb{$run()} to perform the seasonal adjustment. The results are in
+\verb{$output}. With the native backend, \verb{$output$external_regression$table}
+contains the estimated coefficients.
 }
 \examples{
-library(rjd3toolkit)
 data(AirPassengers, package = "datasets")
 
 # trading day regressors from an Austrian calendar
-AT <- national_calendar(list(
-  special_day("NEWYEAR"),
-  fixed_day(1, 6),
-  special_day("EASTERMONDAY"),
-  special_day("ASCENSION"),
-  special_day("WHITMONDAY"),
-  special_day("CORPUSCHRISTI"),
-  special_day("MAYDAY"),
-  special_day("ASSUMPTION"),
-  fixed_day(10, 26),
-  special_day("ALLSAINTSDAY"),
-  fixed_day(12, 8),
-  fixed_day(12, 24, weight = 0.5),
-  special_day("CHRISTMAS"),
-  fixed_day(12, 26),
-  fixed_day(12, 31, weight = 0.5)
+AT <- perCalendar(list(
+  "NEWYEAR", "01-06", "EASTERMONDAY", "ASCENSION", "WHITMONDAY",
+  "CORPUSCHRISTI", "MAYDAY", "ASSUMPTION", "10-26", "ALLSAINTSDAY",
+  "12-08", perHoliday("12-24", weight = 0.5), "CHRISTMAS", "12-26",
+  perHoliday("12-31", weight = 0.5)
 ))
-obj <- perTd(AirPassengers, calendar = AT, method = "x13")
+obj <- perTd(AirPassengers, calendar = AT, method = "x13", backend = "native")
 obj$run()
-obj$output$diagnostics$td.ftest
+obj$output$external_regression$table
 
 # trading day regressors from genTd()
 tdAT <- genTd(
-  freq = 12, firstYear = 1949, lastYear = 1961,
+  freq = 12, firstYear = 1949, lastYear = 1962,
   hd = list("01-01", "01-06", "05-01", "easter+1", "easter+39",
             "easter+50", "easter+60", "08-15", "10-26", "11-01",
             "12-08", "12-24", "12-25", "12-26", "12-31"),
   weight = c(rep(1, 11), 0.5, rep(1, 2), 0.5)
 )[[3]][, 1:6]
-obj2 <- perTd(AirPassengers, td = tdAT, method = "tramoseats")
+obj2 <- perTd(AirPassengers, td = tdAT, method = "tramoseats", backend = "native")
 obj2$run()
 
 }
 \seealso{
-\code{\link[=perX13]{perX13()}}, \code{\link[=perTramo]{perTramo()}}, \code{\link[=genTd]{genTd()}},
-\code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}}, \code{\link[rjd3toolkit:set_tradingdays]{rjd3toolkit::set_tradingdays()}}
+\code{\link[=perX13]{perX13()}}, \code{\link[=perTramo]{perTramo()}}, \code{\link[=perCalendar]{perCalendar()}}, \code{\link[=genTd]{genTd()}}, \code{\link[=td_context]{td_context()}}
 }

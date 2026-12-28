@@ -18,38 +18,29 @@ td_context(
 )
 }
 \arguments{
-\item{ts}{the (unadjusted) time series the regressors are built for.}
+\item{ts}{The unadjusted time series. A calendar requires a frequency
+that divides 12.}
 
-\item{calendar}{a national calendar of class \code{JD3_CALENDAR}, created with
-\code{\link[rjd3toolkit:national_calendar]{rjd3toolkit::national_calendar()}}. If given, the regressors are computed
-with \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}} on \code{ts}.}
+\item{calendar}{National calendar from \code{\link[=perCalendar]{perCalendar()}} or an existing
+\code{JD3_CALENDAR} from \code{rjd3toolkit}. Supply either \code{calendar} or \code{td}.}
 
-\item{td}{precomputed trading day regressors as a \code{mts} object, for example
-the third element of \code{\link[=genTd]{genTd()}} (centered regressors, usually columns 1 to
-6) or the output of \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}}. The full output of
-\code{\link[=genTd]{genTd()}} (a list of 3 regressor sets) is also accepted, its centered
-day regressors (\verb{[[3]][, 1:6]}) are then used. Exactly one of \code{calendar}
-and \code{td} must be provided. A single regressor (e.g. the grouping
-\code{c(1, 1, 1, 1, 1, 0, 0)} of \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}} for weekdays
-versus weekend and holidays) is supported; note that trading day
-regressors that are not significant are dropped by the estimation, see
-\code{\link[=perX13]{perX13()}}.}
+\item{td}{Precomputed trading day regressors as a \code{ts} or \code{mts} covering
+the full span of \code{ts}. The output of \code{\link[=genTd]{genTd()}} selects its centered day
+regressors (\verb{[[3]][, 1:6]}).}
 
-\item{groups}{integer vector passed to \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}}, the
-group of each day of the week (Monday to Saturday, then the holiday).
-Only used if \code{calendar} is given.}
+\item{groups}{Seven consecutive group codes starting at zero, ordered
+from Monday through Sunday. Group zero is the reference. For a single
+weekday versus weekend contrast, use \code{c(1, 1, 1, 1, 1, 0, 0)}.}
 
-\item{holiday}{integer passed to \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}}, the day
-considered as holiday. Only used if \code{calendar} is given.}
+\item{holiday}{JDemetra+ treats holidays as Sundays. The default is
+\code{7}. Other values give a warning and use the same Sunday convention.}
 
-\item{contrasts}{logical passed to \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}}. If \code{TRUE}
-(default), one regressor less than the number of groups is used and the
-regressors are centered, as in \code{\link[=genTd]{genTd()}}. Only used if \code{calendar} is
-given. With \code{FALSE} (one regressor per group, \code{group_0} to \code{group_6} in
-the default grouping) the regressors are nearly collinear with the
-regression constant, which may make x13 estimate the model with a log
-transformation whose result is returned on the log scale (the trend and
-seasonally adjusted series then do not overlay the original series).}
+\item{contrasts}{If \code{TRUE}, subtract the reference group count scaled
+by relative group size. The calendar's \code{mean_correction} flag controls
+JDemetra+ long-run holiday centering. If \code{FALSE}, return observed,
+holiday-adjusted counts for every group. These counts can be nearly
+collinear with a regression constant. The arguments \code{groups}, \code{holiday}
+and \code{contrasts} apply only when \code{calendar} is supplied.}
 
 \item{name}{name under which the regressors are registered in the
 modelling context; the individual regressors are then addressed as
@@ -62,7 +53,7 @@ The labels are used for the regressors registered in the modelling
 context and shown in the specification and in
 \link[=summary.persephone]{summary}.
 By default the regressors keep the column names of \code{td} (the day names of
-\code{\link[=genTd]{genTd()}}, the \verb{group_*} names of \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}}).}
+\code{\link[=genTd]{genTd()}} or the \verb{group_*} names of calendar regressors).}
 
 \item{method}{the seasonal adjustment method the specification is built
 for, i.e. "x13" or "tramoseats". Only relevant for the default of \code{test}.}
@@ -78,19 +69,16 @@ rejected with an error.}
 \value{
 A list with three elements:
 \item{td}{the trading day regressors as a \code{mts} object}
-\item{context}{a \code{\link[rjd3toolkit:modelling_context]{rjd3toolkit::modelling_context()}} registering \code{td}
+\item{context}{a modelling context registering \code{td}
 under \code{name}}
 \item{speclist}{a list of spec arguments (\code{td.option}, \code{td.uservariable},
 \code{td.test}) to be passed to \code{\link[=perX13]{perX13()}} or \code{\link[=perTramo]{perTramo()}} via \code{speclist}}
 }
 \description{
-Helper that constructs user-defined trading day regressors and registers
-them in a modelling context for \code{\link[rjd3x13:x13_fast]{rjd3x13::x13_fast()}} or
-\code{\link[rjd3tramoseats:tramoseats_fast]{rjd3tramoseats::tramoseats_fast()}}. It combines the three manual steps
-shown in the rjd3 workflow - building the regressors, wrapping them in a
-\code{\link[rjd3toolkit:modelling_context]{rjd3toolkit::modelling_context()}} and setting the trading days spec block
-with \code{option = "UserDefined"} - into one call.
+Generate user-defined trading day regressors, their modelling context and
+the corresponding specification settings for \code{\link[=perX13]{perX13()}} and \code{\link[=perTramo]{perTramo()}}.
+The calendar calculation runs in R for both backends.
 }
 \seealso{
-\code{\link[=genTd]{genTd()}}, \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}}, \code{\link[=perX13]{perX13()}}
+\code{\link[=perCalendar]{perCalendar()}}, \code{\link[=genTd]{genTd()}}, \code{\link[=perTd]{perTd()}}
 }

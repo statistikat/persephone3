@@ -190,3 +190,38 @@ if (requireNamespace("rjd3x13", quietly = TRUE)) {
     expect_true(max(abs(as.numeric(actual) - as.numeric(fixed$output$finals$tables$d18))) > 0.1)
   }
 }
+
+# Both the observation grid and the reference-style smoothed grid use the
+# normalized native components. Neither requires Java's user-defined slots.
+local({
+  x <- perX13(AirPassengers, "rsa1", backend = "native")
+  x$run()
+  expect_null(x$output$user_defined)
+  built <- plotly::plotly_build(plot(x, plotEngine = "plotly", smooth = FALSE))
+  traces <- vapply(built$x$data, function(trace) if (length(trace$name)) trace$name else "", "")
+  expect_true(all(c("Original", "Seasonally Adjusted", "Trend", "Forecasts") %in% traces))
+  line <- built$x$data[[match("Seasonally Adjusted", traces)]]
+  expect_equal(as.numeric(stats::na.omit(line$y)), as.numeric(x$adjusted))
+  original <- plot(x, forecasts = FALSE)
+  expect_true("#1874CD" %in% original$x$attrs$colors)
+  expect_equal(length(original$x$data[[1L]]), length(AirPassengers))
+  smooth <- plot(x, smooth = TRUE, forecasts = FALSE)
+  observed <- seq(1L, length(smooth$x$data[[1L]]), by = 8L)
+  expect_equal(as.numeric(smooth$x$data[[2L]][observed]), as.numeric(AirPassengers))
+  expect_true(inherits(plotSpectrum(x, plotEngine = "plotly"), "plotly"))
+  expect_true(inherits(plotSiRatios(x, plotEngine = "plotly"), "plotly"))
+  expect_true(inherits(plotSeasIrrCal(x, smooth = TRUE), "dygraphs"))
+  effects <- plotSeasIrrCal(x, forecasts = FALSE, main = "Components", rangeSelector = FALSE)$x$hc_opts
+  expect_identical(effects$title$text, "Components")
+  expect_false(effects$rangeSelector$enabled)
+  expect_false(any(startsWith(vapply(effects$series, "[[", "", "name"), "Forecasts")))
+  expect_identical(plotSiRatios(x, main = "Factors")$x$hc_opts$title$text, "Factors")
+  # A partial forecast must be retained, even if other effects have none.
+  partial <- list(result = list(backend = "native", components = x$result$components[c("s", "i")],
+    forecasts = list(points = x$result$forecasts$points["s"])))
+  expected <- c("Seasonal Component", "Irregular Component", "Forecasts Seasonal Comp.")
+  expect_identical(plotSeasIrrCalDygraph(partial)$x$attrs$labels[-1L], expected)
+  series <- plotSeasIrrCalHc(partial)$x$hc_opts$series
+  expect_identical(vapply(series, "[[", "", "name"), expected)
+  expect_identical(series[[3L]]$linkedTo, "s")
+})

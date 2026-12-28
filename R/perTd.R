@@ -1,25 +1,3 @@
-# Construct grouped national-calendar regressors from the dated weekday counts.
-national_td_matrix <- function(series, calendar, groups, contrasts) {
-  if (length(groups) != 7L || !is.numeric(groups) || anyNA(groups) ||
-      !identical(sort(unique(as.numeric(groups))), as.numeric(seq.int(0, max(groups)))))
-    stop("groups must assign each weekday a consecutive group starting at zero.", call. = FALSE)
-  counts <- genTd(frequency(series), start(series)[1], end(series)[1], hd = calendar)
-  differences <- if (contrasts && isTRUE(calendar$mean_correction)) counts[[3]][, 1:6] else counts[[2]]
-  sunday <- (rowSums(counts[[1]]) - rowSums(differences)) / 7
-  weekdays <- cbind(differences + sunday, sunday)
-  ids <- seq.int(0, max(groups))
-  grouped <- vapply(ids, function(id) rowSums(weekdays[, groups == id, drop = FALSE]),
-                    numeric(nrow(weekdays)))
-  colnames(grouped) <- paste0("group_", ids)
-  if (contrasts) {
-    if (length(ids) < 2L) stop("Trading-day contrasts require at least two groups.", call. = FALSE)
-    sizes <- tabulate(groups + 1L)
-    grouped <- grouped[, -1L, drop = FALSE] - outer(grouped[, 1L], sizes[-1L] / sizes[1L])
-  }
-  window(ts(grouped, start = start(counts[[1]]), frequency = frequency(series)),
-         start = start(series), end = end(series))
-}
-
 # period of a time series as "2000.1-2019.12"
 spanLabel <- function(s) {
   paste0(
@@ -251,40 +229,28 @@ user_context <- function(ts, user, group = "r") {
 
 #' Create trading day regressors and a modelling context
 #'
-#' Helper that constructs user-defined trading day regressors and registers
-#' them in a modelling context for [rjd3x13::x13_fast()] or
-#' [rjd3tramoseats::tramoseats_fast()]. It combines the three manual steps
-#' shown in the rjd3 workflow - building the regressors, wrapping them in a
-#' [rjd3toolkit::modelling_context()] and setting the trading days spec block
-#' with `option = "UserDefined"` - into one call.
+#' Generate user-defined trading day regressors, their modelling context and
+#' the corresponding specification settings for [perX13()] and [perTramo()].
+#' The calendar calculation runs in R for both backends.
 #'
-#' @param ts the (unadjusted) time series the regressors are built for.
-#' @param calendar a national calendar of class `JD3_CALENDAR`, created with
-#'   [rjd3toolkit::national_calendar()]. If given, the regressors are computed
-#'   with [rjd3toolkit::calendar_td()] on `ts`.
-#' @param td precomputed trading day regressors as a `mts` object, for example
-#'   the third element of [genTd()] (centered regressors, usually columns 1 to
-#'   6) or the output of [rjd3toolkit::calendar_td()]. The full output of
-#'   [genTd()] (a list of 3 regressor sets) is also accepted, its centered
-#'   day regressors (`[[3]][, 1:6]`) are then used. Exactly one of `calendar`
-#'   and `td` must be provided. A single regressor (e.g. the grouping
-#'   `c(1, 1, 1, 1, 1, 0, 0)` of [rjd3toolkit::calendar_td()] for weekdays
-#'   versus weekend and holidays) is supported; note that trading day
-#'   regressors that are not significant are dropped by the estimation, see
-#'   [perX13()].
-#' @param groups integer vector passed to [rjd3toolkit::calendar_td()], the
-#'   group of each day of the week (Monday to Saturday, then the holiday).
-#'   Only used if `calendar` is given.
-#' @param holiday integer passed to [rjd3toolkit::calendar_td()], the day
-#'   considered as holiday. Only used if `calendar` is given.
-#' @param contrasts logical passed to [rjd3toolkit::calendar_td()]. If `TRUE`
-#'   (default), one regressor less than the number of groups is used and the
-#'   regressors are centered, as in [genTd()]. Only used if `calendar` is
-#'   given. With `FALSE` (one regressor per group, `group_0` to `group_6` in
-#'   the default grouping) the regressors are nearly collinear with the
-#'   regression constant, which may make x13 estimate the model with a log
-#'   transformation whose result is returned on the log scale (the trend and
-#'   seasonally adjusted series then do not overlay the original series).
+#' @param ts The unadjusted time series. A calendar requires a frequency
+#'   that divides 12.
+#' @param calendar National calendar from [perCalendar()] or an existing
+#'   `JD3_CALENDAR` from `rjd3toolkit`. Supply either `calendar` or `td`.
+#' @param td Precomputed trading day regressors as a `ts` or `mts` covering
+#'   the full span of `ts`. The output of [genTd()] selects its centered day
+#'   regressors (`[[3]][, 1:6]`).
+#' @param groups Seven consecutive group codes starting at zero, ordered
+#'   from Monday through Sunday. Group zero is the reference. For a single
+#'   weekday versus weekend contrast, use `c(1, 1, 1, 1, 1, 0, 0)`.
+#' @param holiday JDemetra+ treats holidays as Sundays. The default is
+#'   `7`. Other values give a warning and use the same Sunday convention.
+#' @param contrasts If `TRUE`, subtract the reference group count scaled
+#'   by relative group size. The calendar's `mean_correction` flag controls
+#'   JDemetra+ long-run holiday centering. If `FALSE`, return observed,
+#'   holiday-adjusted counts for every group. These counts can be nearly
+#'   collinear with a regression constant. The arguments `groups`, `holiday`
+#'   and `contrasts` apply only when `calendar` is supplied.
 #' @param name name under which the regressors are registered in the
 #'   modelling context; the individual regressors are then addressed as
 #'   `name.column`.
@@ -295,7 +261,7 @@ user_context <- function(ts, user, group = "r") {
 #'   context and shown in the specification and in
 #'   [summary][summary.persephone()].
 #'   By default the regressors keep the column names of `td` (the day names of
-#'   [genTd()], the `group_*` names of [rjd3toolkit::calendar_td()]).
+#'   [genTd()] or the `group_*` names of calendar regressors).
 #' @param method the seasonal adjustment method the specification is built
 #'   for, i.e. "x13" or "tramoseats". Only relevant for the default of `test`.
 #' @param test significance tests for the trading day regression coefficients,
@@ -307,12 +273,12 @@ user_context <- function(ts, user, group = "r") {
 #'   rejected with an error.
 #' @return A list with three elements:
 #'   \item{td}{the trading day regressors as a `mts` object}
-#'   \item{context}{a [rjd3toolkit::modelling_context()] registering `td`
+#'   \item{context}{a modelling context registering `td`
 #'     under `name`}
 #'   \item{speclist}{a list of spec arguments (`td.option`, `td.uservariable`,
 #'     `td.test`) to be passed to [perX13()] or [perTramo()] via `speclist`}
 #'
-#' @seealso [genTd()], [rjd3toolkit::calendar_td()], [perX13()]
+#' @seealso [perCalendar()], [genTd()], [perTd()]
 #' @export
 td_context <- function(ts,
                        calendar = NULL,
@@ -333,7 +299,7 @@ td_context <- function(ts,
   }
   if (!is.null(calendar) && !inherits(calendar, "JD3_CALENDARDEFINITION")) {
     stop(
-      "'calendar' must be a JD3 calendar created with rjd3toolkit::national_calendar()",
+      "'calendar' must be a national calendar created with perCalendar()",
       call. = FALSE
     )
   }
@@ -355,15 +321,11 @@ td_context <- function(ts,
   }
 
   if (!is.null(calendar)) {
-    td <- if (inherits(calendar, "JD3_CALENDAR") && identical(as.numeric(holiday), 7)) {
-      national_td_matrix(ts, calendar, groups, contrasts)
-    } else rjd3toolkit::calendar_td(
-      calendar = calendar,
-      s = ts,
-      groups = groups,
-      holiday = holiday,
-      contrasts = contrasts
-    )
+    # The rjd3 API accepts the holiday argument but always uses Sunday.
+    if (!identical(as.numeric(holiday), 7))
+      warning("Calendar holidays are treated as Sundays (holiday = 7).", call. = FALSE)
+    holiday <- 7
+    td <- national_td_matrix(ts, calendar, groups, contrasts)
   } else {
     check_regressor_span(
       ts, td, "'td'",
@@ -477,7 +439,7 @@ resolve_td_input <- function(ts, td, method) {
     return(td_context(ts = ts, td = td, method = method))
   }
   stop(
-    "'td' must be a JD3 calendar (rjd3toolkit::national_calendar()), a ts/mts ",
+    "'td' must be a national calendar (perCalendar()), a ts/mts ",
     "object with trading day regressors, the output of genTd(), or a list as ",
     "returned by td_context().",
     call. = FALSE
@@ -509,41 +471,14 @@ check_td_output <- function(output, requested = TRUE) {
 #' Seasonal adjustment with user-defined trading day regressors
 #'
 #' @description
-#' Wrapper around [perX13()] and [perTramo()] that performs a seasonal
-#' adjustment with user-defined trading day regressors. The regressors are
-#' either derived from a national calendar using
-#' [rjd3toolkit::calendar_td()] or provided directly as a `mts` object, for
-#' example from [genTd()]. Internally, the regressors are registered in a
-#' [rjd3toolkit::modelling_context()] and the trading days spec block is set
-#' to `option = "UserDefined"`, equivalent to using [rjd3toolkit::set_tradingdays()]
-#' and passing `context` to [rjd3x13::x13_fast()] or
-#' [rjd3tramoseats::tramoseats_fast()].
+#' Fit [perX13()] or [perTramo()] with user-defined trading day
+#' regressors. Generate them in R from [perCalendar()] or supply existing
+#' regressors. With the native backend, a calendar is extended automatically
+#' to cover the forecast and backcast periods.
 #'
-#' @param ts a time series.
-#' @param calendar a national calendar of class `JD3_CALENDAR`, created with
-#'   [rjd3toolkit::national_calendar()]. The trading day regressors are then
-#'   computed from this calendar on `ts`. Exactly one of `calendar` and `td`
-#'   must be provided.
-#' @param td precomputed trading day regressors as a `mts` object, for example
-#'   `genTd()[[3]][, 1:6]` (the centered day regressors) or the output of
-#'   [rjd3toolkit::calendar_td()], or the full output of [genTd()] (its
-#'   centered day regressors `[[3]][, 1:6]` are then used). It must have the
-#'   same frequency as `ts` and cover its full span; a single regressor is
-#'   supported, see [td_context()].
-#' @param method the seasonal adjustment method, i.e. "x13" or
-#'   "tramoseats".
-#' @param template the name of the predefined specification template, passed
-#'   as the `name` argument to [rjd3x13::x13_spec()] or
-#'   [rjd3tramoseats::tramoseats_spec()]. Defaults to `"rsa3"`.
-#' @param groups integer vector passed to [rjd3toolkit::calendar_td()], the
-#'   group of each day of the week (Monday to Saturday, then the holiday).
-#'   Only used if `calendar` is given.
-#' @param holiday integer passed to [rjd3toolkit::calendar_td()], the day
-#'   considered as holiday. Only used if `calendar` is given.
-#' @param contrasts logical passed to [rjd3toolkit::calendar_td()]. If `TRUE`
-#'   (default), one regressor less than the number of groups is used and the
-#'   regressors are centered, as in [genTd()]. Only used if `calendar` is
-#'   given. See the remark on the log transformation under [td_context()].
+#' @inheritParams td_context
+#' @param method The seasonal adjustment method, `"x13"` or `"tramoseats"`.
+#' @param template The predefined specification template. Defaults to `"rsa3"`.
 #' @param name name under which the regressors are registered in the
 #'   modelling context; the individual regressors are addressed as
 #'   `name.column`.
@@ -551,7 +486,7 @@ check_td_output <- function(output, requested = TRUE) {
 #'   regressor (e.g. `c("Monday", "Tuesday", "Wednesday", "Thursday",
 #'   "Friday", "Saturday")`) naming the regressors; see [td_context()]. The
 #'   labels are shown in [summary][summary.persephone()] instead of the
-#'   default `group_*` names of [rjd3toolkit::calendar_td()].
+#'   default `group_*` names.
 #' @param test significance tests for the trading day regression coefficients
 #'   (`td.test`). For x13, one of `"Add"`, `"Remove"` or `"None"`, optionally
 #'   combined with `"Joint_F"`; the default is `c("Add", "Joint_F")`. For
@@ -569,54 +504,38 @@ check_td_output <- function(output, requested = TRUE) {
 #'   passed to [perX13()] or [perTramo()].
 #'
 #' @details
-#' The returned object is an ordinary [`x13Single`] or [`tramoseatsSingle`]
-#' object; call `$run()` to perform the seasonal adjustment and access the
-#' rjd3 output via `$output`. The estimated coefficients of the trading day
-#' groups are part of `$output$preprocessing$description$variables`, the
-#' residual trading day F-tests are in
-#' `$output$diagnostics$td.ftest.sa` and `$output$diagnostics$td.ftest.i`.
+#' Call `$run()` to perform the seasonal adjustment. The results are in
+#' `$output`. With the native backend, `$output$external_regression$table`
+#' contains the estimated coefficients.
 #'
 #' @return An object of class [`x13Single`] or [`tramoseatsSingle`].
 #'
 #' @examples
-#' library(rjd3toolkit)
 #' data(AirPassengers, package = "datasets")
 #'
 #' # trading day regressors from an Austrian calendar
-#' AT <- national_calendar(list(
-#'   special_day("NEWYEAR"),
-#'   fixed_day(1, 6),
-#'   special_day("EASTERMONDAY"),
-#'   special_day("ASCENSION"),
-#'   special_day("WHITMONDAY"),
-#'   special_day("CORPUSCHRISTI"),
-#'   special_day("MAYDAY"),
-#'   special_day("ASSUMPTION"),
-#'   fixed_day(10, 26),
-#'   special_day("ALLSAINTSDAY"),
-#'   fixed_day(12, 8),
-#'   fixed_day(12, 24, weight = 0.5),
-#'   special_day("CHRISTMAS"),
-#'   fixed_day(12, 26),
-#'   fixed_day(12, 31, weight = 0.5)
+#' AT <- perCalendar(list(
+#'   "NEWYEAR", "01-06", "EASTERMONDAY", "ASCENSION", "WHITMONDAY",
+#'   "CORPUSCHRISTI", "MAYDAY", "ASSUMPTION", "10-26", "ALLSAINTSDAY",
+#'   "12-08", perHoliday("12-24", weight = 0.5), "CHRISTMAS", "12-26",
+#'   perHoliday("12-31", weight = 0.5)
 #' ))
-#' obj <- perTd(AirPassengers, calendar = AT, method = "x13")
+#' obj <- perTd(AirPassengers, calendar = AT, method = "x13", backend = "native")
 #' obj$run()
-#' obj$output$diagnostics$td.ftest
+#' obj$output$external_regression$table
 #'
 #' # trading day regressors from genTd()
 #' tdAT <- genTd(
-#'   freq = 12, firstYear = 1949, lastYear = 1961,
+#'   freq = 12, firstYear = 1949, lastYear = 1962,
 #'   hd = list("01-01", "01-06", "05-01", "easter+1", "easter+39",
 #'             "easter+50", "easter+60", "08-15", "10-26", "11-01",
 #'             "12-08", "12-24", "12-25", "12-26", "12-31"),
 #'   weight = c(rep(1, 11), 0.5, rep(1, 2), 0.5)
 #' )[[3]][, 1:6]
-#' obj2 <- perTd(AirPassengers, td = tdAT, method = "tramoseats")
+#' obj2 <- perTd(AirPassengers, td = tdAT, method = "tramoseats", backend = "native")
 #' obj2$run()
 #'
-#' @seealso [perX13()], [perTramo()], [genTd()],
-#'   [rjd3toolkit::calendar_td()], [rjd3toolkit::set_tradingdays()]
+#' @seealso [perX13()], [perTramo()], [perCalendar()], [genTd()], [td_context()]
 #' @export
 perTd <- function(ts,
                   calendar = NULL,

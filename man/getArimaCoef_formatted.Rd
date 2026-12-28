@@ -2,7 +2,7 @@
 % Please edit documentation in R/get_functions.R
 \name{getArimaCoef_formatted}
 \alias{getArimaCoef_formatted}
-\title{Get formatted ARIMA coefficient table for printing}
+\title{Print a regARIMA regression coefficient table}
 \usage{
 getArimaCoef_formatted(x)
 }
@@ -13,7 +13,7 @@ getArimaCoef_formatted(x)
 Character vector of formatted coefficient table lines (invisible)
 }
 \description{
-This function provides a human-readable, formatted printout of ARIMA
+This function provides a human-readable, formatted printout of regression
 coefficients using R's standard coefficient matrix formatting. It is
 primarily used for console output and reporting.
 }
@@ -21,7 +21,7 @@ primarily used for console output and reporting.
 This is an internal function for console output.
 }
 \examples{
-# obj <- perX13(AirPassengers, "rsa3")
+# obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
 # obj$run()
 # getArimaCoef_formatted(obj)
 }

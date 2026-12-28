@@ -23,9 +23,10 @@
 #' @param fallback The default, `"validated"`, tries native alternatives for
 #'   eligible native X-13 RSA4 fits using stock calendar testing. The rules
 #'   below depend on the frequency. Use `"none"` for the initial specification
-#'   alone. For monthly series, `"with_reference_log"` also permits a fixed-log
-#'   X-13 fit using the optional rjd3 backend when strictly positive
-#'   observations produce negative adjusted levels.
+#'   alone. For monthly series, `"with_reference_log"` also tries native X-13
+#'   RSA4 with a fixed log transformation when strictly positive observations
+#'   produce negative adjusted levels. This option retains its historical
+#'   name and reference quality checks and runs without Java.
 #' @param country Optional two-letter country code, case-insensitive, for
 #'   the quarterly national trading-day fallback with `calendar = "test"`.
 #'   Bundled calendars cover CZ, DE, HR, IT, MT and RO from 2000 Q1 to
@@ -145,7 +146,7 @@ perAuto <- function(ts, method = "x13", backend = NULL,
       !anyNA(candidate$diagnostics$outliers$recentout) &&
       !any(candidate$diagnostics$outliers$recentout)
     if (eligible) {
-      selection <- auto_select_fallback(ts, candidate, reference_log = fallback == "with_reference_log",
+      selection <- auto_select_fallback(ts, candidate, fixed_log = fallback == "with_reference_log",
                                         country = country)
       result$fallback$attempts <- selection$attempts
       if (!is.null(selection$selected)) {
@@ -155,6 +156,7 @@ perAuto <- function(ts, method = "x13", backend = NULL,
         spec <- selection$attempts[[selection$selected]]
         result$policy[c("method", "template", "backend")] <- spec[c("method", "template", "backend")]
         if (!is.null(spec$calendar)) result$policy$calendar <- spec$calendar
+        if (!is.null(spec$transform)) result$policy$transform <- spec$transform
       } else if (length(selection$attempts)) {
         issues <- c(issues, "No fallback passed the full-sample and endpoint checks.")
       }
@@ -208,7 +210,7 @@ auto_fit_candidate <- function(x, method, template, backend, calendar,
                        td = td, user = user, speclist = changes)
     obj$run()
     fit <- obj
-    quality <- auto_quality(fit, x, calendar)
+    quality <- auto_quality(fit, x, calendar, fixed_log = fixed_log)
     if (fixed_log) {
       if (!isTRUE(quality$diagnostics$engine$log))
         quality$reasons <- c(quality$reasons, "The fitted log transformation could not be verified.")

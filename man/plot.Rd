@@ -133,7 +133,7 @@ plot(htUKgas)
 # Monthly data
 data(AirPassengers, package = "datasets")
 # Generate a persephoneSingle object, in this case an x13Single object
-obj <- perX13(AirPassengers, "rsa1", backend = "rjd3")
+obj <- perX13(AirPassengers, "rsa1")
 # Plot before run of persephoneSingle object
 plot(obj, drawPoints = TRUE)
 obj$run()

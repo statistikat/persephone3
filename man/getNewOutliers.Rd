@@ -42,6 +42,6 @@ This is an internal function used by other get* functions and diagnostics.
 \examples{
 # obj <- perX13(AirPassengers, "rsa3")
 # obj$run()
-# getOutliers(obj)
+# getNewOutliers(obj)
 }
 \keyword{internal}

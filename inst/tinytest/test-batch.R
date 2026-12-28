@@ -1,3 +1,6 @@
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 # Test batch/multipleTimeSeries functionality
 # M7 default-backend cutover (item 27, decision 397cfe8): this file compares
 # rjd3 reference behavior, so the rjd3 backend is pinned at every construction.

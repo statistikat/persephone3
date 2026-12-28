@@ -1,3 +1,6 @@
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 # Test miscellaneous functions
 # M7 default-backend cutover (item 27, decision 397cfe8): this file exercises
 # rjd3 reference output (including the JD3_X13_RSLTS contract), so the rjd3

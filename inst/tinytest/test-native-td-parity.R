@@ -268,15 +268,14 @@ for (obj in list(auto, stock, tramo)) {
     expect_true(is.finite(m[[key]]$statistic) && is.finite(m[[key]]$pvalue))
     expect_true(m[[key]]$status %in% c("Severe", "Bad", "Uncertain", "Good"))
   }
-  # the -last variants stay honestly missing (the primitive publishes the
-  # shared -all/-last value under the -all keys only).
-  expect_identical(m$td_sa_last$availability, "missing")
-  expect_identical(m$td_i_last$availability, "missing")
+  # With flast = 0 the -last variants share the full-sample test.
+  expect_identical(m$td_sa_last, m$td_sa_all)
+  expect_identical(m$td_i_last, m$td_i_all)
   tbl <- obj$diagnosticsTable()
   expect_true(all(tbl[c("fTestSA_td", "combSA_all", "combI_all")] %in%
                     c("Severe", "Bad", "Uncertain", "Good")))
-  expect_identical(tbl$combSA_last, "Undefined")
-  expect_identical(tbl$combI_last, "Undefined")
+  expect_identical(tbl$combSA_last, tbl$combSA_all)
+  expect_identical(tbl$combI_last, tbl$combI_all)
   expect_identical(tbl$fTestSA_td, m$td_sa_f$status)
   qr <- obj$generateQrTable()
   expect_true(qr[["Residual.TD.Effect"]] %in% c("Yes", "No"))
@@ -370,10 +369,8 @@ expect_identical(deg$generateQrTable()[["Residual.TD.Effect"]],
 expect_identical(deg$generateQrTable()[["Residual.TD.Effect"]], "Yes")
 expect_identical(persephone3:::diagnostic_dashboard_values(deg)$p_residual_td,
                  m_deg$td_sa_f$pvalue)
-# the -last variants stay honestly missing (the primitive publishes the
-# shared -all/-last value under the -all keys only).
-expect_identical(m_deg$td_sa_last$availability, "missing")
-expect_identical(m_deg$td_i_last$availability, "missing")
+expect_identical(m_deg$td_sa_last, m_deg$td_sa_all)
+expect_identical(m_deg$td_i_last, m_deg$td_i_all)
 # refusal semantics: a native fit that lacks residuals still refuses.
 fixed <- perX13(AirPassengers, "restricted", backend = "native",
                 speclist = list(seasonal = rep("s3x3", 12L), trend_length = 13L))

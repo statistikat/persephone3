@@ -1,3 +1,6 @@
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 # Test single series (x13Single) functionality
 # M7 default-backend cutover (item 27, decision 397cfe8): rjd3 reference
 # behavior; the rjd3 backend is pinned at every construction.

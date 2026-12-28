@@ -26,16 +26,23 @@ Must be one of:
 Defaults to \code{"rsa3"}.}
 
 \item{context}{a list of external regressors (calendar or other) to be used for estimation,
-passed as the \code{context} argument of \code{\link[rjd3x13:x13_fast]{rjd3x13::x13_fast()}}.}
+including any variables named by \code{usrdefvar.name}.}
 
-\item{userdefined}{a character vector of user-defined variables to be included in the output,
-passed as the \code{userdefined} argument to \code{\link[rjd3x13:x13_fast]{rjd3x13::x13_fast()}}.}
+\item{userdefined}{Character vector of additional output names. See
+\link{native_userdefined} for the native backend and \verb{$output$user_defined}.}
 
-\item{speclist}{a list of additional arguments for customizing the model specifications,
-passed to the rjd3 specification functions internally. As alternative input to \code{...}.}
+\item{speclist}{A named list of specification arguments, as an alternative to \code{...}.}
 
-\item{...}{additional arguments for customizing the model specifications,
-passed to the rjd3 specification functions internally.
+\item{...}{Additional arguments for customizing the model specifications.
+The native backend supports \code{transform.outliers = TRUE} to fit temporary
+additive outliers and level shifts during automatic log selection.
+Use \code{x11.seasonal.comp = FALSE} to omit seasonal filtering,
+\code{x11.exclude.forecast = TRUE} to exclude projections from dispersion
+estimation, or \code{x11.calendar.sigma} to select \code{"None"}, \code{"All"} or
+\code{"Signif"} (Cochran's test). Supplying \code{x11.sigma.vector} selects
+\code{"Select"} and assigns each month or quarter to group 1 or 2.
+In log-additive mode, \code{x11.bias} accepts \code{"RATIO"}, \code{"SMOOTH"} and
+\code{"LEGACY"}.
 
 These arguments allow you to set or update the specifications of the
 seasonal adjustment method by modifying one or more parameters.
@@ -66,6 +73,33 @@ Supported spec-blocks and their corresponding functions:
 \item \code{benchmarking} → \code{\link[rjd3toolkit:set_benchmarking]{rjd3toolkit::set_benchmarking}}
 }
 
+Native fits accept \code{addramp.start} and \code{addramp.end} as dates or
+YYYY-MM-DD strings. Each ramp rises from -1 at the first period to zero
+at the last. Supply \code{addramp.name} to label it and \code{addramp.coef}
+to fix its coefficient. Omit the coefficient or use zero to estimate it.
+Remove a ramp with \code{remramp.name} or the corresponding
+\code{remramp.start} and \code{remramp.end} dates.
+
+On the native backend, \code{interventions} replaces the list of dated
+interventions. Give each entry a \code{name} and a \code{sequences} list
+of inclusive \code{start} and \code{end} date pairs. Optional fields are
+\code{coef}, \code{regeffect} (default \code{"Undefined"}), \code{delta}
+and \code{seasonaldelta} for regular and seasonal decay. The defaults
+estimate one coefficient for all pulses in an entry with no decay.
+The native engine regenerates the dated columns for each forecast horizon.
+
+Use \code{benchmarking.enabled = TRUE} to reconcile the adjusted series
+to annual sums by the Cholette method. Request \code{benchmarking.original},
+\code{benchmarking.target} and \code{benchmarking.result} via
+\code{userdefined}. The ordinary adjusted series stays unchanged.
+\code{benchmarking.target} selects \code{"CalendarAdjusted"} (default)
+or \code{"Original"}. Set \code{benchmarking.forecast = TRUE} to extend
+the target by one year of preprocessing forecasts. The autoregressive
+coefficient \code{benchmarking.rho} and weight exponent
+\code{benchmarking.lambda} default to one. The bias correction
+\code{benchmarking.bias} accepts \code{"None"} (default),
+\code{"Additive"} or \code{"Multiplicative"}.
+
 The package offers two convenient shorthands among these arguments:
 \itemize{
 \item \code{outliers} takes the outliers as a character vector of type and date,
@@ -81,11 +115,9 @@ orders.
 }}
 
 \item{td}{trading day regressors to be used as user-defined regression
-variables. Either a national calendar of class \code{JD3_CALENDAR} created with
-\code{\link[rjd3toolkit:national_calendar]{rjd3toolkit::national_calendar()}}, from which the regressors are computed
-with \code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}} (default grouping; for other groupings
-pass \code{\link[=td_context]{td_context()}} with \code{groups}, or the output of
-\code{\link[rjd3toolkit:calendar_td]{rjd3toolkit::calendar_td()}} directly), the output of \code{\link[=genTd]{genTd()}} (the
+variables. Use a calendar from \code{\link[=perCalendar]{perCalendar()}} or an existing
+\code{JD3_CALENDAR} object to generate the regressors in R. Use \code{\link[=td_context]{td_context()}}
+to change the default grouping. Also accepted are the output of \code{\link[=genTd]{genTd()}} (the
 centered day regressors \verb{[[3]][, 1:6]} are then used), a precomputed
 \code{mts} object, or a list as returned by \code{\link[=td_context]{td_context()}}. The regressors are
 registered in
@@ -102,8 +134,7 @@ objects; the regressors are named by their column names (the name of a
 list element is used when a regressor has none) and must have the frequency
 of \code{ts} and cover its full span. Keep the column name by subsetting with
 \code{drop = FALSE} or by naming the list element: an unnamed regressor is
-called "user1", "user2", ... in the output and in \code{summary()}. They are registered in \code{context} and added to the regression model
-with \code{\link[rjd3toolkit:add_usrdefvar]{rjd3toolkit::add_usrdefvar()}}, and their coefficients are shown by
+called "user1", "user2", ... in the output and in \code{summary()}. The regression coefficients are shown by
 \link[=summary.persephone]{summary}. Can be combined with \code{td}, which then
 estimates the trading day regressors and these regressors in one model.}
 
@@ -111,30 +142,17 @@ estimates the trading day regressors and these regressors in one model.}
 \code{params} of a run object or the result of \code{\link[=fixModel]{fixModel()}}/\code{\link[=fixOutlier]{fixOutlier()}}): it
 replaces the \code{template} and is still updated by \code{speclist}/\code{...}.}
 
-\item{backend}{Backend name, or NULL to use option persephone.backend
-(defaulting to native when unset; rjd3 remains fully supported through
-explicit selection, Java optional).
-The native backend qualifies the restricted fixed-coefficient X-13 fit
-through \code{template = "restricted"} (rkalos gating contract
-\code{capabilities()$native_x13_fit_restricted}) and the automatic X-13 fit
-through \code{template = "rsa3"}, \code{"rsa4"} and \code{"rsa5c"}, whose module state
-is a pinned decode table of the JDemetra+ specification
-(\code{capabilities()$native_x13_fit_automatic}) -- never
-\code{capabilities()$fit}. rsa4 and rsa5c additionally run the automatic
-trading-day detection (CEDM ATD machine, TD2 clustering for rsa4, TD7 for
-rsa5c) and the Easter detection battery at the core's pinned defaults
-(21-I stage-3 admission, 2026-11-28); calendar and user-variable
-detection remain deferred and are never requested. For the native
-automatic routes the horizons default to the
-JDemetra+ template's own: forecast one year (\code{-1}) and
-backcast zero. Supply whole numbers through speclist or updateParams. Positive
-counts specify observations and negative counts specify years. The forecasts field
-returns dated original, trend, adjusted, seasonal and calendar points.
-All native RSA templates accept complete monthly or quarterly series.
-RSA0, RSA1 and RSA2c estimate airline coefficients and select X-11
-filters, with one year of forecasts. Other native templates fail explicitly with
-the violated scope field(s) named. See the examples in the README for a
-restricted run.}
+\item{backend}{Either \code{"native"} (default) or \code{"rjd3"} (requires Java).
+With \code{NULL}, the \code{persephone.backend} option takes precedence.
+The native engine accepts monthly and quarterly data, including
+internal missing observations. Leading and trailing gaps are trimmed
+before the basic span is applied. The estimation span must contain
+any remaining gaps. The original \code{ts} is preserved.
+Supply whole numbers for \code{forecast}
+and \code{backcast}. Positive values specify periods and negative values
+specify years. X-13 defaults to one forecast year and no backcasts.
+Set \code{basic.preprocessing = FALSE} to apply X-11 directly.
+The additional \code{"restricted"} template takes fixed effects and filters.}
 }
 \value{
 An object of class \code{\link{x13Single}} representing an x13 seasonal
@@ -158,19 +176,19 @@ The returned object is an instance of the \code{\link{x13Single}} class, which i
 \examples{
 data(AirPassengers, package = "datasets")
 
-# create an x13Single object with the specifications settings of the rjd3 "rsa3" template
+# create an x13Single object with the "rsa3" template
 obj <- perX13(AirPassengers, "rsa3")
 obj$run()
 
 # access the ts object stored in the x13Single object
 obj$ts
 
-# inspect the rjd3 output
+# inspect the engine output
 obj$output
 
 # set some additional parameters when initializing the object
 # by using the persephone3 parameters for setting outliers
-obj <- perX13(AirPassengers, "rsa3", backend = "rjd3",
+obj <- perX13(AirPassengers, "rsa3",
               transform.fun = "Log", transform.adjust = NA,
               easter.enabled = TRUE,
               outliers = c("AO1953.7", "LS1954.6"),
@@ -186,8 +204,8 @@ obj <- perX13(AirPassengers, "rsa3", arima = "(1 2 0)(1 1 0)")
 obj$run()
 
 # set some additional parameters when initializing the object
-# by using the rjd3 parameters for setting outliers
-obj2 <- perX13(AirPassengers, "rsa3", backend = "rjd3",
+# by using the specification parameters for setting outliers
+obj2 <- perX13(AirPassengers, "rsa3",
                transform.fun = "Log", transform.adjust = NA,
                easter.enabled = TRUE,
                addout.type = c("AO","LS"),
@@ -199,12 +217,10 @@ obj2$run()
 obj2$output
 
 # user-defined trading day regressors, see also perTd()
-library(rjd3toolkit)
-AT <- national_calendar(list(special_day("NEWYEAR"), fixed_day(1, 6),
-                             special_day("EASTERMONDAY")))
+AT <- perCalendar(list("01-01", "01-06", "EasterMonday"))
 obj3 <- perX13(AirPassengers, "rsa3", td = AT)
 obj3$run()
-obj3$output$diagnostics$td.ftest
+obj3$getRegressors()
 
 # trading days and the leap year regressor of genTd() in one model
 tdAT <- genTd(freq = 12, firstYear = 1949, lastYear = 1961, hd = "01-01")

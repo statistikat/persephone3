@@ -35,9 +35,11 @@ dashboard_decision_refits <- function(x) {
   if (x$is_stale) return(list(error = "Run the updated specification before comparing refits."))
 
   args <- backend_native_auto_request(x$params, x$ts)$args
+  if (identical(args$control$preprocessing, FALSE)) return(list())
   if (!is.null(x$context)) {
     if (!inherits(x$context, "persephone_native_regressors"))
       return(list(error = "Controlled refits require a reproducible native regression context."))
+    args$control <- NULL
     args <- c(args, native_external_arguments(x$ts, x$params, x$context, "x13"))
   }
   published <- release_observed(x$result$components$sa, x$ts)
@@ -55,10 +57,17 @@ dashboard_decision_refits <- function(x) {
     return(list(error = "Replaying the saved settings did not reproduce the published adjustment."))
 
   scenarios <- list()
-  if (isTRUE(args$trading_days) || length(args[["td"]])) {
+  # A user override takes precedence over the template. Remove the retained
+  # column or fixed coefficient too, otherwise it gets added back on replay.
+  control <- args$control
+  if (isTRUE(control$trading_days %||% args$trading_days) || isTRUE(control$retain_trading_days) ||
+      length(args[["td"]]) || length(control$fixed_td)) {
     other <- args
     other$trading_days <- FALSE
     other$td <- NULL
+    if (length(control))
+      other$control[c("trading_days", "retain_trading_days", "calendar_test", "stock_day",
+                      "fixed_td", "fixed_lp", "trading_day_columns")] <- NULL
     scenarios[["Exclude trading days"]] <- other
   }
   if (length(args[["td"]]) && isFALSE(x$output$external_td_selection$selected)) {
@@ -66,15 +75,19 @@ dashboard_decision_refits <- function(x) {
     other$td_test <- "None"
     scenarios[["Require supplied trading days"]] <- other
   }
-  if (isTRUE(args$easter) || isTRUE(args$control$easter)) {
+  if (isTRUE(control[["easter"]] %||% args$easter) || isTRUE(control$easter_duration > 0) ||
+      length(control$fixed_easter)) {
     other <- args
     other$easter <- FALSE
-    if (length(other$control)) other$control$easter <- FALSE
+    if (length(control))
+      other$control[c("easter", "easter_duration", "easter_test_duration", "fixed_easter")] <- NULL
     scenarios[["Exclude Easter"]] <- other
   }
-  if (isTRUE(args$outliers$used)) {
+  detect <- if (is.null(control$outlier_types)) isTRUE(args$outliers$used) else length(control$outlier_types) > 0L
+  if (detect) {
     other <- args
     other$outliers$used <- FALSE
+    other$control$outlier_types <- NULL
     scenarios[["Disable outlier detection"]] <- other
   }
   lapply(scenarios, function(request) {
@@ -119,12 +132,13 @@ dashboard_fixed_refits <- function(x, scores) {
     request <- backend_native_auto_request(x$params, x$ts)$args
     # The stock presets fit one working-day contrast (RSA4) or six (RSA5c),
     # and handle leap years by preadjustment on log fits or by a column otherwise.
-    clustering <- request$td_clustering %||% 0L
+    clustering <- request$control$td_clustering %||% request$td_clustering %||% 0L
     if (clustering %in% c(0L, 8L)) {
       other <- calendar
       other$clustering <- clustering
-      other$leap_adjust <- with_td && model$log
-      other$leap_column <- with_td && !model$log
+      leap <- with_td && (request$control$td_leap_year %||% TRUE)
+      other$leap_adjust <- leap && model$log && (request$control$td_auto_adjust %||% TRUE)
+      other$leap_column <- leap && !other$leap_adjust
       other$terms <- c(if (with_td) rep("td", if (clustering == 8L) 6L else 1L),
                        if (other$leap_column) "lp", if (other$easter_duration > 0L) "easter")
       alt <- model

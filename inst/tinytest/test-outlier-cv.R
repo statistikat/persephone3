@@ -15,6 +15,9 @@ expect_equal(persephone3:::calcOutlierCrit(144, "tramoseats"), 3.535, tolerance 
 expect_equal(persephone3:::calcOutlierCrit(50, "tramoseats"), 3.3)
 expect_equal(persephone3:::calcOutlierCrit(450, "tramoseats"), 4.3)
 
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 # explicit critical value is reported unchanged (x13 writes defva only)
 obj_fix <- perX13(AirPassengers, "rsa3", setout.critical.value = 3.4, backend = "rjd3")
 obj_fix$run()

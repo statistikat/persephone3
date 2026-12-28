@@ -19,7 +19,7 @@ plotSiRatios(
 (default for native fits), \code{"plotly"} for interactive plotly plots
 (default for rjd3 fits) or \code{"ggplot"} for static ggplot2 plots.}
 
-\item{main}{plot title (\code{""}: no title). Ignored for \code{"hc"}.}
+\item{main}{Optional plot title. Use \code{""} to omit the title.}
 
 \item{interactive}{If \code{plotEngine="ggplot"}, whether to wrap in plotly for
 basic interactivity. Ignored for the other engines.}

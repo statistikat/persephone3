@@ -117,7 +117,9 @@ for (id in names(cases)) {
   expect_identical(obj$generateQrTable()$Noutliers, length(reference_outliers), info = id)
   for (i in seq_along(reference_outliers)) {
     row <- tokens(reference_outliers[i])
-    expect_identical(outliers$name[i], paste(row[2:3], collapse = " "), info = id)
+    expect_identical(outliers$name[i], persephone3:::outlier_label(row[2L],
+      as.Date(gsub("[()]", "", row[3L])), frequency(series)), info = id)
+    expect_true(is.finite(outliers$stde[i]) && is.finite(outliers$pvalue[i]), info = id)
     expect_identical(outliers$coef.value[i], helper$fixture_hex_doubles(row[4L]), info = id)
   }
   for (line in lines[startsWith(lines, "merged ")]) {
@@ -159,8 +161,13 @@ for (id in names(cases)) {
     }
   }
   if (id == "fit_multi") {
-    expect_error(obj$fixModel(), "automatic_spec_pinned")
-    expect_error(obj$fixOutlier(timespan = 0), "automatic_spec_pinned")
+    refit <- obj$clone(deep = TRUE)
+    refit$fixModel()
+    expect_equal(unname(refit$params$control$orders), unname(obj$result$model$orders))
+    expect_identical(refit$fixOutlier(timespan = 0), refit)
+    expect_identical(refit$params$control$outlier_types, character())
+    refit$run()
+    expect_false(any(refit$getOutliers()$autoout))
     obj$updateParams(speclist = list(forecast = 6L, backcast = 3L))
     expect_true(obj$is_stale)
     obj$run()

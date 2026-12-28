@@ -142,14 +142,15 @@ native_wk_pvalues <- function(x) {
 
 native_quality_metrics <- function(x, metrics) {
   result <- x$result
-  n <- length(x$ts)
-  period <- if (stats::is.ts(x$ts)) stats::frequency(x$ts) else NA_integer_
+  series <- result$components$y %||% x$ts
+  n <- length(series)
+  period <- if (stats::is.ts(series)) stats::frequency(series) else NA_integer_
   model <- result$model
   grades <- c(normality = quality_probability(metrics$normality$pvalue, 0, 0.1),
               independence = quality_probability(metrics$independence$pvalue, 0, 0.1),
               q = metrics$q$status, q2 = metrics$q2$status)
   if (period %in% c(4, 12) && n > 0L) {
-    first <- stats::start(x$ts)[2L]
+    first <- stats::start(series)[2L]
     mode <- result$provenance$mode_effective %||% "unknown"
     grades <- c(grades, quality_coherence(result$components, mode, period, first),
                 quality_peaks(x$output$residuals$tsres, period))

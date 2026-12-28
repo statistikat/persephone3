@@ -550,7 +550,7 @@ local({
   expect_identical(af$native_x13_fit_automatic, TRUE)
   expect_identical(af$frequency, 12L)
   expect_false(af$monthly_only)
-  expect_true(af$complete_finite_input_only)
+  expect_false(af$complete_finite_input_only)
   expect_identical(af$transform$auto_log_test, TRUE)
   expect_null(af$x11$zero_horizon_only)
   expect_true(is.character(af$x11$horizon_envelope) &&
@@ -682,8 +682,8 @@ local({
 # Sigma semantics on the automatic lane: the omitted policy is the effective
 # "legacy" (identical fingerprint and components, distinct provenance);
 # "accurate" is selectable and fingerprint-visible; an invalid stated policy
-# is refused at run() naming the contract field. Module-state fields are
-# refused at construction: the template's decode table is pinned data.
+# is refused at run() naming the contract field. Public JD3 setters update the decoded
+# specification while internal fields remain private.
 local({
   refit <- perX13(series_m, "rsa3", backend = "native")
   refit$run()
@@ -706,14 +706,21 @@ local({
   expect_error(perX13(series_m, "rsa3", speclist = list(sigma_policy = "jdemetra"),
                       backend = "native"), "sigma_policy_default")
   for (change in list(list(transform.fun = "Log"), list(arima.p = 1L),
-                      list(x11.henderson.filter = 13L), list(lower_sigma = 2),
+                      list(x11.henderson.filter = 13L))) {
+    updated <- perX13(series_m, "rsa3", speclist = change, backend = "native")
+    updated$run()
+    expect_identical(updated$result$status$code, "success")
+    expect_false(identical(updated$result$provenance$request_fingerprint,
+                           auto_fit_m4$result$provenance$request_fingerprint))
+  }
+  for (change in list(list(lower_sigma = 2),
                       list(mode = "multiplicative"))) {
     expect_match(tryCatch({perX13(series_m, "rsa3", speclist = change,
                                   backend = "native"); "no error"},
                           error = conditionMessage),
                  "not part of the automatic native specification")
   }
-  # Contexts and user-defined outputs stay refused (rjd3 features).
+  # Malformed contexts and unknown output descriptors are rejected.
   expect_match(tryCatch({perX13(series_m, "rsa3", context = list(a = series_m),
                                 backend = "native")$run(); "no error"},
                         error = conditionMessage),
@@ -724,18 +731,18 @@ local({
                "userdefined")
 })
 
-# Fail-closed matrix (verbatim core statuses through the product path): the
-# automatic lane answers the pinned unsupported: status for an incomplete
-# series, with the request fingerprint and no Java fallback. Requests retain
-# the original observed calendar in their components (horizon extensions live
-# only in the dated forecast tables).
+# JDemetra+ 3.9.0 fits an internal gap jointly with the model.
 local({
-  broken <- series_m
-  broken[5L] <- NA_real_
-  obj <- perX13(broken, "rsa3", backend = "native")
-  err <- tryCatch({obj$run(); "no error"}, error = conditionMessage)
-  expect_match(err, "verbatim core status: unsupported:x13 automatic fit requires a complete finite series")
-  expect_match(err, "No Java fallback")
+  gap <- series_m
+  gap[5L] <- NA_real_
+  obj <- perX13(gap, "rsa3", backend = "native")
+  obj$run()
+  expect_equal(tsp(obj$adjusted), tsp(gap))
+  expect_equal(as.numeric(obj$adjusted[c(1L, 5L, 50L, 144L)]),
+               c(124.516056907633, 125.403208175413, 218.850914466956, 488.93130706253),
+               tolerance = 1e-8)
+  expect_true(is.na(obj$ts[5L]))
+  expect_error(perX13(replace(gap, 5L, Inf), "rsa3", backend = "native")$run(), "finite")
 })
 
 # Pinned native automatic baseline: bit-level values (the native lane is

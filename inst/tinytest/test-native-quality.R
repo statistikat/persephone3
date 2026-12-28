@@ -121,8 +121,10 @@ local({
   controlled$run()
   expect_identical(controlled$output$scope, "external_regarima")
   m <- metrics(controlled)
-  expect_equal(m$residual_qs$pvalue, 0.9376114, tolerance = 1e-5)
-  expect_equal(m$residual_f$pvalue, 0.6216402, tolerance = 1e-5)
+  # JD3 uses full fitted residuals, not the shorter QR residual tail.
+  expect_equal(m$residual_qs$pvalue, 0.9999910613, tolerance = 1e-8)
+  expect_equal(m$residual_f$pvalue, 0.4570101194, tolerance = 1e-8)
+  expect_identical(controlled$output$residuals$tsres, external$output$residuals$tsres)
   expect_identical(m$quality$grades[["combined_sa"]], "Good")
   expect_false("irregular_qs" %in% names(metrics(fits[[1]])$quality$grades))
   expect_identical(metrics(fits[[1]])$quality$grades[["spectral_td"]], "Uncertain")

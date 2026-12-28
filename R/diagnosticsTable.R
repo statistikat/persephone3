@@ -30,9 +30,9 @@
 #'   \item{QS_seas}{Classification of QS test for residual seasonality}
 #'   \item{F_seas}{Classification of F-test for residual seasonality}
 #'   \item{combSA_all}{Combined test for calendar effects in SA (all observations)}
-#'   \item{combSA_last}{Combined test for calendar effects in SA (last year)}
+#'   \item{combSA_last}{Combined test for calendar effects in SA (last window, full span by default)}
 #'   \item{combI_all}{Combined test for calendar effects in irregular (all observations)}
-#'   \item{combI_last}{Combined test for calendar effects in irregular (last year)}
+#'   \item{combI_last}{Combined test for calendar effects in irregular (last window, full span by default)}
 #'   \item{fTestSA_td}{F-test for trading day effects in SA series}
 #'   \item{TD_Ftest}{P-value of regression F-test for trading days. \code{NA}
 #'         if the final model contains no trading-day regressors — e.g.
@@ -204,22 +204,22 @@ diagColumnMeta <- function() {
     combSA_all = list(
       label = "Combined test on SA",
       title = "combined test of the significance of the calendar effects
-      left in the s.a. series, all observations; Good: p < 0.05"
+      left in the s.a. series, all observations. Good when p >= 0.1"
     ),
     combSA_last = list(
-      label = "Combined test on SA (last y.)",
+      label = "Combined test on SA (last window)",
       title = "combined test of the calendar effects left in the s.a.
-      series, last year; Good: p < 0.05"
+      series, last window (full span by default). Good when p >= 0.1"
     ),
     combI_all = list(
       label = "Combined test on irregular",
       title = "combined test of the calendar effects left in the
-      irregular component, all observations; Good: p < 0.05"
+      irregular component, all observations. Good when p >= 0.1"
     ),
     combI_last = list(
-      label = "Combined test on irregular (last y.)",
+      label = "Combined test on irregular (last window)",
       title = "combined test of the calendar effects left in the
-      irregular component, last year; Good: p < 0.05"
+      irregular component, last window (full span by default). Good when p >= 0.1"
     ),
     fTestSA_td = list(
       label = "TD in SA",
@@ -460,7 +460,7 @@ diagnosticsDatatable <- function(df, dark = TRUE, ...) {
 #' # Hierarchical series
 #' obj1 <- perX13(AirPassengers, "rsa3")
 #' obj2 <- perTramo(AirPassengers, "rsafull")
-#' ht <- perHts(x13_series = obj1, tramo_series = obj2)
+#' ht <- perHts(x13_series = obj1, tramo_series = obj2, iterate = FALSE)
 #' ht$run()
 #' diagnosticsTable(ht)
 #'

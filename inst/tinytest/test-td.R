@@ -1,3 +1,6 @@
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 # Test perTd - seasonal adjustment with user-defined trading day regressors
 
 library(rjd3toolkit)

@@ -85,8 +85,11 @@ native_calendar_records <- function(calendar) {
   if (!length(coefficients)) return(NULL)
   labels <- names(coefficients)
   type <- ifelse(startsWith(labels, "td"), "TD", toupper(labels))
-  if (identical(calendar$trading_days, "trading_days"))
+  if (sum(type == "TD") == 6L)
     labels[type == "TD"] <- c("mon", "tue", "wed", "thu", "fri", "sat")
+  groups <- switch(calendar$trading_days %||% "", td3 = c("week", "sat"),
+                   td3c = c("mon-thu", "fri-sat"), td4 = c("mon-thu", "fri", "sat"))
+  if (length(groups) && sum(type == "TD") == length(groups)) labels[type == "TD"] <- groups
   data.frame(name = labels, type = type, value = unname(coefficients),
              subtype = NA_character_, position = NA_integer_)
 }
@@ -103,7 +106,15 @@ native_regression_records <- function(result) {
     v <- result$model$outliers
     if (is.null(v) || !nrow(v)) return(mean)
   } else if (inherits(result, "persephone_native_automatic_fit")) {
-    mean <- native_calendar_records(result$model$calendar)
+    calendar <- result$model$calendar
+    selected <- result$model$selected_calendar
+    if (length(selected$terms) && length(selected$coefficients) == length(selected$terms))
+      calendar <- list(coefficients = stats::setNames(selected$coefficients, selected$terms))
+    mean <- native_calendar_records(calendar)
+    if (isTRUE(result$model$mean) && length(result$model$mean_coefficient)) {
+      mean <- rbind(data.frame(name = "const", type = "MEAN", value = result$model$mean_coefficient,
+                               subtype = NA_character_, position = NA_integer_), mean)
+    }
     v <- result$model$variables
   } else v <- NULL
   if (!is.null(v)) {
@@ -126,21 +137,56 @@ native_regression_records <- function(result) {
   do.call(rbind, rows)
 }
 
-native_outlier_table <- function(x) {
+# The covariance rows follow the design matrix (mean, calendar, outliers).
+# Older saved fits and fixed, caller-supplied variables have no covariance.
+native_regression_summary <- function(x) {
   rows <- native_regression_records(x$result)
+  drift <- x$result$model$fixed_mean
+  if (length(drift))
+    rows <- rbind(data.frame(name = "const", type = "MEAN", value = drift,
+                             subtype = NA_character_, position = NA_integer_), rows)
+  if (!NROW(rows)) return(NULL)
+  dated <- !is.na(rows$position)
+  frq <- stats::frequency(x$ts)
+  rows$date <- as.Date(rep(NA_character_, nrow(rows)))
+  if (any(dated)) {
+    observed <- x$result$components$y %||% x$ts
+    periods <- round(as.numeric(stats::time(observed)[rows$position[dated]]) * frq)
+    rows$date[dated] <- outlier_period_dates(periods, frq)
+    rows$name[dated] <- outlier_label(rows$subtype[dated], rows$date[dated], frq)
+  }
+  rows$stde <- rows$t <- rows$pvalue <- NA_real_
+  terms <- x$result$model$variables %||% x$result$model$outliers
+  rows$fixed <- FALSE
+  if (length(drift)) rows$fixed[1L] <- TRUE
+  calendar_fixed <- x$result$model$calendar$fixed
+  if (length(calendar_fixed)) rows$fixed[rows$type %in% c("TD", "LP", "EASTER")] <- calendar_fixed
+  if (length(terms$fixed)) rows$fixed[dated] <- terms$fixed
+  covariance <- x$output$regression_covariance
+  df <- x$output$likelihood$effective - x$output$likelihood$estimated
+  if (is.matrix(covariance) && identical(dim(covariance), rep(sum(!rows$fixed), 2L)) && length(df) && df > 0) {
+    rows$stde[!rows$fixed] <- sqrt(diag(covariance))
+    rows$t <- rows$value / rows$stde
+    rows$pvalue <- 2 * stats::pt(abs(rows$t), df, lower.tail = FALSE)
+  }
+  rows
+}
+
+native_outlier_table <- function(x) {
+  rows <- native_regression_summary(x)
   if (is.null(rows) || !any(rows$type == "outlier")) return(empty_outlier_table())
   rows <- rows[rows$type == "outlier", , drop = FALSE]
-  dates <- as.Date(rep(NA_character_, nrow(rows)))
-  dated <- !is.na(rows$position)
-  if (any(dated)) {
-    ordinals <- round(stats::time(x$ts)[rows$position[dated]] * stats::frequency(x$ts))
-    dates[dated] <- outlier_period_dates(as.numeric(ordinals), stats::frequency(x$ts))
-  }
-  automatic <- inherits(x$result, c("persephone_native_automatic_fit", "persephone_native_tramo_fit"))
+  estimated <- inherits(x$result, c("persephone_native_automatic_fit", "persephone_native_tramo_fit"))
+  automatic <- x$result$model$variables$autoout %||% x$result$model$outliers$autoout %||% estimated
+  critical <- x$result$specification$control$critical_value %||% 0
+  if (!estimated) critical <- NA_real_
+  else if (critical == 0) critical <- calcOutlierCrit(length(x$result$components$y %||% x$ts), x$method)
+  window <- if (stats::frequency(x$ts) == 4L) 3L else 5L
   structure(data.frame(name = rows$name, type = rows$subtype, coef.value = rows$value,
-    stde = NA_real_, t = NA_real_, pvalue = NA_real_, date = dates,
-    coef.type = if (automatic) "ESTIMATED" else "FIXED", crit.value = NA_real_,
-    autoout = automatic, recentout = rows$position > length(x$ts) - 5L),
+    stde = rows$stde, t = rows$t, pvalue = rows$pvalue, date = rows$date,
+    coef.type = ifelse(estimated & !rows$fixed, "ESTIMATED", "FIXED"), crit.value = critical,
+    autoout = automatic, recentout = outlier_period_index(rows$date, stats::frequency(x$ts)) >
+      round(tail(as.numeric(stats::time(x$ts)), 1L) * stats::frequency(x$ts)) - window, row.names = NULL),
     class = c("persephoneOutliers", "data.frame"))
 }
 
@@ -306,10 +352,10 @@ outlier_estimation_periods <- function(series, spec) {
 #' @keywords internal
 #'
 #' @examples
-#' # obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
-#' # obj$run()
-#' # getOutliers(obj)                  # all outliers
-#' # subset(getOutliers(obj), autoout) # without the manually specified one
+#' obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
+#' obj$run()
+#' obj$getOutliers()                  # all outliers
+#' subset(obj$getOutliers(), autoout) # without the manually specified one
 getOutliers <- function(x) {
   if (is.null(x$output)) stop("No results from run available.\n")
   if (identical(x$result$backend, "native")) return(native_outlier_table(x))
@@ -452,21 +498,29 @@ calcOutlierCrit <- function(n, method = c("x13", "tramoseats")) {
 #' @keywords internal
 #'
 #' @examples
-#' # obj <- perX13(AirPassengers, "rsa3")
-#' # obj$run()
-#' # getRegressors(obj)
+#' obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
+#' obj$run()
+#' obj$getRegressors()
 getRegressors <- function(x) {
   if (is.null(x$output)) stop("No results from run available.\n")
   if (identical(x$result$backend, "native")) {
-    rows <- native_regression_records(x$result)
+    rows <- native_regression_summary(x)
     external <- x$output$external_regression
     if (!NROW(rows) && is.null(external)) return(NULL)
-    out <- if (NROW(rows)) rows[c("name", "type", "value")] else NULL
-    if (NROW(out)) out[c("stde", "t", "pvalue")] <- NA_real_
-    if (!is.null(external)) out <- rbind(out, external$table)
+    out <- if (NROW(rows)) rows[c("name", "type", "value", "stde", "t", "pvalue")] else NULL
+    if (!is.null(external)) {
+      terms <- external$table
+      terms$type[terms$type == "USER"] <- "UNSPECIFIED"
+      terms <- terms[order(terms$type == "TD"), , drop = FALSE]
+      if (!NROW(out)) out <- terms else {
+        const <- out$type == "MEAN"
+        out <- rbind(out[const, , drop = FALSE], terms, out[!const, , drop = FALSE])
+      }
+      rownames(out) <- NULL
+    }
     if (!NROW(out)) return(NULL)
     return(structure(out, class = c("persephoneRegressors", "data.frame"),
-                     ftests = external$joint, unavailable = if (is.null(external)) c("stde", "t", "pvalue")))
+                     ftests = tdJointFTest(x), unavailable = if (all(is.na(out$stde))) c("stde", "t", "pvalue")))
   }
   stopifnot(inherits(x$output, c("JD3_X13_RSLTS", "JD3_TRAMOSEATS_RSLTS")))
   q <- x$output$preprocessing
@@ -526,6 +580,16 @@ fmt.sig <- function(p) {
 #'   regressors or the test cannot be computed.
 #' @keywords internal
 tdJointFTest <- function(x) {
+  if (identical(x$result$backend, "native")) {
+    if (!is.null(x$output$external_regression)) return(x$output$external_regression$joint)
+    test <- sumWaldF(x, "TD")
+    if (is.null(test)) return(NULL)
+    # JD+ publishes the joint test for multi-column TD groups using
+    # regression degrees of freedom. The single-column fallback uses the
+    # likelihood df (including the innovation variance), like the table.
+    if (test$df1 > 1L) test$pvalue <- stats::pf(test$value, test$df1, test$df2 + 1, lower.tail = FALSE)
+    return(data.frame(group = "Trading days", test))
+  }
   pp <- x$output$preprocessing
   variables <- pp$description$variables
   n_est <- vapply(variables, function(v) {
@@ -764,7 +828,7 @@ print.persephoneRegressors <- function(x, p_digits = 3, ...) {
 #' @keywords internal
 #'
 #' @examples
-#' # obj <- perX13(AirPassengers, "rsa3")
+#' # obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
 #' # obj$run()
 #' # getRegressors_formatted(obj)
 getRegressors_formatted <- function(x) {
@@ -813,7 +877,7 @@ getRegressors_formatted <- function(x) {
 #' @keywords internal
 #'
 #' @examples
-#' # obj <- perX13(AirPassengers, "rsa3")
+#' # obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
 #' # obj$run()
 #' # otl <- gettsout(obj)
 #' # otl[[1]]  # time series with outlier values
@@ -888,7 +952,7 @@ spec_outlier_keys <- function(params) {
 #' @examples
 #' # obj <- perX13(AirPassengers, "rsa3")
 #' # obj$run()
-#' # getOutliers(obj)
+#' # getNewOutliers(obj)
 
 getNewOutliers <- function(x) {
   all_outliers <- getOutliers(x)
@@ -913,10 +977,9 @@ getNewOutliers <- function(x) {
 
 #' Extract ARIMA regression coefficients from a Persephone object
 #'
-#' This function retrieves all regression and ARIMA coefficients from a fitted
-#' Persephone model, including outliers, trading day effects, Easter effects,
-#' and other regressors. It calculates standard errors, t-statistics, and
-#' p-values for estimated coefficients.
+#' This helper retrieves regression coefficients from a fitted regARIMA
+#' model, including outliers, trading day effects and Easter effects.
+#' For the ARIMA parameters, use `summary(x)`.
 #'
 #' @param x A Persephone object (e.g., `x13Single` or `tramoseatsSingle`) with
 #'   completed model run
@@ -931,13 +994,23 @@ getNewOutliers <- function(x) {
 #' @keywords internal
 #'
 #' @examples
-#' # obj <- perX13(AirPassengers, "rsa3")
+#' # obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
 #' # obj$run()
 #' # getArimaCoef(obj)
 
 getArimaCoef <- function(x) {
   if (is.null(x$output)) {
     stop("No results from run available.\n")
+  }
+  # This legacy diagnostics helper reports regression terms, including
+  # dated interventions. ARIMA parameters are reported by sumArimaTable().
+  if (identical(x$result$backend, "native")) {
+    rows <- getRegressors(x)
+    if (is.null(rows)) return(NULL)
+    out <- as.data.frame(rows)[c("name", "value", "stde", "t", "pvalue")]
+    # The legacy helper replaces dated names with a list in this case.
+    if (any(rows$type == "outlier")) out$name <- as.list(out$name)
+    return(out)
   }
   stopifnot(inherits(x$output, c("JD3_X13_RSLTS", "JD3_TRAMOSEATS_RSLTS")))
   q <- x$output$preprocessing
@@ -997,9 +1070,9 @@ getArimaCoef <- function(x) {
 }
 
 
-#' Get formatted ARIMA coefficient table for printing
+#' Print a regARIMA regression coefficient table
 #'
-#' This function provides a human-readable, formatted printout of ARIMA
+#' This function provides a human-readable, formatted printout of regression
 #' coefficients using R's standard coefficient matrix formatting. It is
 #' primarily used for console output and reporting.
 #'
@@ -1010,7 +1083,7 @@ getArimaCoef <- function(x) {
 #' @keywords internal
 #'
 #' @examples
-#' # obj <- perX13(AirPassengers, "rsa3")
+#' # obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
 #' # obj$run()
 #' # getArimaCoef_formatted(obj)
 
@@ -1039,31 +1112,18 @@ getArimaCoef_formatted <- function(x) {
 # Note: .regarima_coef_table.default is a legacy function from rdj3toolkit
 # that was replaced by getArimaCoef(). Kept here for reference.
 
-#' Extract outliers and create time series for plotting
+#' Print diagnostics for a fitted model
 #'
-#' This function processes outlier information from a Persephone object and
-#' creates time series objects that can be used for plotting outliers on graphs.
-#' It is primarily used internally by plot functions to display outlier events
-#' (AO, LS, TC) on time series visualizations.
-#'
-#' @param x A Persephone object (e.g., `x13Single` or `tramoseatsSingle`)
-#' @return A list with two elements:
-#'   \item{`[[1]]`}{A `ts` object with columns for each outlier type (otlAO, otlLS, otlTC).
-#'                Values at outlier dates contain the original series values,
-#'                all other dates are NA.}
-#'   \item{`[[2]]`}{A named list of Date objects, one per outlier type (AO, LS, TC),
-#'                containing the dates where outliers occurred. Used for dygraph
-#'                event annotations.}
-#'
-#' @note This is an internal function; use it only if you know what you're doing.
+#' @param x A fitted `x13Single` or `tramoseatsSingle` object.
+#' @param ... Additional names of diagnostic functions to run on `x`.
+#' @param funcs Names of diagnostic functions to run first.
+#' @return A named list of non-NULL results, returned invisibly.
 #' @keywords internal
 #'
 #' @examples
-#' # obj <- perX13(AirPassengers, "rsa3")
+#' # obj <- perX13(AirPassengers, "rsa3", outliers = "AO1960.5")
 #' # obj$run()
-#' # otl <- gettsout(obj)
-#' # otl[[1]]  # time series with outlier values
-#' # otl[[2]]  # dates for event annotations
+#' # getDiagnostics(obj, "getRegressors")
 
 getDiagnostics <- function(x, ..., funcs = c("getOutliers", "getArimaCoef")) {
   # Combine default functions with additional ones

@@ -22,42 +22,29 @@ knitr::opts_chunk$set(
 
 Hierarchical time series are time series that can be divided into sub-series.
 In `persephone3`, such objects are created similar to a nested list. The
-following example creates a series with European aggregates based on export data from different European countries.
+example below uses the unadjusted monthly production indices included in
+`persephone3`. These regional groups illustrate hierarchy construction
+and weighting. They do not reproduce an official European aggregate.
 
-First we load the `Exports` data from `rjd3toolkit`:
 ```{r}
 library(persephone3)
+data(pi_unadj, package = "persephone3")
 
-data(Exports, package = "rjd3toolkit")
+south_eastern_europe <- c("EL", "HR", "BG", "RO")
+northern_europe <- c("DK", "FI", "SE", "EE")
+central_europe <- c("DE", "CZ", "SK", "HU", "AT", "SI",
+                    "LU", "LT", "LV", "PL", "BE")
+southern_europe <- c("IT", "ES", "PT", "MT")
+western_europe <- c("FR", "NL")
+eu_countries <- c(south_eastern_europe, northern_europe, central_europe,
+                  southern_europe, western_europe)
+indices <- pi_unadj[, eu_countries]
+country_series <- setNames(lapply(eu_countries, function(id) {
+  perTramo(indices[, id])
+}), eu_countries)
 ```
 
-For all countries' time series we now want to generate a persephone object with Tramo as method.
-
-```{r}
-# Selected countries available in this dataset (26 series; Belgium is absent)
-eu_countries <- c("France", "Luxembourg", "Netherlands", "Germany", "Italy",
-                  "Ireland", "Denmark", "Greece", "Portugal",
-                  "Spain", "Sweden", "Finland", "Austria", "Malta", "Estonia",
-                  "Latvia", "Lithuania", "Poland", "Czech.Republic", "Slovakia",
-                  "Hungary", "Slovenia", "Cyprus", "Bulgaria", "Romania", "Croatia")
-
-country_series <- lapply(Exports[eu_countries], perTramo)
-```
-
-We generate an additional layer based on a certain regional grouping of the countries.
-
-```{r}
-# Define regional groupings using the actual country names from the dataset
-south_eastern_europe <- c("Greece", "Cyprus", "Bulgaria", "Romania")
-northern_europe <- c("Denmark", "Finland", "Sweden", "Ireland")
-central_europe <- c("Croatia", "Germany", "Czech.Republic", "Slovakia", "Hungary",
-                    "Austria", "Slovenia", "Luxembourg", "Estonia", "Lithuania",
-                    "Latvia", "Poland")
-southern_europe <- c("Italy", "Spain", "Portugal", "Malta")
-western_europe <- c("France", "Netherlands")
-```
-
-The list argument can be used to create a hierarchical persephone object based on a list of persephone objects.
+Construct a hierarchy for each region, then combine the regions.
 
 ```{r}
 hts_see <- perHts(list = country_series[south_eastern_europe])
@@ -80,7 +67,7 @@ hts_sp <- perHts(southern_europe = hts_se,
 ```
 
 Finally we aggregate the selected countries. This illustrative grouping is not
-a complete EU aggregate.
+an official EU aggregate.
 ```{r}
 ht_europe <- perHts(north_part = hts_np,
                  south_part = hts_sp
@@ -106,8 +93,8 @@ The weights parameter will be set as numeric vector with length equal to the num
 Almost the same call, but with weights, one for each component.
 ```{r}
 hts_see <- perHts(list = country_series[south_eastern_europe], weights=c(1,2,3,4))
-hts_ne <- perHts(list = country_series[northern_europe], weights = c(5,6,7,8)) # 4 countries: Denmark, Finland, Sweden, Ireland
-hts_ce <- perHts(list = country_series[central_europe], weights = rep(1,12))
+hts_ne <- perHts(list = country_series[northern_europe], weights = c(5,6,7,8)) # 4 countries: Denmark, Finland, Sweden, Estonia
+hts_ce <- perHts(list = country_series[central_europe], weights = rep(1, length(central_europe)))
 hts_se <- perHts(list = country_series[southern_europe], weights = c(8,9,10,10.5))
 hts_we <- perHts(list = country_series[western_europe], weights = c(11,12)) # 2 countries: France, Netherlands
 ```
@@ -142,10 +129,10 @@ We are starting with weights equal to 1 and then only change the weight of Germa
 
 ```{r}
 # Convert list to mts (multi-time series) object
-weights_eu <- do.call(cbind, Exports[eu_countries]) * 0 + 1
+weights_eu <- indices * 0 + 1
 weights_eu[is.na(weights_eu)] <- 1
 set.seed(123)
-weights_eu[,"Germany"] <- weights_eu[,"Germany"] + rlnorm(nrow(weights_eu))
+weights_eu[, "DE"] <- weights_eu[, "DE"] + rlnorm(nrow(weights_eu))
 ```
 
 

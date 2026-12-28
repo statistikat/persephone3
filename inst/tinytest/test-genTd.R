@@ -161,6 +161,9 @@ td7 <- genTd(freq = 4, hd = list("01-01", "01-06", "05-01", "easter+1", "easter+
              weight = c(rep(1, 11), 0.5, rep(1, 2), 0.5))
 expect_true(length(td7) == 3)
 
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 message("Test genTd - rjd3 calendar holidays")
 
 sd <- rjd3toolkit::special_day

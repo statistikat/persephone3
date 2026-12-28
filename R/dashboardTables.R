@@ -18,10 +18,35 @@ emptyCoefTable <- function() {
 # names used by the exported getters
 coefTable <- function(x, types, also = NULL) {
   if (identical(x$result$backend, "native")) {
+    # Native regression records group the intervention types under
+    # "outlier". Use the dated records, retaining the underlying AO/LS/TC.
+    if (length(types) && all(types %in% c("AO", "LS", "TC", "SO"))) {
+      outliers <- native_outlier_table(x)
+      selected <- outliers$type %in% types
+      if (!any(selected)) return(emptyCoefTable())
+      labels <- vapply(which(selected), function(i)
+        sumOutlierName(x, list(type = outliers$type[i], name = as.character(outliers$date[i]))), character(1))
+      return(data.frame(Variable = labels, Coef = outliers$coef.value[selected],
+        Std.Error = outliers$stde[selected], t.value = outliers$t[selected],
+        P.value = outliers$pvalue[selected], Test = "t"))
+    }
     rows <- getRegressors(x)
-    rows <- rows[rows$type %in% types, , drop = FALSE]
     if (!NROW(rows)) return(emptyCoefTable())
-    return(data.frame(Variable = rows$name, Coef = rows$value, Std.Error = rows$stde,
+    keep <- rows$type %in% types
+    if (!is.null(also))
+      keep <- keep | vapply(seq_len(nrow(rows)), function(i) also(rows[i, , drop = FALSE]), logical(1))
+    rows <- rows[keep, , drop = FALSE]
+    if (!NROW(rows)) return(emptyCoefTable())
+    labels <- rows$name
+    if (all(rows$type == "TD")) {
+      # Keep the caller's custom TD labels. Stock and numbered groups
+      # follow the same display names as the reference summary.
+      if (is.null(x$output$external_regression) || all(grepl("^group_[0-6]$", labels)))
+        labels <- sumTdLabels(x, nrow(rows))
+    } else {
+      labels <- vapply(seq_len(nrow(rows)), function(i) sumVarLabels(x, rows[i, , drop = FALSE]), "")
+    }
+    return(data.frame(Variable = labels, Coef = rows$value, Std.Error = rows$stde,
       t.value = rows$t, P.value = rows$pvalue, Test = "t"))
   }
   tbl <- sumCoefTable(x, types, function(x, v) sumVarLabels(x, v), also = also)
@@ -114,7 +139,7 @@ getTradingDaysTable <- function(x) {
       )
     }
   }
-  f_td <- if (identical(x$result$backend, "native")) x$output$external_regression$joint else sumWaldF(x, "TD")
+  f_td <- if (!is.null(x$output$external_regression)) x$output$external_regression$joint else sumWaldF(x, "TD")
   if (!is.null(f_td)) {
     td <- rbind(
       td,
@@ -227,9 +252,9 @@ getQualityTable <- function(x) {
     F_seas = "F seasonality", TD_Ftest = "TD F-test (p-value)",
     fTestSA_td = "TD in SA",
     combSA_all = "Combined test on SA",
-    combSA_last = "Combined test on SA (last y.)",
+    combSA_last = "Combined test on SA (last window)",
     combI_all = "Combined test on irregular",
-    combI_last = "Combined test on irregular (last y.)",
+    combI_last = "Combined test on irregular (last window)",
     nOutliers = "Outliers"
   )
   classified <- c(
@@ -265,7 +290,8 @@ getQualityTable <- function(x) {
     if (!is.null(pnm)) {
       p <- ud[[pnm]]$pvalue
       if (is.null(p) && identical(x$result$backend, "native")) {
-        field <- switch(it, combSA_all = "td.ftest.sa", combI_all = "td.ftest.i")
+        field <- switch(it, combSA_all = , combSA_last = "td.ftest.sa",
+                        combI_all = , combI_last = "td.ftest.i")
         if (!is.null(field)) p <- diagnostic_probability(x$output$diagnostics[[field]])
       }
       v <- if (is.null(p) || length(p) == 0) NA else p

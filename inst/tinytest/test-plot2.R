@@ -1,3 +1,6 @@
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 # Test plot changes: smoothed lines, optional range selector, plot engines,
 # spectra, residual overview
 # NOTE: plotly widgets keep their traces in x$data only after

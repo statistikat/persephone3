@@ -1,3 +1,6 @@
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 # Test hierarchical time series functionality
 # Pin the reference backend for structural checks. Compare diagnostics on
 # both native and reference adjustments with the JVM's tests of those levels.

@@ -38,7 +38,7 @@ jobs:
       RSPM: ${{ matrix.config.rspm }}
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       PERSEPHONE_REQUIRE_ORACLE: 'true'
-      # Oracle lane pass A (default JVM math-flag domain). On x86-64 the five
+      # Oracle lane pass A (default JVM math-flag domain). On x86-64 the
       # bridge-parity files defer their live-JVM blocks to the required
       # bridge-domain step below (capture domains: R/helpers.R); on aarch64
       # the domains coincide and the guards are inert.
@@ -136,6 +136,9 @@ jobs:
           stopifnot(identical(installed(), sha))
           remotes::install_cran("rcmdcheck")
         shell: Rscript {0}
+
+      - name: Match the JDemetra+ 3.9.0 reference data
+        run: Rscript --vanilla .github/scripts/install-jd-reference.R
 
       - name: Session info
         run: |

@@ -16,6 +16,9 @@ expect_error(persephone3:::parse_arima_orders(c(0, -1, 1, 0, 1, 1)), "six")
 expect_error(persephone3:::parse_arima_orders(c(0, 1.5, 1, 0, 1, 1)), "vector")
 expect_error(persephone3:::parse_arima_orders("(0 1 1)(0 1 x)"), "vector")
 
+if (!all(backend_capabilities("rjd3")$packages_available))
+  exit_file("Reference checks require the optional rjd3 packages.")
+
 # the orders of the specification, derived from the polynomials of the arima
 # block (x13 keeps it under regarima, tramoseats under tramo)
 get_orders <- function(obj) {

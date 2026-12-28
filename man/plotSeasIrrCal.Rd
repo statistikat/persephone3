@@ -19,8 +19,9 @@ plotSeasIrrCal(
 \arguments{
 \item{x}{an object of class \link{persephone}.}
 
-\item{plotEngine}{character. Either \code{"dygraph"} (default, dygraphs) or
-\code{"plotly"} (plotly).}
+\item{plotEngine}{One of \code{"dygraph"}, \code{"plotly"} or \code{"hc"}. Native fits
+default to Highcharts. Specifying smoothing, point markers or an annual
+comparison selects dygraphs by default.}
 
 \item{main}{plot title}
 
@@ -47,13 +48,12 @@ annual comparison is shown.}
 \code{plotEngine="plotly"} to \code{\link[plotly:plot_ly]{plotly::plot_ly()}})}
 }
 \value{
-A dygraph object (if \code{plotEngine="dygraph"}) or a plotly object
-(if \code{plotEngine="plotly"}).
+A dygraph, plotly or highchart object.
 }
 \description{
 Create interactive plots of seasonal, irregular, and calendar effects using
-either dygraphs or plotly. This is a unified interface for
-\link{plotSeasIrrCalDygraph} and \link{plotSeasIrrCalPlotly}.
+dygraphs, plotly or Highcharts. This is a unified interface for
+\link{plotSeasIrrCalDygraph}, \link{plotSeasIrrCalPlotly} and \link{plotSeasIrrCalHc}.
 }
 \examples{
 x <- perX13(AirPassengers)

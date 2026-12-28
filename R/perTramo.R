@@ -73,13 +73,11 @@ tramoseatsSingle <- R6::R6Class(
 #' `"rsafull"`, `"rsa0"`, `"rsa1"`, `"rsa2"`, `"rsa3"`, `"rsa4"`, `"rsa5"`.
 #' Defaults to `"rsa3"`.
 #' @param context a list of external regressors (calendar or other) to be used for estimation,
-#' passed as the `context` argument of [rjd3tramoseats::tramoseats_fast()].
+#' including any variables named by `usrdefvar.name`.
 #' @param td trading day regressors to be used as user-defined regression
-#' variables. Either a national calendar of class `JD3_CALENDAR` created with
-#' [rjd3toolkit::national_calendar()], from which the regressors are computed
-#' with [rjd3toolkit::calendar_td()] (default grouping; for other groupings
-#' pass [td_context()] with `groups`, or the output of
-#' [rjd3toolkit::calendar_td()] directly), the output of [genTd()] (the
+#' variables. Use a calendar from [perCalendar()] or an existing
+#' `JD3_CALENDAR` object to generate the regressors in R. Use [td_context()]
+#' to change the default grouping. Also accepted are the output of [genTd()] (the
 #' centered day regressors `[[3]][, 1:6]` are then used), a precomputed
 #' `mts` object, or a list as returned by [td_context()]. The regressors are
 #' registered in
@@ -96,19 +94,21 @@ tramoseatsSingle <- R6::R6Class(
 #' list element is used when a regressor has none) and must have the frequency
 #' of `ts` and cover its full span. Keep the column name by subsetting with
 #' `drop = FALSE` or by naming the list element: an unnamed regressor is
-#' called "user1", "user2", ... in the output and in `summary()`. They are registered in `context` and added to the regression model
-#' with [rjd3toolkit::add_usrdefvar()], and their coefficients are shown by
+#' called "user1", "user2", ... in the output and in `summary()`. The regression coefficients are shown by
 #' [summary][summary.persephone()]. Can be combined with `td`, which then
 #' estimates the trading day regressors and these regressors in one model.
-#' @param userdefined a character vector of user-defined variables to be included in the output,
-#' passed as the `userdefined` argument to [rjd3tramoseats::tramoseats_fast()].
-#' @param speclist a list of additional arguments for customizing the model specifications,
-#' passed to the rjd3 specification functions internally. As alternative input to `...`.
+#' @param userdefined Character vector of additional output names. See
+#'   [native_userdefined] for the native backend and `$output$user_defined`.
+#' @param speclist A named list of specification arguments, as an alternative to `...`.
 #' @param spec an existing model specification (`JD3_TRAMOSEATS_SPEC`, e.g. the
 #' `params` of a run object or the result of [fixModel()]/[fixOutlier()]): it
 #' replaces the `template` and is still updated by `speclist`/`...`.
-#' @param ... additional arguments for customizing the model specifications,
-#' passed to the rjd3 specification functions internally.
+#' @param ... Additional arguments for customizing the model specifications.
+#'   With the native backend, `seats.algorithm` selects `"Burman"` or
+#'   `"KalmanSmoother"`. For some models with a mean, the Java smoother
+#'   produces unstable early standard errors when backcasts are requested.
+#'   Native smoothing keeps the same observed uncertainty as the fit
+#'   without backcasts.
 #'
 #' These arguments allow you to set or update the specifications of the
 #' seasonal adjustment method by modifying one or more parameters.
@@ -135,6 +135,33 @@ tramoseatsSingle <- R6::R6Class(
 #' - `x11`          → [`rjd3x13::set_x11`] (x13 only)
 #' - `benchmarking` → [`rjd3toolkit::set_benchmarking`]
 #'
+#' Native fits accept \code{addramp.start} and \code{addramp.end} as dates or
+#' YYYY-MM-DD strings. Each ramp rises from -1 at the first period to zero
+#' at the last. Supply \code{addramp.name} to label it and \code{addramp.coef}
+#' to fix its coefficient. Omit the coefficient or use zero to estimate it.
+#' Remove a ramp with \code{remramp.name} or the corresponding
+#' \code{remramp.start} and \code{remramp.end} dates.
+#'
+#' On the native backend, \code{interventions} replaces the list of dated
+#' interventions. Give each entry a \code{name} and a \code{sequences} list
+#' of inclusive \code{start} and \code{end} date pairs. Optional fields are
+#' \code{coef}, \code{regeffect} (default \code{"Undefined"}), \code{delta}
+#' and \code{seasonaldelta} for regular and seasonal decay. The defaults
+#' estimate one coefficient for all pulses in an entry with no decay.
+#' The native engine regenerates the dated columns for each forecast horizon.
+#'
+#' Use \code{benchmarking.enabled = TRUE} to reconcile the adjusted series
+#' to annual sums by the Cholette method. Request \code{benchmarking.original},
+#' \code{benchmarking.target} and \code{benchmarking.result} via
+#' \code{userdefined}. The ordinary adjusted series stays unchanged.
+#' \code{benchmarking.target} selects \code{"CalendarAdjusted"} (default)
+#' or \code{"Original"}. Set \code{benchmarking.forecast = TRUE} to extend
+#' the target by one year of preprocessing forecasts. The autoregressive
+#' coefficient \code{benchmarking.rho} and weight exponent
+#' \code{benchmarking.lambda} default to one. The bias correction
+#' \code{benchmarking.bias} accepts \code{"None"} (default),
+#' \code{"Additive"} or \code{"Multiplicative"}.
+#'
 #' The package offers two convenient shorthands among these arguments:
 #'
 #' - `outliers` takes the outliers as a character vector of type and date,
@@ -160,19 +187,19 @@ tramoseatsSingle <- R6::R6Class(
 #' @examples
 #' data(AirPassengers, package = "datasets")
 #'
-#' # create an tramoseatsSingle object with the specifications settings of the rjd3 "rsa3" template
+#' # create an tramoseatsSingle object with the "rsa3" template
 #' obj <- perTramo(AirPassengers, "rsa3")
 #' obj$run()
 #'
 #' # access the ts object stored in the tramoseatsSingle object
 #' obj$ts
 #'
-#' # inspect the rjd3 output
+#' # inspect the engine output
 #' obj$output
 #'
 #' # set some additional parameters when initializing the object
 #' # by using the persephone3 parameters for setting outliers
-#' obj <- perTramo(AirPassengers, "rsa3", backend = "rjd3",
+#' obj <- perTramo(AirPassengers, "rsa3",
 #'               transform.fun = "Log", transform.adjust = NA,
 #'               easter.enabled = TRUE,
 #'               outliers = c("AO1953.7", "LS1954.6"),
@@ -188,8 +215,8 @@ tramoseatsSingle <- R6::R6Class(
 #' obj$run()
 #'
 #' # set some additional parameters when initializing the object
-#' # by using the rjd3 parameters for setting outliers
-#' obj2 <- perTramo(AirPassengers, "rsa3", backend = "rjd3",
+#' # by using the specification parameters for setting outliers
+#' obj2 <- perTramo(AirPassengers, "rsa3",
 #'                transform.fun = "Log", transform.adjust = NA,
 #'                easter.enabled = TRUE,
 #'                addout.type = c("AO","LS"),
@@ -205,22 +232,17 @@ tramoseatsSingle <- R6::R6Class(
 #' For more details on tramoseats specifications and the underlying implementation,
 #' see the rjd3tramoseats documentation:
 #' \url{https://rjdverse.github.io/rjd3tramoseats/}
-#' @param backend Backend name, or NULL to use option persephone.backend
-#'   (defaulting to native when unset; rjd3 remains fully supported through
-#'   explicit selection, Java optional).
-#'   Native TRAMO-SEATS supports RSA0 through RSA5 and RSAfull on complete finite monthly or quarterly
-#'   series with a decomposable fitted model. RSA3 fits automatic orders with seasonal-controller restarts, fourth-pass mean refits and subsequent identification rounds after a rejected reference comparison. RSAfull also selects stock trading-day, leap-year and Easter regressors. Set forecast and backcast via
-#'   speclist or updateParams. Positive counts specify periods and negative counts
-#'   specify years. By default, SEATS returns two years of forecasts and zero
-#'   backcasts. The calendar forecast and original-series preprocessing forecast
-#'   errors cover the first year. For native fits, an explicit forecast count
-#'   sets the window for these two outputs as well.
-#'   Native fits additionally record, in \code{result$provenance}, the integer
-#'   period counts \code{effective_backcast} and \code{effective_forecast}: the
-#'   horizons the SEATS kernel actually ran (rkalos >= 0.1.0.9040; pure
-#'   pass-through, never recomputed from the request).
-#'   The result includes fitted components, point forecasts and conditional
-#'   SEATS standard errors. All four templates supply preprocessing forecast errors for the original series.
+#' @param backend Either `"native"` (default) or `"rjd3"` (requires Java).
+#'   With `NULL`, the `persephone.backend` option takes precedence.
+#'   The native engine accepts monthly and quarterly data, including
+#'   internal missing observations. Leading and trailing gaps are trimmed
+#'   before the basic span is applied. The estimation span must contain
+#'   any remaining gaps. The original `ts` is preserved.
+#'   Supply whole numbers for `forecast`
+#'   and `backcast`. Positive values specify periods and negative values
+#'   specify years. SEATS defaults to two forecast years and no backcasts.
+#'   The default calendar forecasts and preprocessing forecast errors
+#'   cover one year. An explicit `forecast` also sets their horizon.
 #' @export
 perTramo <- function(ts,
                    template = c("rsa3","rsafull", "rsa0", "rsa1", "rsa2",  "rsa4", "rsa5"),

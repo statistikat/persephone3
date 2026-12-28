@@ -47,6 +47,7 @@ obj$output
   <li><span class="pkg-link" data-pkg="persephone3" data-topic="persephone" data-id="print"><a href='../../persephone3/html/persephone.html#method-persephone-print'><code>persephone$print()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="persephone3" data-topic="persephone" data-id="updateParams"><a href='../../persephone3/html/persephone.html#method-persephone-updateParams'><code>persephone$updateParams()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="persephone3" data-topic="persephoneSingle" data-id="initialize"><a href='../../persephone3/html/persephoneSingle.html#method-persephoneSingle-initialize'><code>persephoneSingle$initialize()</code></a></span></li>
+  <li><span class="pkg-link" data-pkg="persephone3" data-topic="persephoneSingle" data-id="prepareBatchFit"><a href='../../persephone3/html/persephoneSingle.html#method-persephoneSingle-prepareBatchFit'><code>persephoneSingle$prepareBatchFit()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="persephone3" data-topic="persephoneSingle" data-id="run"><a href='../../persephone3/html/persephoneSingle.html#method-persephoneSingle-run'><code>persephoneSingle$run()</code></a></span></li>
   <li><span class="pkg-link" data-pkg="persephone3" data-topic="persephoneSingle" data-id="summary"><a href='../../persephone3/html/persephoneSingle.html#method-persephoneSingle-summary'><code>persephoneSingle$summary()</code></a></span></li>
 </ul>

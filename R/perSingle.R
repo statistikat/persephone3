@@ -19,10 +19,9 @@ persephoneSingle <- R6::R6Class(
     #'   [tramoseats_fast()]
     #' @param context passed as the `context` argument of [x13_fast()] or
     #'   [tramoseats_fast()], a list of external regressors (calendar or other) to be used for estimation
-    #' @param td trading day regressors for the regression model. Either a
-    #'   national calendar of class `JD3_CALENDAR`
-    #'   ([rjd3toolkit::national_calendar()]), from which the regressors are
-    #'   computed with [rjd3toolkit::calendar_td()], a precomputed `mts` object
+    #' @param td trading day regressors for the regression model. Use a
+    #'   calendar from [perCalendar()] or an existing `JD3_CALENDAR` object
+    #'   to generate the regressors in R. Also accepted are a precomputed `mts` object
     #'   (e.g. `genTd()[[3]][, 1:6]`), or a list as returned by
     #'   [td_context()]. The regressors are added to `context` and the trading
     #'   days spec block is set to `"UserDefined"` (see [perTd()]). `td.*`
@@ -36,8 +35,8 @@ persephoneSingle <- R6::R6Class(
     #'   [rjd3toolkit::add_usrdefvar()]) and shown in
     #'   [summary][summary.persephone()]. Together with `td` this estimates the
     #'   trading days and further regressors in one model.
-    #' @param userdefined passed as the `userdefined` argument of [x13_fast()] or
-    #'   [tramoseats_fast()]
+    #' @param userdefined Character vector of additional output names. See
+    #'   [native_userdefined] for the native backend and `$output$user_defined`.
     #' @param speclist a list of additional arguments for customizing the model specifications,
     #' passed to the rjd3 specification functions internally. As alternative input to `...`.
     #' @param spec an existing model specification (class `JD3_X13_SPEC` or
@@ -58,9 +57,10 @@ persephoneSingle <- R6::R6Class(
         td, user, context, changes)
       private$context_internal <- request$context
       private$td_requested_internal <- !is.null(td)
-      private$userdefined <- union(userdefined, userdefined_default)
+      private$userdefined <- backend_userdefined(userdefined, self$backend)
       private$params_internal <- private$updateFun(name = template, freq = frequency(ts),
         init_spec = spec, spec_list = request$changes)
+      if (self$backend == "native") private$template_internal <- private$params_internal$template
       if (length(request$vars))
         private$params_internal <- spec_add_usrdefvars(private$params_internal, request$vars)
     },

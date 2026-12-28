@@ -89,6 +89,9 @@ jobs:
           remotes::install_deps(dependencies = TRUE, upgrade = "never")
         shell: Rscript {0}
 
+      - name: Match the JDemetra+ 3.9.0 reference data
+        run: Rscript --vanilla .github/scripts/install-jd-reference.R
+
       - name: Test coverage
         run: |
           coverage <- covr::package_coverage(quiet = FALSE)
