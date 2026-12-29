@@ -17,6 +17,33 @@ previously different overall grades now agree. Compare unrounded p-values
 separately from the grades. Run [the regression tests](inst/tinytest/test-native-quality.R)
 for threshold boundaries, quarterly data, saved fits and older objects.
 
+## Local hierarchy and reference checks, 2026-12-29
+
+On Apple Silicon with R 4.6.2 and rkalos `de0366f`, the hierarchy branch
+based on `4159cef` passed 8,342 application checks without Java and all
+41 lifecycle steps. The [hierarchy regression tests](inst/tinytest/test-native-hierarchy-forecasts.R)
+cover saved choices, nested weights, missing horizons and chain-linked
+aggregate forecasts with complete and partial reference years.
+The Eurostat comparison matched all 17,736 individual
+grades and 936 overall grades, including the 1,512 SEATS grades.
+
+With Java 21, the full application suite passed 13,791 checks on JDemetra+
+3.9.0 and 13,809 on 3.10.0. Both bridge runs passed 6,739 checks. The
+[version-specific comparisons](IMPLEMENTATION_STATUS.md#current-development-scope)
+distinguish changes in the reference definitions from native regressions.
+
+The local coverage run measured 87.64% of R lines, including all 26
+changed executable lines in the hierarchy fixes. Coverage excluded
+four child processes that did not return measurements. The documentation
+preview built locally. The package check ran examples, all six vignettes
+and both manuals. It reported two notes about clock verification and Java
+startup options, with no errors or warnings. The suites ran separately.
+
+The browser review used saved native X-13 and TRAMO/SEATS fits. The Start
+tab showed two Good series and one Severe series. Selecting the Severe
+series and switching to the selection summary showed one Severe series
+at 100% on both desktop and narrow displays.
+
 ## Local verification before the SEATS changes, 2026-12-27 to 2026-12-28
 
 Persephone3 `efcdd4a` with rkalos `b492b0d` and Kalos `02e9ddf` ran on
@@ -55,7 +82,7 @@ Hosted checks and domain review for this revision remain open.
 | Numerical comparisons | Run the application and reference suites, including the [separate JVM comparison](tools/run-oracle-bridge-pass.R) on x86-64. Compare models, components, forecasts and existing review decisions. Record differences and missing diagnostics. |
 | Quality and review | Compare grades and their contributing diagnostics on representative series. Verify that native grades are for reporting only. Inspect the Start tab, aggregate labels, plots and selected rows without refitting. |
 | Package and platforms | Record package checks, rendered vignettes, examples and PDF manual. Retain Linux and Windows results and the local macOS checks for the same revision. Track warnings, skips and failed or cancelled jobs separately. |
-| Compatibility and coverage | The [package workflow](.github/workflows/check-full.yaml) and [native integration](.github/workflows/native-foundations.yaml) cover the backend branch. Minimum-version and separate upstream-drift checks remain open. [Coverage](.github/workflows/test-coverage.yaml) and [pkgdown](.github/workflows/pkgdown.yaml) target `main` and `master`. Record equivalent evidence before claiming coverage or a site build for this branch. |
+| Compatibility and coverage | Record the [R 4.1.0 native check](.github/workflows/native-foundations.yaml), the [pinned and current CRAN comparisons](.github/workflows/check-full.yaml), the [coverage report](.github/workflows/test-coverage.yaml) and the [site preview](.github/workflows/pkgdown.yaml) for the candidate commit. The backend branch builds a preview only. |
 | Domain review | Obtain and record reviewer, date, revision, cases, findings and disposition for weighting, calendars, uncertainty and quality grades. No sign-off for these changes is recorded here. |
 | Release decision | Review [NEWS](NEWS.md), support requirements and migration notes, then record the version and publication decision separately. |
 
@@ -75,8 +102,8 @@ evidence came from local Apple Silicon runs with R 4.5.2.
   check completed 41 steps. The source archive passed its package check
   with all six vignettes and examples. The suites ran separately.
 - Browser inspection covered the Start tab, a selected aggregate on a
-  narrow display, and plotted outliers. The new native grade display still
-  requires its own inspection.
+  narrow display, and plotted outliers. See the 2026-12-29 inspection above
+  for the native grade display.
 
 ## Historical interim review, 2026-11-15 to 2026-11-17
 

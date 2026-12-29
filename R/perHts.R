@@ -642,15 +642,21 @@ hierarchicalTimeSeries <- R6::R6Class(
     #'   Indirect y/t/sa forecasts aggregate level series. s/i/cal are aggregated
     #'   only for additive decompositions. Cross-component uncertainty remains
     #'   unavailable without covariance; see the contract's availability table.
+    #'   Grouped indirect-only hierarchies return the adjusted forecast series
+    #'   for each aggregate in the same order as `$forecastsIndirect`.
     forecasts = function() {
+      if (!is.null(private$struct) && identical(private$adjustment, "indirect"))
+        return(self$forecastsIndirect)
       private$check_aggregation_inputs()
+      # Classic indirect-only hierarchies have no direct output. The child
+      # forecast contracts determine whether a horizon is available.
+      if (is.null(private$struct) && isTRUE(self$indirect))
+        return(aggregate_component_forecasts(self$components, self$weights))
       if (is.null(private$output_internal)) return(NULL)
       if (is.na(self$indirect)) {
         warning(
           "The decision between direct and indirect adjustment was not recorded yet. \nDirect forecasts are returned."
         )
-      } else if (self$indirect) {
-        return(private$forecasts_indirect_one_step())
       }
       return(self$forecastsDirect)
     },
@@ -659,15 +665,14 @@ hierarchicalTimeSeries <- R6::R6Class(
     #'   adjustment, preserving each hierarchy level's aggregation weights.
     forecastsIndirect = function() {
       if (!is.null(private$struct)) {
-        return(lapply(
+        forecasts <- lapply(
           private$struct$aggregates,
           function(agg) private$indirect_agg(agg, "forecasts")
-        ))
+        )
+        if (all(vapply(forecasts, is.null, logical(1)))) return(NULL)
+        return(forecasts)
       }
       private$check_aggregation_inputs()
-      if (is.null(private$output_internal)) {
-        return(NULL)
-      }
       aggregate_component_forecasts(self$components, self$weights, fully_indirect = TRUE)
     }
   ),
@@ -1044,19 +1049,28 @@ hierarchicalTimeSeries <- R6::R6Class(
         return(private$agg_list[[key]])
       }
       leaves <- private$struct$leaves[[agg]]
-      src <- if (identical(which, "forecasts")) "forecasts" else "adjusted"
+      forecasting <- identical(which, "forecasts")
       sa <- lapply(leaves, function(nm) {
-        out <- self$components[[nm]][[src]]
-        if (inherits(out, "persephone_forecasts")) out <- out$points$sa
+        node <- self$components[[nm]]
+        if (forecasting) {
+          future <- node$forecasts$points$sa
+          if (is.null(future)) return(NULL)
+          # Align weights and chain factors over history and forecasts together.
+          # Re-referencing needs the same observed base as the fitted series.
+          history <- node$adjusted
+          return(ts(c(history, future), start = stats::start(history),
+                    frequency = frequency(history)))
+        }
+        out <- node$adjusted
         if (is.null(out)) {
           stop(
-            "the series '", nm, "' has no ", src,
-            " series; call $run() first",
+            "the series '", nm, "' has no adjusted series; call $run() first",
             call. = FALSE
           )
         }
         out
       })
+      if (any(vapply(sa, is.null, logical(1)))) return(NULL)
       names(sa) <- leaves
       unchained <- Map(
         function(x, nm) cl_unchain(x, private$cl_factors[[nm]]),
@@ -1075,8 +1089,10 @@ hierarchicalTimeSeries <- R6::R6Class(
       }
       out <- cl_rechain(agg_ul, private$cl_factors[[agg]])
       if (!is.null(private$ref_year_cl) && !is.null(private$cl_factors)) {
-        out <- cl_rereference(out, private$ref_year_cl)
+        out <- cl_rereference(out, private$ref_year_cl, private$tsp_internal[2L])
       }
+      if (forecasting)
+        out <- stats::window(out, start = private$tsp_internal[2L] + 1 / frequency(out))
       private$agg_list[[key]] <- out
       out
     },
@@ -1104,14 +1120,6 @@ hierarchicalTimeSeries <- R6::R6Class(
     },
     output_internal = NULL, # output for direct aggregate
     params_internal = NULL, # spec for aggregate series
-
-    forecasts_indirect_one_step = function() {
-      private$check_aggregation_inputs()
-      if (is.null(private$output_internal)) {
-        return(NULL)
-      }
-      aggregate_component_forecasts(self$components, self$weights)
-    },
 
     adjusted_indirect_one_step = function() {
       if (!all(vapply(self$components, function(x) !is.null(x$adjusted), logical(1)))) {

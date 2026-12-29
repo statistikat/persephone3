@@ -3,7 +3,8 @@
 #' Convert a saved Persephone series, batch or hierarchy without loading
 #' Java. The source object and its results stay unchanged. The new object
 #' uses the saved input series and specification. With `run = TRUE`, the
-#' native engine estimates the models again.
+#' native engine estimates the models again. Classic hierarchies retain
+#' the direct or indirect choice recorded at each level.
 #'
 #' @param x A Persephone object, its single-series `$specification` snapshot,
 #'   or a JDemetra+ 3 X-13 or TRAMO-SEATS specification.
@@ -99,6 +100,10 @@ native_rebuild_node <- function(x) {
                 adjustment = adjustment, iterate = FALSE, backend = "native")
   if (!isTRUE(all.equal(out$ts, state$ts_internal)))
     stop("The saved aggregate no longer matches its input series and weights.", call. = FALSE)
+  # In "both" mode the choice is independent of the fitting mode. Older
+  # objects without a recorded choice keep the constructor's default.
+  if (identical(adjustment, "both") && !is.null(x$indirect))
+    out$indirect <- x$indirect
   out
 }
 

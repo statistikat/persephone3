@@ -117,7 +117,7 @@ local({
     if (!requireNamespace(paste0("rjd3", method), quietly = TRUE)) next
     constructor <- if (method == "x13") perX13 else perTramo
     for (x in list(UKgas, persephone3::pi_unadj[, "BE"])) {
-      keys <- c("period", "span.start", "likelihood.aic", "arima.p", "regression.nout",
+      keys <- c("period", "span.start", "log", "likelihood.aic", "arima.p", "regression.nout",
                 "ylin", "l", "det", "ycal", "seasonal", "regression.ml.parameters",
                 "y_f(3)", "cal_f(4)", "y_ef(4)",
                 if (method == "x13") c("decomposition.d8", "decomposition.x11-all", "finals.d11")
@@ -130,6 +130,17 @@ local({
       actual <- extract("native")
       expected <- extract("rjd3")
       expect_identical(names(actual), names(expected))
+      if (utils::packageVersion("rjd3toolkit") == "3.10.0") {
+        # 3.10.0 leaves the integrated mean in ylin and includes it in
+        # det. The 3.9 contract removes the mean from both. Recover each
+        # from the complementary JD+ series on these complete samples.
+        expect_null(expected[["l"]])
+        remove <- function(effect) if (expected$log) expected$y / effect else expected$y - effect
+        linear <- remove(expected$det)
+        expected$det <- remove(expected$ylin)
+        expected$ylin <- linear
+        expected$l <- if (expected$log) log(linear) else linear
+      }
       for (key in names(expected)) {
         expect_equal(actual[[key]], expected[[key]], tolerance = 1e-6,
                      info = paste(method, frequency(x), key))

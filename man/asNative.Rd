@@ -26,7 +26,8 @@ A new native Persephone object of the corresponding type.
 Convert a saved Persephone series, batch or hierarchy without loading
 Java. The source object and its results stay unchanged. The new object
 uses the saved input series and specification. With \code{run = TRUE}, the
-native engine estimates the models again.
+native engine estimates the models again. Classic hierarchies retain
+the direct or indirect choice recorded at each level.
 }
 \details{
 The conversion checks the saved settings against the JDemetra+ templates.

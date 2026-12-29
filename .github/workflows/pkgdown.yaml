@@ -1,10 +1,11 @@
 on:
   push:
     branches:
+      - rkalos_backend
       - main
       - master
   pull_request:
-    branches: [main, master]
+    branches: [main, master, rkalos_backend]
 
 name: pkgdown
 
@@ -85,18 +86,19 @@ jobs:
         run: R CMD INSTALL .
 
       - name: Build documentation preview
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/rkalos_backend'
         run: Rscript -e 'pkgdown::build_site(new_process = FALSE)'
 
       - name: Upload documentation preview
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/rkalos_backend'
         uses: actions/upload-artifact@v4
         with:
           name: pkgdown-preview
           path: docs
+          if-no-files-found: error
 
       - name: Deploy package
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
         run: |
           git config --local user.email "actions@github.com"
           git config --local user.name "GitHub Actions"

@@ -33,6 +33,12 @@
 
 ## Hierarchies and dashboards
 
+* `asNative()` keeps each classic aggregate's recorded direct or indirect
+  choice when rebuilding a saved hierarchy.
+* Indirect-only hierarchies now return forecasts from their child series.
+  Classic hierarchies retain nested selections and weights. Grouped forecasts
+  use the observed reference year for chain linking.
+
 * The Start tab summarizes all series or the rows selected in the dashboard.
   It uses saved fits and shows unavailable results separately.
 * `perHts()` accepts an optional `aggregate_name` display label for a classic
