@@ -10,7 +10,8 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
         include:
           # Keep dependencies compatible with the minimum R in DESCRIPTION.
-          - os: ubuntu-22.04
+          # Ubuntu 22.04's GCC 11 left the rkalos batch job finalizer unresolved.
+          - os: ubuntu-24.04
             r: '4.1.0'
             cran: https://packagemanager.posit.co/cran/2025-03-01
     runs-on: ${{ matrix.os }}
