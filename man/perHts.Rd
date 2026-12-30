@@ -59,11 +59,19 @@ Use named \code{td} or \code{user} inputs for individual nodes.}
 \item{spec}{Saved \verb{$specification} or \verb{$params} to use instead of the
 template for new series. Existing objects retain their initial model.}
 
-\item{weights}{either a vector if the same weight is used for all time
-points or a list of ts objects or a mts object if the weight varies for
-different time points. They must have the same length as the number of
-components. Unweighted aggregation sums components; weighted aggregation
-computes a weighted mean. Named weights are matched to component names.
+\item{weights}{Supply a numeric vector of constant weights or an \code{mts}
+or list of \code{ts} objects for time-varying weights. Names must identify
+each component exactly once. Unnamed weights follow component order.
+Without weights, aggregation sums the components.
+
+With \code{groups}, supply one weight set for all aggregates or a list of
+weight sets named by aggregate. Each set applies to that aggregate's
+expanded leaves. For \code{groups = list(total = c("x", "y"))},
+\code{weights = c(y = 0.8, x = 0.2)} gives x a weight of 0.2.
+Grouped hierarchies use the weights as given in a weighted sum.
+Short weight histories are extended at either end by their nearest value.
+
+Classic hierarchies compute a weighted mean.
 Weight histories must cover the first observation. Values after the last
 supplied weight use its final value, preserving earlier variation.
 For nested weighted groups, omitted group weights are their child-weight
@@ -126,8 +134,7 @@ and reconciliation keys stay unchanged. With \code{groups}, use the aggregate
 names in that list. The default \code{NULL} keeps the original labels.}
 }
 \description{
-Combine mutliple objects of persephone objects into a new persephone object.
-The resulting time series can perform direct and indirect adjustments.
+Combine series into a hierarchy for direct and indirect seasonal adjustment.
 }
 \details{
 After running the direct fits on an additive hierarchy, call

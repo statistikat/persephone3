@@ -30,7 +30,11 @@ for the branch and the optional Java reference backend.
   to the comparisons. The public native outputs retain the 3.9 definitions.
 - Classic hierarchies preserve each aggregate's selection through `asNative()`.
   Indirect forecasts use fitted children, including when the aggregate has
-  no direct fit. Grouped forecasts retain their historical chain-link base.
+  no direct fit. Grouped hierarchies identify roots from immediate children,
+  align named weights with leaves and use the latest component fits for
+  indirect results. Forecasts retain their historical chain-link base.
+  Plots show direct forecasts and intervals for the selected aggregate
+  when the corresponding data are available.
 - Successful native fits report overall quality from the saved diagnostics.
   For TRAMO/SEATS these include Wiener–Kolmogorov tests of seasonal and
   irregular variance and their lag-zero correlation. Older fits without

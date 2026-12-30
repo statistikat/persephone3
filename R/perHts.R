@@ -1,8 +1,7 @@
 #' R6 Class for hierarchical time series
 #'
-#' @description Combine mutliple objects of persephone objects into a new
-#'   hierachical persephone object. On the resulting time series the user can perform direct and
-#'   indirect seasonal adjustments.
+#' @description Combine series into a hierarchy for direct and indirect
+#'   seasonal adjustment.
 #' @examples
 #' \dontrun{
 #' objX13 <- perX13(AirPassengers, "rsa3")
@@ -61,14 +60,10 @@ hierarchicalTimeSeries <- R6::R6Class(
     #' @param backend Backend for the aggregate and new components; existing objects retain theirs.
     #' @param aggregate_name Optional nonblank display label for the top aggregate.
     #'   Use only without `groups`. Component paths and reconciliation keys stay unchanged.
-    #' @param weights either a vector if the same weight is used for all time
-    #'   points or a list of ts objects or a mts object if the weight varies
-    #'   for different time points. They must have the same length as the
-    #'   number of components. Without weights, components are summed. With
-    #'   weights, aggregation is a weighted mean. Named inputs are aligned by
-    #'   component name. A short weight series must cover the first observation;
-    #'   its final value is carried forward only after its last supplied period.
-    #'   Parent weights can be inherited as sums of weighted child groups.
+    #' @param weights Constant or time-varying weights, matched by component
+    #'   name when supplied. Classic hierarchies use weighted means. With
+    #'   `groups`, each aggregate uses the weighted sum of its leaves. See
+    #'   [perHts()] for formats and alignment.
     #' @param groups named list that defines the aggregation structure: one
     #'   entry per aggregate series with the names of its sub-series, e.g.
     #'   `list(C20_21 = c("C20", "C21"), C = c("C20", "C21", "C22"))`. All
@@ -432,7 +427,9 @@ hierarchicalTimeSeries <- R6::R6Class(
 
     #' @description change parameters of components or aggregate
     #' @param component character scalar name of the component to change; if empty, operate on aggregate
-    #' @param iterate logical: if TRUE, apply parameter changes to all components recursively
+    #' @param iterate If `TRUE`, apply parameter changes to all components
+    #'   recursively. For a grouped hierarchy with no component specified,
+    #'   `FALSE` updates only the root aggregates.
     #' @param template Replacement template, or NULL for incremental changes.
     #' @param spec Complete replacement specification; mutually exclusive with template.
     #' @param context Replacement regressor/calendar context when supplied.
@@ -482,7 +479,6 @@ hierarchicalTimeSeries <- R6::R6Class(
         nodes <- if (iterate) self$components else self$components[private$root_aggregates()]
         update_nodes(nodes, TRUE)
         update_nodes(nodes, FALSE)
-        private$agg_list <- NULL
         return(invisible(NULL))
       }
       request <- prepare_external_regressors(private$ts_internal, self$method, self$backend,
@@ -527,7 +523,7 @@ hierarchicalTimeSeries <- R6::R6Class(
       if (!is.null(private$struct)) {
         groups <- private$struct$reconciliation_groups
         return(list(series = lapply(self$components, hts_direct_observed),
-                    groups = groups, roots = setdiff(names(groups), unlist(groups, use.names = FALSE))))
+                    groups = groups, roots = private$root_aggregates()))
       }
       hts_direct_tree(self, self$components)
     },
@@ -560,17 +556,17 @@ hierarchicalTimeSeries <- R6::R6Class(
       (!is.null(private$output_internal) &&
          !identical(private$fit_signature, private$current_signature())) || super$is_stale
     },
-    #' @field ts the aggregated time series
+    #' @field ts The root series, or one column per root in a grouped hierarchy
+    #'   with multiple roots.
     ts = function() {
       if (!is.null(private$struct)) {
         roots <- private$root_aggregates()
         if (length(roots) == 1L) {
           return(self$components[[roots]]$ts)
         }
-        return(do.call(
-          "cbind",
-          lapply(roots, function(r) self$components[[r]]$ts)
-        ))
+        series <- do.call("cbind", lapply(roots, function(r) self$components[[r]]$ts))
+        colnames(series) <- roots
+        return(series)
       }
       private$check_aggregation_inputs()
       private$ts_internal
@@ -586,14 +582,15 @@ hierarchicalTimeSeries <- R6::R6Class(
     # methodDirect = function() {
     #   private$method
     # },
-    #' @field paramsDirect params of the aggregated series
+    #' @field paramsDirect Parameters of the root series, or a named list
+    #'   for multiple roots.
     paramsDirect = function() {
       if (!is.null(private$struct)) {
         roots <- private$root_aggregates()
         if (length(roots) == 1L) {
           return(self$components[[roots]]$params)
         }
-        return(lapply(roots, function(r) self$components[[r]]$params))
+        return(lapply(self$components[roots], function(node) node$params))
       }
       private$params_internal
     },
@@ -619,7 +616,8 @@ hierarchicalTimeSeries <- R6::R6Class(
       )
     },
 
-    #' @field adjusted results from the seasonal adjustment
+    #' @field adjusted Selected adjusted series. In a grouped hierarchy,
+    #'   `"direct"` selects direct results and both other modes select indirect results.
     adjusted = function() {
       if (!is.null(private$struct)) {
         if (identical(private$adjustment, "direct")) {
@@ -642,15 +640,22 @@ hierarchicalTimeSeries <- R6::R6Class(
     #'   Indirect y/t/sa forecasts aggregate level series. s/i/cal are aggregated
     #'   only for additive decompositions. Cross-component uncertainty remains
     #'   unavailable without covariance; see the contract's availability table.
-    #'   Grouped indirect-only hierarchies return the adjusted forecast series
-    #'   for each aggregate in the same order as `$forecastsIndirect`.
+    #'   Grouped hierarchies follow `$adjusted`, returning a named list of
+    #'   direct forecast contracts in `"direct"` mode and indirectly adjusted
+    #'   forecast series in `"both"` and `"indirect"` modes. A grouped indirect
+    #'   forecast covers only the dates forecast by every leaf in that group.
+    #'   Returns `NULL` if no selected forecast is available.
     forecasts = function() {
-      if (!is.null(private$struct) && identical(private$adjustment, "indirect"))
-        return(self$forecastsIndirect)
+      if (!is.null(private$struct)) {
+        if (!identical(private$adjustment, "direct")) return(self$forecastsIndirect)
+        forecasts <- self$forecastsDirect
+        if (all(vapply(forecasts, is.null, logical(1)))) return(NULL)
+        return(forecasts)
+      }
       private$check_aggregation_inputs()
       # Classic indirect-only hierarchies have no direct output. The child
       # forecast contracts determine whether a horizon is available.
-      if (is.null(private$struct) && isTRUE(self$indirect))
+      if (isTRUE(self$indirect))
         return(aggregate_component_forecasts(self$components, self$weights))
       if (is.null(private$output_internal)) return(NULL)
       if (is.na(self$indirect)) {
@@ -663,6 +668,7 @@ hierarchicalTimeSeries <- R6::R6Class(
 
     #' @field forecastsIndirect Forecast contract from fully indirect leaf
     #'   adjustment, preserving each hierarchy level's aggregation weights.
+    #'   With `groups`, a named list of adjusted forecasts by aggregate.
     forecastsIndirect = function() {
       if (!is.null(private$struct)) {
         forecasts <- lapply(
@@ -670,7 +676,7 @@ hierarchicalTimeSeries <- R6::R6Class(
           function(agg) private$indirect_agg(agg, "forecasts")
         )
         if (all(vapply(forecasts, is.null, logical(1)))) return(NULL)
-        return(forecasts)
+        return(stats::setNames(forecasts, private$struct$aggregates))
       }
       private$check_aggregation_inputs()
       aggregate_component_forecasts(self$components, self$weights, fully_indirect = TRUE)
@@ -686,7 +692,6 @@ hierarchicalTimeSeries <- R6::R6Class(
     group_weights = NULL, # list of weights, one entry per aggregate
     cl_factors = NULL, # list of chain linking factors, one entry per series
     ref_year_cl = NULL, # base year of the indirect aggregates
-    agg_list = NULL, # cache of the indirect aggregates
 
     # -----------------------------------------------------------------------
     # groups mode
@@ -754,14 +759,9 @@ hierarchicalTimeSeries <- R6::R6Class(
       invisible(NULL)
     },
 
-    # the series ordered such that every aggregate comes before the aggregates
-    # it is a sub-series of (which never happens: aggregates are built from
-    # leaves only), so the order of the leaves of an aggregate is respected
+    # Validate the supplied series while retaining their input order.
     topological_nodes = function(components, struct) {
       aggs <- struct$aggregates
-      # an aggregate may not be a sub-series of another aggregate (they are
-      # built from their leaves), so the only ordering condition is that the
-      # series of the structure are all present
       missing <- setdiff(aggs, names(components))
       if (length(missing) > 0) {
         stop(
@@ -803,12 +803,9 @@ hierarchicalTimeSeries <- R6::R6Class(
       if (is.null(private$struct)) {
         return(character(0))
       }
-      leaves <- unlist(private$struct$leaves, use.names = FALSE)
-      roots <- setdiff(private$struct$aggregates, leaves)
-      if (length(roots) == 0) {
-        return(private$struct$aggregates)
-      }
-      roots
+      # Expanded leaves omit intermediate aggregates. Use the original
+      # parent-child relationships for root selection and reconciliation.
+      cl_groups_roots(private$struct$reconciliation_groups)
     },
 
     check_ref_year = function(ref_year, cl_weights) {
@@ -829,71 +826,49 @@ hierarchicalTimeSeries <- R6::R6Class(
       as.integer(ref_year)
     },
 
-    # weights for every aggregate: a named list with one entry per aggregate
-    # (a vector, a ts or an mts with one column per sub-series), a single
-    # vector/mts used for all aggregates, or NULL for equal weights
+    # Resolve shared and aggregate-specific weights against the leaves in
+    # each group. Keep their dates for alignment over future periods.
     check_group_weights = function(weights, struct, nodes) {
       aggs <- struct$aggregates
-      if (is.null(weights)) {
-        return(NULL)
-      }
-      per_agg <- is.list(weights) && !stats::is.ts(weights) &&
-        !stats::is.mts(weights) && !is.null(names(weights)) &&
-        any(names(weights) %in% aggs)
-      if (!per_agg) {
-        # one weight set for all aggregates (only sensible for equal numbers of
-        # sub-series)
-        return(stats::setNames(
-          rep(list(weights), length(aggs)),
-          aggs
-        ))
-      }
-      missing <- setdiff(aggs, names(weights))
-      if (length(missing) > 0) {
-        warning(
-          "no weights are given for the aggregate(s) ",
-          paste(sQuote(missing), collapse = ", "),
-          "; they are aggregated with equal weights",
-          call. = FALSE
-        )
-      }
-      w <- stats::setNames(lapply(aggs, function(a) weights[[a]]), aggs)
-      for (a in aggs) {
-        if (is.null(w[[a]])) {
-          next
+      if (is.null(weights)) return(NULL)
+      per_agg <- is.list(weights) && any(names(weights) %in% aggs)
+      if (per_agg) {
+        if (anyDuplicated(names(weights)) || !all(names(weights) %in% aggs))
+          stop("Weights must name each supplied aggregate exactly once.", call. = FALSE)
+        missing <- setdiff(aggs, names(weights))
+        if (length(missing) > 0) {
+          warning(
+            "no weights are given for the aggregate(s) ",
+            paste(sQuote(missing), collapse = ", "),
+            ". Their components will be summed.",
+            call. = FALSE
+          )
         }
-        n <- length(struct$leaves[[a]])
+      }
+      w <- stats::setNames(lapply(aggs, function(a) {
+        if (per_agg) weights[[a]] else weights
+      }), aggs)
+      for (a in aggs) {
+        if (is.null(w[[a]])) next
+        leaves <- struct$leaves[[a]]
+        n <- length(leaves)
+        # A single unnamed constant can be shared by all leaves.
+        if (is.numeric(w[[a]]) && !stats::is.ts(w[[a]]) &&
+            length(w[[a]]) == 1L && is.null(names(w[[a]])))
+          w[[a]] <- rep(w[[a]], n)
         k <- n_weight_cols(w[[a]])
         if (k != n) {
           stop(
             "the weights of the aggregate '", a, "' have ", k,
             " columns/values, but it is built from ", n,
-            " sub-series (", paste(struct$leaves[[a]], collapse = ", "),
+            " sub-series (", paste(leaves, collapse = ", "),
             "); aggregates are always built from their leaf series, so the ",
             "weights are the weights of the leaves",
             call. = FALSE
           )
         }
-        target <- nodes[[struct$leaves[[a]][1]]]$ts
-        if (stats::is.mts(w[[a]]) && !is.null(colnames(w[[a]]))) {
-          cn <- unname(colnames(w[[a]]))
-          leaves <- struct$leaves[[a]]
-          if (identical(cn, leaves)) {
-            # the columns are already in the order of the sub-series
-          } else if (all(cn %in% leaves)) {
-            # the columns are named by the sub-series, but in another order
-            w[[a]] <- w[[a]][, leaves, drop = FALSE]
-          } else if (all(grepl("^V[0-9]+$", cn))) {
-            # generic column names, the order of the columns is used
-          } else {
-            stop(
-              "the columns of the weights mts of the aggregate '", a,
-              "' must be named by its sub-series (",
-              paste(leaves, collapse = ", "), ")",
-              call. = FALSE
-            )
-          }
-        }
+        target <- nodes[[leaves[1L]]]$ts
+        w[[a]] <- cl_order_weights(w[[a]], leaves)
         wm <- suppressWarnings(cl_weight_matrix(w[[a]], n, target))
         rs <- if (is.null(wm)) rep(1, length(target)) else rowSums(wm)
         if (any(abs(rs - 1) > 0.02, na.rm = TRUE)) {
@@ -1022,7 +997,6 @@ hierarchicalTimeSeries <- R6::R6Class(
     },
 
     run_groups = function(verbose = FALSE) {
-      private$agg_list <- NULL
       indirect_only <- identical(private$adjustment, "indirect")
       for (nm in names(self$components)) {
         if (indirect_only && nm %in% private$struct$aggregates) {
@@ -1034,9 +1008,8 @@ hierarchicalTimeSeries <- R6::R6Class(
       invisible(NULL)
     },
 
-    # the indirect aggregate `agg`, `which` one of "adjusted", "forecasts" or
-    # "unchained". The result is cached until the object is run or changed
-    # again.
+    # Read the current fitted leaves on every access. Components can be
+    # refitted directly without passing through the parent hierarchy.
     #
     #   1. the seasonally adjusted sub-series (already computed by run())
     #   2. unchained: sa_i / factor_i
@@ -1044,34 +1017,33 @@ hierarchicalTimeSeries <- R6::R6Class(
     #   4. chain linked again: * factor_agg
     #   5. re-referenced to ref_year (= 100)
     indirect_agg = function(agg, which = "adjusted") {
-      key <- paste(agg, which, sep = "|")
-      if (!is.null(private$agg_list[[key]])) {
-        return(private$agg_list[[key]])
-      }
       leaves <- private$struct$leaves[[agg]]
       forecasting <- identical(which, "forecasts")
-      sa <- lapply(leaves, function(nm) {
-        node <- self$components[[nm]]
-        if (forecasting) {
-          future <- node$forecasts$points$sa
-          if (is.null(future)) return(NULL)
-          # Align weights and chain factors over history and forecasts together.
-          # Re-referencing needs the same observed base as the fitted series.
-          history <- node$adjusted
-          return(ts(c(history, future), start = stats::start(history),
-                    frequency = frequency(history)))
-        }
-        out <- node$adjusted
-        if (is.null(out)) {
-          stop(
-            "the series '", nm, "' has no adjusted series; call $run() first",
-            call. = FALSE
-          )
-        }
-        out
-      })
-      if (any(vapply(sa, is.null, logical(1)))) return(NULL)
-      names(sa) <- leaves
+      nodes <- self$components[leaves]
+      sa <- lapply(nodes, function(node) node$adjusted)
+      missing <- vapply(sa, is.null, logical(1))
+      if (any(missing)) {
+        if (forecasting) return(NULL)
+        stop("the series '", leaves[match(TRUE, missing)],
+             "' has no adjusted series; call $run() first", call. = FALSE)
+      }
+      # An excluded tail moves the fitted endpoint before the last input.
+      # Only dates observed by all leaves can contribute to the reference mean.
+      observed_end <- min(vapply(sa, function(x) tsp(x)[2L], numeric(1)))
+      if (forecasting) {
+        future <- lapply(nodes, function(node) node$forecasts$points$sa)
+        if (any(vapply(future, is.null, logical(1)))) return(NULL)
+        # Return only dates forecast by every leaf, including when their
+        # estimation spans or forecast horizons differ.
+        domains <- vapply(future, tsp, numeric(3))
+        first <- max(domains[1L, ])
+        last <- min(domains[2L, ])
+        if (round((last - first) * domains[3L, 1L]) < 0) return(NULL)
+        # Align weights and chain factors over history and forecasts together.
+        sa <- Map(function(history, forecast) {
+          ts(c(history, forecast), start = stats::start(history), frequency = frequency(history))
+        }, sa, future)
+      }
       unchained <- Map(
         function(x, nm) cl_unchain(x, private$cl_factors[[nm]]),
         sa,
@@ -1083,17 +1055,12 @@ hierarchicalTimeSeries <- R6::R6Class(
         w,
         warn_prefix = paste0("the weights of the aggregate '", agg, "'")
       )
-      if (identical(which, "unchained")) {
-        private$agg_list[[key]] <- agg_ul
-        return(agg_ul)
-      }
+      if (identical(which, "unchained")) return(agg_ul)
       out <- cl_rechain(agg_ul, private$cl_factors[[agg]])
       if (!is.null(private$ref_year_cl) && !is.null(private$cl_factors)) {
-        out <- cl_rereference(out, private$ref_year_cl, private$tsp_internal[2L])
+        out <- cl_rereference(out, private$ref_year_cl, observed_end)
       }
-      if (forecasting)
-        out <- stats::window(out, start = private$tsp_internal[2L] + 1 / frequency(out))
-      private$agg_list[[key]] <- out
+      if (forecasting) out <- stats::window(out, start = first, end = last)
       out
     },
 
@@ -1186,13 +1153,17 @@ hierarchicalTimeSeries <- R6::R6Class(
     },
 
     check_time_instances = function(components) {
-      tsps <- lapply(components, function(component) {
-        component$tsp
-      })
-      if (length(unique(tsps)) != 1) {
+      # Adding two ts objects can round the fractional end year differently.
+      # The start, frequency and observation count identify the same periods.
+      reference <- components[[1L]]$tsp
+      n <- NROW(components[[1L]]$ts)
+      if (!all(vapply(components, function(component) {
+        identical(component$tsp[c(1L, 3L)], reference[c(1L, 3L)]) &&
+          NROW(component$ts) == n
+      }, logical(1)))) {
         stop("All components need to have the same time instances")
       }
-      tsps[[1]]
+      reference
     },
 
     aggregate = function(components, weights, which = "ts") {
@@ -1292,8 +1263,7 @@ hierarchicalTimeSeries <- R6::R6Class(
 
 #' Define a hierarchical time series
 #'
-#' Combine mutliple objects of persephone objects into a new persephone object.
-#' The resulting time series can perform direct and indirect adjustments.
+#' Combine series into a hierarchy for direct and indirect seasonal adjustment.
 #'
 #' @param ... one or more objects which are either of class persephone or
 #'  can be converted by [as.persephone()]. If more than
@@ -1322,11 +1292,19 @@ hierarchicalTimeSeries <- R6::R6Class(
 #'   template for new series. Existing objects retain their initial model.
 #' @param backend Backend for the aggregate and newly created components. Existing
 #'   component objects retain their recorded backend, independently of iterate.
-#' @param weights  either a vector if the same weight is used for all time
-#'   points or a list of ts objects or a mts object if the weight varies for
-#'   different time points. They must have the same length as the number of
-#'   components. Unweighted aggregation sums components; weighted aggregation
-#'   computes a weighted mean. Named weights are matched to component names.
+#' @param weights Supply a numeric vector of constant weights or an `mts`
+#'   or list of `ts` objects for time-varying weights. Names must identify
+#'   each component exactly once. Unnamed weights follow component order.
+#'   Without weights, aggregation sums the components.
+#'
+#'   With `groups`, supply one weight set for all aggregates or a list of
+#'   weight sets named by aggregate. Each set applies to that aggregate's
+#'   expanded leaves. For `groups = list(total = c("x", "y"))`,
+#'   `weights = c(y = 0.8, x = 0.2)` gives x a weight of 0.2.
+#'   Grouped hierarchies use the weights as given in a weighted sum.
+#'   Short weight histories are extended at either end by their nearest value.
+#'
+#'   Classic hierarchies compute a weighted mean.
 #'   Weight histories must cover the first observation. Values after the last
 #'   supplied weight use its final value, preserving earlier variation.
 #'   For nested weighted groups, omitted group weights are their child-weight

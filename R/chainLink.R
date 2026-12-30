@@ -17,22 +17,23 @@
 # components do not give the aggregate (they differ by the factor ratio).
 # -----------------------------------------------------------------------------
 
-# number of weight columns of a weights object (vector, ts, mts or list).
-# mts is checked first, because an mts is a list as well.
+# Number of weights supplied for one aggregate.
 n_weight_cols <- function(w) {
-  if (is.null(w)) {
-    return(0L)
-  }
-  if (stats::is.mts(w)) {
-    return(ncol(w))
-  }
-  if (stats::is.ts(w)) {
-    return(1L)
-  }
-  if (is.list(w)) {
-    return(length(w))
-  }
+  if (stats::is.ts(w)) return(NCOL(w))
   length(w)
+}
+
+# Match once, before the time alignment drops column names. Retain the
+# positional convention for generated labels unless they name real leaves.
+cl_order_weights <- function(w, leaves) {
+  if (!stats::is.mts(w)) return(hts_order_named(w, leaves))
+  labels <- colnames(w)
+  if (is.null(labels) || identical(labels, leaves)) return(w)
+  if (!any(labels %in% leaves) &&
+      (identical(labels, paste0("Series ", seq_along(labels))) ||
+       identical(labels, paste0("V", seq_along(labels))))) return(w)
+  index <- hts_order_named(seq_along(labels), leaves, labels)
+  w[, index, drop = FALSE]
 }
 
 # expand a factor or weight series to the time instances of target: a series
@@ -87,9 +88,11 @@ cl_align <- function(w, target, warn_prefix = NULL) {
       call. = FALSE
     )
   }
-  if (ok[1] > 1L || ok[length(ok)] < n) {
-    out[seq_len(ok[1] - 1L)] <- out[ok[1]]
-    out[seq(ok[length(ok)] + 1L, n)] <- out[ok[length(ok)]]
+  first <- ok[1L]
+  last <- ok[length(ok)]
+  if (first > 1L || last < n) {
+    if (first > 1L) out[seq_len(first - 1L)] <- out[first]
+    if (last < n) out[seq.int(last + 1L, n)] <- out[last]
     if (!is.null(warn_prefix)) {
       warning(
         warn_prefix,
@@ -215,26 +218,20 @@ cl_factor_list <- function(cl_weights, names) {
 
 # numeric matrix of time varying weights for a set of series: one column per
 # series, aligned to the time instances of the first series. `weights` is NULL
-# (equal weights), a vector (constant weights), a ts or an mts.
+# (unit weights), a vector (constant weights), a ts, an mts or a list of ts.
 cl_weight_matrix <- function(weights, n, target, warn_prefix = NULL) {
   if (is.null(weights)) {
     return(NULL)
   }
-  if (stats::is.mts(weights)) {
-    if (ncol(weights) != n) {
-      stop(
-        "the weights mts has ", ncol(weights), " columns, but ", n,
-        " sub-series are aggregated",
-        call. = FALSE
-      )
+  if (stats::is.mts(weights) || is.list(weights)) {
+    cols <- hts_weight_list(weights)
+    if (length(cols) != n || !all(vapply(cols, function(x) {
+      stats::is.ts(x) && NCOL(x) == 1L
+    }, logical(1)))) {
+      stop("Supply one weight series per leaf.", call. = FALSE)
     }
-    cols <- lapply(seq_len(ncol(weights)), function(j) {
-      ts(as.numeric(weights[, j]),
-         start = stats::start(weights),
-         frequency = stats::frequency(weights))
-    })
     aligned <- lapply(cols, cl_align, target = target, warn_prefix = warn_prefix)
-    return(do.call("cbind", aligned))
+    return(do.call("cbind", unname(aligned)))
   }
   if (stats::is.ts(weights)) {
     if (n != 1L) {
@@ -299,10 +296,10 @@ cl_groups_roots <- function(groups) {
 # leaf series, i.e. the children of an aggregate that are aggregates themselves
 # are replaced by their own children.
 cl_groups_structure <- function(groups, series) {
-  if (!is.list(groups) || is.null(names(groups)) ||
-      any(nchar(names(groups)) == 0)) {
+  if (!is.list(groups) || !length(groups) || is.null(names(groups)) ||
+      anyNA(names(groups)) || any(!nzchar(names(groups))) || anyDuplicated(names(groups))) {
     stop(
-      "'groups' must be a named list, one entry per aggregate series with the ",
+      "'groups' must be a named list, one entry per unique aggregate series with the ",
       "names of its sub-series",
       call. = FALSE
     )
