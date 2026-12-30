@@ -23,7 +23,7 @@ for (constructor in list(perX13, perTramo)) {
 }
 local({
   for (template in c("rsa0","rsa1","rsa2","rsa3","rsa4","rsa5","rsafull")) {
-    series <- head(UKgas, 22)
+    series <- stats::window(UKgas, end = c(1965, 2))  # first 22 quarters
     x <- perTramo(series, template, backend = "native")
     x$run()
     expect_equal(tsp(x$adjusted), tsp(series))

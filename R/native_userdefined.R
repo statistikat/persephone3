@@ -199,8 +199,10 @@ native_output_x11 <- function(x, requested, mode) {
       if (!stats::is.ts(v)) next
       # DummyFilter returns the length of the cropped SI input, starting
       # at the first period of the untrimmed series.
-      if (!seasonal && name %in% c("b5", "c5", "d5"))
-        v <- head(v, -stats::frequency(x$ts))
+      if (!seasonal && name %in% c("b5", "c5", "d5")) {
+        last <- length(v) - stats::frequency(x$ts)
+        v <- stats::window(v, end = stats::time(v)[last])
+      }
       if (identical(mode, "LogAdditive") && !name %in% c("b17", "c17"))
         v <- if (name %in% paste0("d", 10:13)) fit$results[[name]] else exp(v)
       if (stats::is.ts(v)) tables[[name]] <- v
@@ -219,8 +221,12 @@ native_output_x11 <- function(x, requested, mode) {
   observed <- function(row) stats::window(row, start = stats::start(x$ts), end = stats::end(x$ts))
   if (!is.null(tables$b1)) {
     values$y_cmp <- observed(tables$b1)
-    values["y_cmp_f"] <- list(if (fit$effective_forecast > 0) tail(tables$b1, fit$effective_forecast))
-    values["y_cmp_b"] <- list(if (fit$effective_backcast > 0) head(tables$b1, fit$effective_backcast))
+    # head() and tail() drop the time index on older R versions.
+    dates <- stats::time(tables$b1)
+    values["y_cmp_f"] <- list(if (fit$effective_forecast > 0)
+      stats::window(tables$b1, start = dates[length(dates) - fit$effective_forecast + 1L]))
+    values["y_cmp_b"] <- list(if (fit$effective_backcast > 0)
+      stats::window(tables$b1, end = dates[fit$effective_backcast]))
   }
   if (!is.null(tables$d10)) values$s_cmp <- observed(tables$d10)
   if (!is.null(tables$d11)) values$sa_cmp <- observed(tables$d11)

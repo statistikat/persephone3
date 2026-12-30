@@ -11,6 +11,8 @@
 * Request additional fit outputs through `userdefined` and inspect
   coefficients, standard errors and regression tests in R. The optional
   `perAuto(fallback = "with_reference_log")` records the alternative fits.
+* On R 4.1, X-11 forecasts and backcasts retain their dates. Fits without
+  seasonal adjustment also retain the B5, C5 and D5 tables.
 
 ## Native diagnostics
 

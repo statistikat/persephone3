@@ -18,7 +18,7 @@ local({
   expect_identical(dim(ud[["decomposition.x11-all"]]), c(156L, 38L))
   expect_identical(ud[["decomposition.x11-all"]][, 33L], as.numeric(ud$decomposition.d8))
   expect_identical(ud[["cal_f(12)"]], ud$cal_f)
-  expect_identical(ud[["y_f(6)"]], head(ud$y_f, 6L))
+  expect_identical(ud[["y_f(6)"]], stats::window(ud$y_f, end = c(1961, 6)))
   expect_identical(ud[["y_ef(-1)"]], ud$y_ef)
   expect_identical(ud[["m-statistics.m1"]], output$x11_mstats$m1)
   expect_equal(ud$likelihood.aicc, 1021.19194657318, tolerance = 1e-6)
@@ -29,6 +29,23 @@ local({
   expect_equal(ud[["diagnostics.seas-sa-f"]]$pvalue, 0.5452582, tolerance = 1e-5)
   expect_true("regression.td(*)" %in% names(ud))
   expect_null(ud[["regression.td(*)"]])
+
+  # A nonseasonal X-11 fit shortens three tables by one year. All
+  # slices, including the two B1 extensions, must retain their dates.
+  dated <- perX13(AirPassengers, "rsa0", backend = "native",
+    speclist = list(backcast = 3L, forecast = 6L, x11.seasonal.comp = FALSE),
+    userdefined = paste0("decomposition.", c("y_cmp_b", "y_cmp_f", "b5", "c5", "d5", "x11-all")))
+  dated$run()
+  tables <- dated$output$user_defined
+  b1 <- dated$output$selection$b$tables$B1
+  expect_identical(tables$decomposition.y_cmp_b, stats::window(b1, end = c(1948, 12)))
+  expect_identical(tables$decomposition.y_cmp_f, stats::window(b1, start = c(1961, 1)))
+  for (stage in c("b", "c", "d")) {
+    full <- dated$output$selection[[stage]]$tables[[paste0(toupper(stage), "5")]]
+    expect_identical(tables[[paste0("decomposition.", stage, "5")]],
+                     stats::window(full, end = c(1960, 6)))
+  }
+  expect_identical(dim(tables[["decomposition.x11-all"]]), c(153L, 38L))
 
   # An explicit request for a default field must still create the projection.
   a$updateParams(userdefined = "sa")
