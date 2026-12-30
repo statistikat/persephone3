@@ -55,7 +55,7 @@ Suggests:
     knitr,
     rmarkdown,
     prettydoc,
-    tinytest,
+    tinytest (>= 1.4.3),
     bookdown
 Remotes:
     github::statistikat/rkalos@eebe551afadf933173c59d5a4cb7c3a93b8676b7

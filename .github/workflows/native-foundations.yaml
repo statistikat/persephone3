@@ -14,6 +14,9 @@ jobs:
           - os: ubuntu-24.04
             r: '4.1.0'
             cran: https://packagemanager.posit.co/cran/2025-03-01
+            # The older snapshot's tinytest 1.4.1 omits expect_match in package tests.
+            tinytest: tinytest=url::https://packagemanager.posit.co/cran/2026-04-01/src/contrib/tinytest_1.4.3.tar.gz
+    name: integration (${{ matrix.os }}${{ matrix.r && format(', R {0}', matrix.r) || '' }})
     runs-on: ${{ matrix.os }}
     env:
       JAVA_HOME: __PERSEPHONE_NO_JAVA__
@@ -29,7 +32,7 @@ jobs:
         with:
           packages: |
             local::.
-            any::tinytest
+            ${{ matrix.tinytest || 'any::tinytest' }}
           dependencies: '"hard"'
       - name: Required dependency and Java-free loading
         run: Rscript tools/verify-nojava.R --native
