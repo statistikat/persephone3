@@ -953,12 +953,20 @@ dyData <- function(m, smooth = TRUE, smooth_cols = NULL, n = 8) {
                   dimnames = list(NULL, colnames(m)))
     for (j in seq_len(ncol(m))) {
       yj <- as.numeric(m[, j])
-      if (colnames(m)[j] %in% smooth_cols && sum(!is.na(yj)) > 3) {
+      line <- colnames(m)[j] %in% smooth_cols
+      valid <- which(!is.na(yj))
+      if (line && length(valid) > 3L) {
         tj <- ti[!is.na(yj)]
         yjv <- yj[!is.na(yj)]
         # no extrapolation: keep the interpolation within the non-missing range
         inw <- tnew >= min(tj) - 1e-9 & tnew <= max(tj) + 1e-9
         out[inw, j] <- dySmooth(tj, yjv, tnew[inw], method = method)
+      } else if (line && length(valid) >= 2L && all(diff(valid) == 1L)) {
+        # A two- or three-period forecast is too short for the cubic
+        # smoother. Join its points without leaving gaps on the finer grid.
+        at <- grid[valid]
+        span <- seq.int(at[1L], at[length(at)])
+        out[span, j] <- stats::approx(at, yj[valid], xout = span)$y
       } else {
         out[grid, j] <- yj
       }

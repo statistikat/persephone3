@@ -2,6 +2,12 @@
 
 ## Native modelling
 
+* TRAMO/SEATS keeps successful fits when a component has a forecast
+  but no standard errors. See `$forecasts$availability` for details.
+* Single-series plots show one-period forecasts as points and connect
+  short forecasts in both plotting engines. Forecasts remain visible
+  after the prediction band ends.
+
 * Refit saved reference models, batches and hierarchies with `asNative()`.
   The six guides now run without Java.
 * Both methods support custom ARIMA orders, outlier settings, estimation
@@ -34,6 +40,10 @@
   their original messages.
 
 ## Hierarchies and dashboards
+
+* `$qualityTable()` respects each nested aggregate's adjustment mode.
+  Tests for a selected indirect result now use the same series as
+  `$adjusted`, including direct choices made by child aggregates.
 
 * Grouped hierarchies match named weights to their leaves and derive
   indirect adjustments and forecasts from current component fits.

@@ -72,6 +72,8 @@ in the plot. For a hierarchy, only outliers from the selected aggregate's
 own fit are marked, at the original monthly or quarterly observations.}
 
 \item{forecasts}{logical flag indicating if forecasts should be plotted.
+For a single series, both engines show all forecast dates, marking a
+one-period forecast with a point. Intervals use only available errors.
 For a hierarchy, both engines use the selected aggregate's direct model
 for the original series. The 95\% prediction band covers the dates with
 standard errors. Indirect-only fits have no direct forecast to display.}
@@ -87,7 +89,7 @@ with the plotly engine (\code{plotEngine = "plotly"}).
 In case of \code{persephoneSingle} objects,
 the function generates an interactive time series plot
 of the original series, the seasonally adjusted (SA) series and the trend as
-well as one year forecasts with prediction intervals of the original series.
+well as original-series forecasts with prediction intervals where available.
 For \code{\link[=perHts]{perHts()}} objects, the function plots the original
 aggregate series
 as well as the directly and indirectly seasonally adjusted aggregate series.

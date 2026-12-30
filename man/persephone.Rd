@@ -74,6 +74,8 @@ Each field retains its own time domain: a backend may supply fewer calendar
 forecasts or standard errors than original-series forecasts. The contract's
 \code{availability} table records these partial horizons and unavailable fields;
 standard errors are never recycled to fill a longer horizon.
+A SEATS component can have point forecasts without standard errors.
+For example, the trend can consist entirely of a deterministic mean.
 X-13 with zero forecast months returns \code{NULL}. For a shorter positive
 horizon, original-series uncertainty covers only the matching point dates.
 The complete preprocessing output remains accessible through \verb{$output}.

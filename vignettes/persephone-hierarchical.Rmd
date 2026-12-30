@@ -97,6 +97,14 @@ hts_nested
 
 As you can see, the structure of `hts` is available within this nested object.
 
+In a nested hierarchy, `$qualityTable()` uses each aggregate's own
+`adjustment` setting. For example, an indirect total can include a directly
+adjusted subtotal. The subtotal keeps its direct row and model grade.
+The total's tests use `$adjusted`, which includes that direct subtotal.
+When an aggregate fits both alternatives and indirect adjustment has
+not been selected, its indirect row tests `$adjustedIndirect`, built
+from the adjusted leaves.
+
 ## Several Aggregates with `groups`
 
 If there are many aggregates and sub-aggregates, `perHts()` can also be used
