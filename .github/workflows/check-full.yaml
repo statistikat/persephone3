@@ -22,7 +22,7 @@ jobs:
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
 
-    name: ${{ matrix.config.os }} (${{ matrix.config.r }})
+    name: ${{ matrix.config.os }} (${{ matrix.config.r }}${{ matrix.config.upstream && ', current JD+' || '' }})
 
     strategy:
       fail-fast: false
@@ -32,10 +32,10 @@ jobs:
           - {os: windows-latest, r: 'release'}
           - {os: ubuntu-latest,  r: 'devel'}
           - {os: ubuntu-latest,  r: 'release'}
+          - {os: ubuntu-latest,  r: 'release', upstream: true}
 
     env:
       R_REMOTES_NO_ERRORS_FROM_WARNINGS: true
-      RSPM: ${{ matrix.config.rspm }}
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       PERSEPHONE_REQUIRE_ORACLE: 'true'
       # Oracle lane pass A (default JVM math-flag domain). On x86-64 the
@@ -50,7 +50,6 @@ jobs:
       - uses: r-lib/actions/setup-r@v2
         with:
           r-version: ${{ matrix.config.r }}
-          http-user-agent: ${{ matrix.config.http-user-agent }}
 
       - uses: r-lib/actions/setup-pandoc@v2
 
@@ -75,8 +74,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.R_LIBS_USER }}
-          key: ${{ runner.os }}-${{ hashFiles('.github/R-version') }}-3-${{ hashFiles('.github/depends.Rds') }}
-          restore-keys: ${{ runner.os }}-${{ hashFiles('.github/R-version') }}-3-
+          key: ${{ runner.os }}-${{ hashFiles('.github/R-version') }}-${{ matrix.config.upstream && 'upstream' || 'pinned' }}-${{ hashFiles('.github/depends.Rds') }}
+          restore-keys: ${{ runner.os }}-${{ hashFiles('.github/R-version') }}-${{ matrix.config.upstream && 'upstream' || 'pinned' }}-
 
       - name: Install system dependencies (Linux)
         if: runner.os == 'Linux'
@@ -138,7 +137,22 @@ jobs:
         shell: Rscript {0}
 
       - name: Match the JDemetra+ 3.9.0 reference data
+        if: ${{ !matrix.config.upstream }}
         run: Rscript --vanilla .github/scripts/install-jd-reference.R
+
+      - name: Check the latest JDemetra+ packages on CRAN
+        if: matrix.config.upstream
+        shell: Rscript {0}
+        run: |
+          options(repos = c(CRAN = "https://cloud.r-project.org"))
+          packages <- c("rjd3jars", "rjd3toolkit", "rjd3x13", "rjd3tramoseats")
+          versions <- available.packages()[packages, "Version"]
+          install.packages(packages)
+          for (pkg in packages) {
+            version <- as.character(packageVersion(pkg))
+            message(pkg, " ", version)
+            stopifnot(identical(version, versions[[pkg]]))
+          }
 
       - name: Session info
         run: |
@@ -176,5 +190,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ runner.os }}-r${{ matrix.config.r }}-results
+          name: ${{ runner.os }}-r${{ matrix.config.r }}${{ matrix.config.upstream && '-upstream' || '' }}-results
           path: check

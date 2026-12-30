@@ -8,6 +8,15 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          # Keep dependencies compatible with the minimum R in DESCRIPTION.
+          # Ubuntu 22.04's GCC 11 left the rkalos batch job finalizer unresolved.
+          - os: ubuntu-24.04
+            r: '4.1.0'
+            cran: https://packagemanager.posit.co/cran/2025-03-01
+            # The older snapshot's tinytest 1.4.1 omits expect_match in package tests.
+            tinytest: tinytest=url::https://packagemanager.posit.co/cran/2026-04-01/src/contrib/tinytest_1.4.3.tar.gz
+    name: integration (${{ matrix.os }}${{ matrix.r && format(', R {0}', matrix.r) || '' }})
     runs-on: ${{ matrix.os }}
     env:
       JAVA_HOME: __PERSEPHONE_NO_JAVA__
@@ -16,12 +25,14 @@ jobs:
       - uses: ./.github/actions/setup-kalos-provider
       - uses: r-lib/actions/setup-r@v2
         with:
-          use-public-rspm: true
+          r-version: ${{ matrix.r || 'release' }}
+          cran: ${{ matrix.cran }}
+          use-public-rspm: ${{ !matrix.cran }}
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           packages: |
             local::.
-            any::tinytest
+            ${{ matrix.tinytest || 'any::tinytest' }}
           dependencies: '"hard"'
       - name: Required dependency and Java-free loading
         run: Rscript tools/verify-nojava.R --native
@@ -43,7 +54,7 @@ jobs:
           stopifnot(all(as.logical(forecasts)))
           dashboard <- tinytest::run_test_file("inst/tinytest/test-native-dashboard.R")
           stopifnot(all(as.logical(dashboard)))
-          for (name in c("native-quality", "native-combined",
+          for (name in c("native-quality", "native-combined", "native-hierarchy-forecasts",
                          "dashboard-overview", "hierarchical-plot",
                          "hts-aggregate-name", "template-defaults")) {
             checks <- tinytest::run_test_file(paste0("inst/tinytest/test-", name, ".R"))

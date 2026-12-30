@@ -11,6 +11,8 @@
 * Request additional fit outputs through `userdefined` and inspect
   coefficients, standard errors and regression tests in R. The optional
   `perAuto(fallback = "with_reference_log")` records the alternative fits.
+* On R 4.1, X-11 forecasts and backcasts retain their dates. Fits without
+  seasonal adjustment also retain the B5, C5 and D5 tables.
 
 ## Native diagnostics
 
@@ -32,6 +34,12 @@
   their original messages.
 
 ## Hierarchies and dashboards
+
+* `asNative()` keeps each classic aggregate's recorded direct or indirect
+  choice when rebuilding a saved hierarchy.
+* Indirect-only hierarchies now return forecasts from their child series.
+  Classic hierarchies retain nested selections and weights. Grouped forecasts
+  use the observed reference year for chain linking.
 
 * The Start tab summarizes all series or the rows selected in the dashboard.
   It uses saved fits and shows unavailable results separately.

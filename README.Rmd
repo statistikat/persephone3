@@ -16,9 +16,9 @@ knitr::opts_chunk$set(
 
 [![R-CMD-check](https://github.com/statistikat/persephone3/actions/workflows/check-full.yaml/badge.svg?branch=rkalos_backend)](https://github.com/statistikat/persephone3/actions/workflows/check-full.yaml?query=branch%3Arkalos_backend)
 [![Native integration](https://github.com/statistikat/persephone3/actions/workflows/native-foundations.yaml/badge.svg?branch=rkalos_backend)](https://github.com/statistikat/persephone3/actions/workflows/native-foundations.yaml?query=branch%3Arkalos_backend)
-[![](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
-[![](https://img.shields.io/github/languages/code-size/statistikat/persephone3.svg)](https://github.com/statistikat/persephone3)
-[![](https://img.shields.io/github/last-commit/statistikat/persephone3/rkalos_backend.svg)](https://github.com/statistikat/persephone3/commits/rkalos_backend)
+[![Experimental lifecycle](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
+[![Code size](https://img.shields.io/github/languages/code-size/statistikat/persephone3.svg)](https://github.com/statistikat/persephone3)
+[![Last commit on rkalos_backend](https://img.shields.io/github/last-commit/statistikat/persephone3/rkalos_backend.svg)](https://github.com/statistikat/persephone3/commits/rkalos_backend)
 
 
 Persephone3 fits, compares and reviews seasonal adjustments for individual
@@ -63,7 +63,7 @@ inspect the adjustment and its diagnostics. For a fit constructed with
 `backend = "rjd3"`, `fit$output$preprocessing` exposes the reference
 engine's preprocessing results.
 
-![](man/figures/README-unnamed-chunk-1-1.png)
+![Monthly airline passengers rise from 1949 to 1960. The adjusted series tracks the trend, and forecasts for 1961 include an uncertainty band.](man/figures/README-unnamed-chunk-1-1.png)
 
 ## Use a custom specification without Java
 

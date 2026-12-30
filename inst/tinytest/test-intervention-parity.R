@@ -20,6 +20,28 @@ if (requireNamespace("rjd3x13", quietly = TRUE) &&
   }
 
   message("Rebuild fitted JD3 ramps and interventions, including fixed coefficients")
+  # In JD+ 3.10.0, ramps precede interventions in the regression and X-13
+  # passes their uncorrected observations to X-11. Recreate the 3.9 design
+  # using JD+'s own columns in the original order and with the original
+  # component assignments. Keep converting the actual saved specification.
+  ordered_event_fit <- function(constructor, spec, beta) {
+    regression <- spec[[1]]$regression
+    iv <- regression$interventions[[1L]]
+    ramp <- regression$ramps[[1L]]
+    pulse <- rjd3toolkit::intervention_variable(
+      s = AirPassengers, starts = vapply(iv$sequences, `[[`, "", "start"),
+      ends = vapply(iv$sequences, `[[`, "", "end"), delta = iv$delta,
+      seasonaldelta = iv$seasonaldelta)
+    rise <- rjd3toolkit::ramp_variable(s = AirPassengers, range = c(ramp$start, ramp$end))
+    context <- list(calendars = list(), variables = list(r = list(pulse = pulse, rise = rise)))
+    spec[[1]]$regression[c("interventions", "ramps")] <- list(NULL)
+    spec <- rjd3toolkit::add_usrdefvar(spec, name = "pulse", coef = 0, regeffect = iv$regeffect)
+    spec <- rjd3toolkit::add_usrdefvar(spec, name = "rise", coef = beta, regeffect = "Undefined")
+    obj <- constructor(AirPassengers, template = "rsa0", spec = spec, context = context,
+                       backend = "rjd3", userdefined = "decomposition.y_cmp")
+    obj$run()
+    obj
+  }
   for (constructor in list(perX13, perTramo)) {
     for (beta in c(0, 0.03)) {
       reference <- constructor(AirPassengers, template = "rsa0", backend = "rjd3",
@@ -30,14 +52,35 @@ if (requireNamespace("rjd3x13", quietly = TRUE) &&
         sequences = list(list(start = "1954-02-01", end = "1954-05-01"),
                          list(start = "1956-11-02", end = "1956-12-24")),
         delta = 0, seasonaldelta = 0, coef = NULL, regeffect = "Irregular"))
-      reference <- constructor(AirPassengers, template = "rsa0", spec = spec, backend = "rjd3")
+      reference <- constructor(AirPassengers, template = "rsa0", spec = spec, backend = "rjd3",
+                               userdefined = "decomposition.y_cmp")
       invisible(reference$run())
       native <- asNative(reference)
-      expect_equal(native$adjusted, reference$adjusted, tolerance = 2e-8)
-      expect_equal(native$result$components$t, reference$result$components$t, tolerance = 2e-8)
-      expect_equal(native$result$components$i, reference$result$components$i, tolerance = 2e-8)
-      expect_equal(native$getRegressors()$type, reference$getRegressors()$type)
-      expect_equal(native$getRegressors()$value, reference$getRegressors()$value, tolerance = 2e-8)
+      components <- reference
+      terms <- reference$getRegressors()
+      coefficients <- terms$value
+      if (utils::packageVersion("rjd3toolkit") == "3.10.0") {
+        expect_identical(tail(terms$type, 2L), c("RAMP", "IV"))
+        ordered <- ordered_event_fit(constructor, spec, beta)
+        labels <- sub("^r[.]", "", ordered$getRegressors()$name)
+        expect_identical(sort(labels), sort(terms$name))
+        terms <- terms[match(labels, terms$name), ]
+        coefficients <- ordered$getRegressors()$value
+        if (identical(constructor, perX13)) {
+          expect_equal(reference$output$user_defined$decomposition.y_cmp, AirPassengers)
+          pulse <- ordered$context$variables$r$pulse
+          corrected <- AirPassengers - pulse * coefficients[labels == "pulse"]
+          expect_equal(ordered$output$user_defined$decomposition.y_cmp, corrected, tolerance = 2e-8)
+          expect_equal(native$output$user_defined$decomposition.y_cmp, corrected, tolerance = 2e-8)
+          components <- ordered
+        }
+      }
+      expect_equal(native$adjusted, components$adjusted, tolerance = 2e-8)
+      expect_equal(native$result$components$t, components$result$components$t, tolerance = 2e-8)
+      expect_equal(native$result$components$i, components$result$components$i, tolerance = 2e-8)
+      expect_equal(native$getRegressors()$name, terms$name)
+      expect_equal(native$getRegressors()$type, terms$type)
+      expect_equal(native$getRegressors()$value, coefficients, tolerance = 2e-8)
     }
   }
 

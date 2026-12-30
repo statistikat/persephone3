@@ -18,7 +18,7 @@ local({
   expect_identical(dim(ud[["decomposition.x11-all"]]), c(156L, 38L))
   expect_identical(ud[["decomposition.x11-all"]][, 33L], as.numeric(ud$decomposition.d8))
   expect_identical(ud[["cal_f(12)"]], ud$cal_f)
-  expect_identical(ud[["y_f(6)"]], head(ud$y_f, 6L))
+  expect_identical(ud[["y_f(6)"]], stats::window(ud$y_f, end = c(1961, 6)))
   expect_identical(ud[["y_ef(-1)"]], ud$y_ef)
   expect_identical(ud[["m-statistics.m1"]], output$x11_mstats$m1)
   expect_equal(ud$likelihood.aicc, 1021.19194657318, tolerance = 1e-6)
@@ -29,6 +29,23 @@ local({
   expect_equal(ud[["diagnostics.seas-sa-f"]]$pvalue, 0.5452582, tolerance = 1e-5)
   expect_true("regression.td(*)" %in% names(ud))
   expect_null(ud[["regression.td(*)"]])
+
+  # A nonseasonal X-11 fit shortens three tables by one year. All
+  # slices, including the two B1 extensions, must retain their dates.
+  dated <- perX13(AirPassengers, "rsa0", backend = "native",
+    speclist = list(backcast = 3L, forecast = 6L, x11.seasonal.comp = FALSE),
+    userdefined = paste0("decomposition.", c("y_cmp_b", "y_cmp_f", "b5", "c5", "d5", "x11-all")))
+  dated$run()
+  tables <- dated$output$user_defined
+  b1 <- dated$output$selection$b$tables$B1
+  expect_identical(tables$decomposition.y_cmp_b, stats::window(b1, end = c(1948, 12)))
+  expect_identical(tables$decomposition.y_cmp_f, stats::window(b1, start = c(1961, 1)))
+  for (stage in c("b", "c", "d")) {
+    full <- dated$output$selection[[stage]]$tables[[paste0(toupper(stage), "5")]]
+    expect_identical(tables[[paste0("decomposition.", stage, "5")]],
+                     stats::window(full, end = c(1960, 6)))
+  }
+  expect_identical(dim(tables[["decomposition.x11-all"]]), c(153L, 38L))
 
   # An explicit request for a default field must still create the projection.
   a$updateParams(userdefined = "sa")
@@ -117,7 +134,7 @@ local({
     if (!requireNamespace(paste0("rjd3", method), quietly = TRUE)) next
     constructor <- if (method == "x13") perX13 else perTramo
     for (x in list(UKgas, persephone3::pi_unadj[, "BE"])) {
-      keys <- c("period", "span.start", "likelihood.aic", "arima.p", "regression.nout",
+      keys <- c("period", "span.start", "log", "likelihood.aic", "arima.p", "regression.nout",
                 "ylin", "l", "det", "ycal", "seasonal", "regression.ml.parameters",
                 "y_f(3)", "cal_f(4)", "y_ef(4)",
                 if (method == "x13") c("decomposition.d8", "decomposition.x11-all", "finals.d11")
@@ -130,6 +147,17 @@ local({
       actual <- extract("native")
       expected <- extract("rjd3")
       expect_identical(names(actual), names(expected))
+      if (utils::packageVersion("rjd3toolkit") == "3.10.0") {
+        # 3.10.0 leaves the integrated mean in ylin and includes it in
+        # det. The 3.9 contract removes the mean from both. Recover each
+        # from the complementary JD+ series on these complete samples.
+        expect_null(expected[["l"]])
+        remove <- function(effect) if (expected$log) expected$y / effect else expected$y - effect
+        linear <- remove(expected$det)
+        expected$det <- remove(expected$ylin)
+        expected$ylin <- linear
+        expected$l <- if (expected$log) log(linear) else linear
+      }
       for (key in names(expected)) {
         expect_equal(actual[[key]], expected[[key]], tolerance = 1e-6,
                      info = paste(method, frequency(x), key))

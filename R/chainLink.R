@@ -124,7 +124,7 @@ cl_rechain <- function(x, f) {
 }
 
 # re-reference a series to its mean in ref_year (= 100), as in JDemetra+
-cl_rereference <- function(x, ref_year) {
+cl_rereference <- function(x, ref_year, observed_end = tsp(x)[2L]) {
   if (is.null(ref_year)) {
     return(x)
   }
@@ -136,10 +136,11 @@ cl_rereference <- function(x, ref_year) {
       call. = FALSE
     )
   }
-  base <- mean(
-    stats::window(x, start = c(ref_year, 1), end = c(ref_year, freq)),
-    na.rm = TRUE
-  )
+  # A partial reference year uses observed periods only, even when x
+  # includes the forecast horizon for aligning weights and chain factors.
+  first <- max(tsp(x)[1L], ref_year)
+  last <- min(observed_end, ref_year + (freq - 1) / freq)
+  base <- mean(stats::window(x, start = first, end = last), na.rm = TRUE)
   if (!is.finite(base) || base == 0) {
     stop(
       "cannot re-reference: the mean of the series in ref_year ", ref_year,

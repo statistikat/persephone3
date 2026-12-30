@@ -88,7 +88,9 @@ all components are adjusted and then aggregated}
     \item{\code{forecasts}}{Forecast contract for the chosen direct/indirect result.
 Indirect y/t/sa forecasts aggregate level series. s/i/cal are aggregated
 only for additive decompositions. Cross-component uncertainty remains
-unavailable without covariance; see the contract's availability table.}
+unavailable without covariance; see the contract's availability table.
+Grouped indirect-only hierarchies return the adjusted forecast series
+for each aggregate in the same order as \code{$forecastsIndirect}.}
 
     \item{\code{forecastsIndirect}}{Forecast contract from fully indirect leaf
 adjustment, preserving each hierarchy level's aggregation weights.}

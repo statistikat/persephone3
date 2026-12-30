@@ -61,6 +61,7 @@ reference:
   - title: "Main Functions"
     contents:
       - starts_with("per")
+      - asNative
       - releaseSnapshot
       - backtestRefresh
   - title: "Dashboard"
@@ -73,6 +74,7 @@ reference:
   - title: "Diagnostic & Utilities"
     contents:
       - backend_capabilities
+      - native_userdefined
       - diagnosticsTable
       - eaDist_approx
       - eaDist_exact

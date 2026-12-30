@@ -19,11 +19,18 @@ for the branch and the optional Java reference backend.
   workflows run without Java. The optional reference backend and live
   comparisons still require Java. For the native output names, see
   `?native_userdefined`.
-- Live CI comparisons use the [JDemetra+ 3.9.0 reference packages](.github/scripts/install-jd-reference.R)
-  on all platforms. With 3.10.0, combined ramps and interventions can give
-  different component values and regressor order. The `l` output and the
-  quarterly TRAMO `ylin` and `det` outputs also differ in the comparison
-  cases. These differences remain open for a future reference upgrade.
+- Cross-platform comparisons use [JDemetra+ 3.9.0](.github/scripts/install-jd-reference.R).
+  A [separate Linux job](.github/workflows/check-full.yaml) checks current CRAN packages.
+  JDemetra+ 3.10.0 changed regressor order and the X-11 input for combined
+  ramps and interventions. The [event tests](inst/tinytest/test-intervention-parity.R)
+  check those changes directly and use JDemetra+ regressors in the original
+  order to compare equivalent components. The [output tests](inst/tinytest/test-native-userdefined.R)
+  check that 3.10.0 omits `l` and recover the original definitions of `l`,
+  `ylin` and `det` from the reference effects. These adjustments apply only
+  to the comparisons. The public native outputs retain the 3.9 definitions.
+- Classic hierarchies preserve each aggregate's selection through `asNative()`.
+  Indirect forecasts use fitted children, including when the aggregate has
+  no direct fit. Grouped forecasts retain their historical chain-link base.
 - Successful native fits report overall quality from the saved diagnostics.
   For TRAMO/SEATS these include Wiener–Kolmogorov tests of seasonal and
   irregular variance and their lag-zero correlation. Older fits without
@@ -417,10 +424,10 @@ Pre-state transcript (live on the 9040 lane, pristine 89ef994 tree;
 pair: TRUE | pair position: 2,3 of 20 ... values: 0 / 24 | typeof:
 integer integer | hex: 00000000 00000018"; override 3/-1 -> "values:
 3 / 12 ... hex: 00000003 0000000c"; all four templates echo 0/24 — while
-the WRAPPER carries nothing: "wrapper fit (x$output) pair present: TRUE |
+the WRAPPER carries nothing: "wrapper fit (`x$output`) pair present: TRUE |
 values: 0 / 24" against "canonical provenance names: template,mode_
-effective,core_commit,request_fingerprint" and "canonical$provenance
-$effective_backcast is NULL: TRUE"; `result$raw` identical to the backend
+effective,core_commit,request_fingerprint" and
+"`canonical$provenance$effective_backcast` is NULL: TRUE"; `result$raw` identical to the backend
 list TRUE. Fail-closed shapes: non-integer horizons THROW at the rkalos R
 guard and at the wrapper's "whole number" wall (no envelope, hence no
 echo row); the 0/0 error rows live on the supplied-model bridge route and
