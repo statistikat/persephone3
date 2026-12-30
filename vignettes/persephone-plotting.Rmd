@@ -115,11 +115,12 @@ p  # The plotly object can be further customized
 
 # Hierarchical Plots
 
-For a hierarchy, `plot()` shows the original aggregate and its direct and
-indirect seasonal adjustments. Forecasts and 95% prediction intervals refer to
-the original aggregate's direct model. AO, LS, and TC markers also come from
-that model, rather than from its individual components. If forecast standard
-errors are absent, only the forecast line is shown.
+For a hierarchy, `plot()` shows the original aggregate and its available
+seasonal adjustments. Both dygraphs and Plotly use the selected aggregate's
+direct model for the original-series forecast and the AO, LS, and TC markers.
+Smoothing applies only to the observed lines. The dashed forecast line keeps
+its monthly or quarterly dates. The 95% prediction band covers the dates with
+standard errors, which can end before the forecast line does.
 
 ```{r hierarchical-plot}
 hts <- perHts(a = AirPassengers, b = AirPassengers, method = "x13")
@@ -127,8 +128,21 @@ hts$run()
 plot(hts, forecasts = TRUE, showOutliers = TRUE)
 ```
 
-Both features can be hidden independently. Before `run()`, only the original
-aggregate is plotted.
+For a grouped hierarchy, use `series` to choose an aggregate. With
+`adjustment = "indirect"` the aggregate has no direct model, so the plot
+shows the original series and the indirect adjustment without a forecast
+line or outlier markers.
+
+```{r grouped-hierarchical-plot}
+grouped <- perHts(a = UKgas, b = UKgas / 2, total = 1.5 * UKgas,
+                  groups = list(total = c("a", "b")), method = "tramoseats")
+grouped$run()
+plot(grouped, series = "total", plotEngine = "plotly", smooth = TRUE,
+     forecasts = TRUE)
+```
+
+You can hide forecasts and outliers independently. Before `run()`, only
+the original aggregate is plotted.
 
 ```{r hierarchical-plot-options}
 plot(hts, forecasts = FALSE, showOutliers = FALSE)

@@ -13,6 +13,7 @@ plotHierPlotly(
   annualComparison = NULL,
   series = NULL,
   showOutliers = TRUE,
+  forecasts = TRUE,
   ...
 )
 }
@@ -34,6 +35,9 @@ cubic interpolation; \code{"spline"}: the overshooting not-a-knot cubic spline)}
 
 \item{showOutliers}{logical, mark detected outliers with dots and dashed
 vertical lines}
+
+\item{forecasts}{logical, show the selected aggregate's direct forecast
+and its 95\% prediction band where standard errors are available.}
 
 \item{...}{passed to \code{\link[plotly:plot_ly]{plotly::plot_ly()}}}
 }

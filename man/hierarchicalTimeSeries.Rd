@@ -4,9 +4,8 @@
 \alias{hierarchicalTimeSeries}
 \title{R6 Class for hierarchical time series}
 \description{
-Combine mutliple objects of persephone objects into a new
-hierachical persephone object. On the resulting time series the user can perform direct and
-indirect seasonal adjustments.
+Combine series into a hierarchy for direct and indirect
+seasonal adjustment.
 }
 \examples{
 \dontrun{
@@ -74,26 +73,33 @@ or the named specifications of all nodes in a grouped hierarchy.}
 
     \item{\code{is_stale}}{Whether the direct aggregate or a component fit has stale settings.}
 
-    \item{\code{ts}}{the aggregated time series}
+    \item{\code{ts}}{The root series, or one column per root in a grouped hierarchy
+with multiple roots.}
 
     \item{\code{params}}{of all components and the aggregated series}
 
-    \item{\code{paramsDirect}}{params of the aggregated series}
+    \item{\code{paramsDirect}}{Parameters of the root series, or a named list
+for multiple roots.}
 
     \item{\code{adjustedIndirect}}{results from the indirect adjustment where
 all components are adjusted and then aggregated}
 
-    \item{\code{adjusted}}{results from the seasonal adjustment}
+    \item{\code{adjusted}}{Selected adjusted series. In a grouped hierarchy,
+\code{"direct"} selects direct results and both other modes select indirect results.}
 
     \item{\code{forecasts}}{Forecast contract for the chosen direct/indirect result.
 Indirect y/t/sa forecasts aggregate level series. s/i/cal are aggregated
 only for additive decompositions. Cross-component uncertainty remains
 unavailable without covariance; see the contract's availability table.
-Grouped indirect-only hierarchies return the adjusted forecast series
-for each aggregate in the same order as \code{$forecastsIndirect}.}
+Grouped hierarchies follow \verb{$adjusted}, returning a named list of
+direct forecast contracts in \code{"direct"} mode and indirectly adjusted
+forecast series in \code{"both"} and \code{"indirect"} modes. A grouped indirect
+forecast covers only the dates forecast by every leaf in that group.
+Returns \code{NULL} if no selected forecast is available.}
 
     \item{\code{forecastsIndirect}}{Forecast contract from fully indirect leaf
-adjustment, preserving each hierarchy level's aggregation weights.}
+adjustment, preserving each hierarchy level's aggregation weights.
+With \code{groups}, a named list of adjusted forecasts by aggregate.}
 
     \item{\code{adjustedDirect}}{see \link{perHts}}
 
@@ -194,14 +200,10 @@ Use named \code{td} or \code{user} inputs for individual nodes.}
 \link{native_userdefined} for the native backend and \verb{$output$user_defined}.}
       \item{\code{spec}}{Saved \verb{$specification} or \verb{$params} to use instead of the
 template for new series. Existing objects retain their initial model.}
-      \item{\code{weights}}{either a vector if the same weight is used for all time
-points or a list of ts objects or a mts object if the weight varies
-for different time points. They must have the same length as the
-number of components. Without weights, components are summed. With
-weights, aggregation is a weighted mean. Named inputs are aligned by
-component name. A short weight series must cover the first observation;
-its final value is carried forward only after its last supplied period.
-Parent weights can be inherited as sums of weighted child groups.}
+      \item{\code{weights}}{Constant or time-varying weights, matched by component
+name when supplied. Classic hierarchies use weighted means. With
+\code{groups}, each aggregate uses the weighted sum of its leaves. See
+\code{\link[=perHts]{perHts()}} for formats and alignment.}
       \item{\code{groups}}{named list that defines the aggregation structure: one
 entry per aggregate series with the names of its sub-series, e.g.
 \code{list(C20_21 = c("C20", "C21"), C = c("C20", "C21", "C22"))}. All
@@ -508,7 +510,9 @@ omitted, the single aggregate of the object is returned.}
     \if{html}{\out{<div class="arguments">}}
     \describe{
       \item{\code{component}}{character scalar name of the component to change; if empty, operate on aggregate}
-      \item{\code{iterate}}{logical: if TRUE, apply parameter changes to all components recursively}
+      \item{\code{iterate}}{If \code{TRUE}, apply parameter changes to all components
+recursively. For a grouped hierarchy with no component specified,
+\code{FALSE} updates only the root aggregates.}
       \item{\code{speclist}}{list with named arguments to be changed}
       \item{\code{...}}{named arguments to be changed (spec options forwarded to updateFun)}
       \item{\code{template}}{Replacement template, or NULL for incremental changes.}

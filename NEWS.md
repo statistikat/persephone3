@@ -35,6 +35,15 @@
 
 ## Hierarchies and dashboards
 
+* Grouped hierarchies match named weights to their leaves and derive
+  indirect adjustments and forecasts from current component fits.
+  Updating only the roots leaves nested aggregates unchanged.
+* Grouped `$forecasts` now follows `$adjusted`. Direct mode returns
+  direct forecast results by aggregate. Both other modes return
+  indirectly adjusted forecasts.
+* Hierarchy plots can show the selected aggregate's direct forecasts
+  with either plotting engine and either smoothing option. Prediction
+  intervals cover the dates with available standard errors.
 * `asNative()` keeps each classic aggregate's recorded direct or indirect
   choice when rebuilding a saved hierarchy.
 * Indirect-only hierarchies now return forecasts from their child series.
@@ -52,10 +61,10 @@
 
 ## Native X-13
 
-* The pinned rkalos dependency now includes Kalos `34405b7`, which speeds
-  up automatic X-13 estimation, outlier detection and forecast standard
-  errors. The wrapper also protects decision records and the sigma policy
-  from garbage collection when constructing R results.
+* The pinned rkalos dependency uses Kalos `75d7b8b`. This includes the
+  automatic X-13 estimation, outlier detection and forecast standard
+  error optimizations. The wrapper protects decision records and the
+  sigma policy from garbage collection when constructing R results.
 
 * Non-log pseudo-additive fits now restore level effects without zeroing
   adjusted, trend and irregular components. Residual trading-day diagnostics

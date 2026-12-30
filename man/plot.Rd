@@ -16,7 +16,8 @@
   series = NULL,
   plotEngine = c("dygraph", "plotly"),
   ...,
-  showOutliers = TRUE
+  showOutliers = TRUE,
+  forecasts = TRUE
 )
 
 \method{plot}{persephoneSingle}(
@@ -43,9 +44,11 @@ included in the plot (default: \code{FALSE})}
 \item{smooth}{logical flag or \code{"spline"} specifying if the series should be
 drawn as smoothed lines instead of straight line segments (default:
 \code{TRUE}, monotone piecewise cubic interpolation between the observations,
-which cannot overshoot the data); \code{"spline"} uses the overshooting
-not-a-knot cubic spline instead. Outlier markers and
-forecast bands are never smoothed.}
+which cannot overshoot the data). \code{"spline"} uses a not-a-knot cubic
+spline that can overshoot. In a hierarchy, smoothing applies only to
+observed lines. Forecasts, prediction bands and outlier markers retain
+their original dates. Classic hierarchy dygraphs use the observations
+directly when this argument is omitted.}
 
 \item{drawPoints}{logical flag indicating if a small dot should be drawn at
 each point, in
@@ -68,7 +71,10 @@ dygraphs plots) or \code{"plotly"} (plotly plots); both in the style of
 in the plot. For a hierarchy, only outliers from the selected aggregate's
 own fit are marked, at the original monthly or quarterly observations.}
 
-\item{forecasts}{logical flag indicating if forecasts should be plotted}
+\item{forecasts}{logical flag indicating if forecasts should be plotted.
+For a hierarchy, both engines use the selected aggregate's direct model
+for the original series. The 95\% prediction band covers the dates with
+standard errors. Indirect-only fits have no direct forecast to display.}
 }
 \value{
 Returns a \code{dygraphs} (if \code{plotEngine="dygraph"}) or \code{plotly}

@@ -150,6 +150,25 @@ plotlyLine <- function(p, d, col, name, color,
   }
 }
 
+# The polygon is drawn only over the part of the horizon with uncertainty.
+plotlyForecastBand <- function(p, data) {
+  band <- stats::na.omit(data[, c("Date", "lowerci", "upperci")])
+  if (nrow(band) < 2L) return(p)
+  p %>%
+    plotly::add_trace(
+      data = band, x = ~Date, y = ~upperci, name = "Upper limit",
+      type = "scatter", mode = "lines", showlegend = FALSE,
+      hoverinfo = "skip", line = list(width = 0)
+    ) %>%
+    plotly::add_trace(
+      data = band, x = ~Date, y = ~lowerci, name = "Lower limit",
+      type = "scatter", mode = "lines", showlegend = FALSE,
+      hoverinfo = "skip", line = list(width = 0),
+      fill = "tonexty",
+      fillcolor = paste0("rgba(", gsub(" ", "", p3_blue_rgb, fixed = TRUE), ",0.25)")
+    )
+}
+
 #' Interactive plotly plot for single persephone objects
 #'
 #' Creates an interactive time series plot in the style of [plotSeasIrrCal()]
@@ -272,27 +291,7 @@ plotSinglePlotly <- function(
           drawPoints = dp, dashed = TRUE
         )
     }
-    if (withInterval) {
-      # the confidence band: filled between lowerci and upperci
-      band <- stats::na.omit(d[, c("Date", "lowerci", "upperci")])
-      if (nrow(band) > 1) {
-        p <- p %>%
-          plotly::add_trace(
-            data = band, x = ~Date, y = ~upperci,
-            type = "scatter", mode = "lines", showlegend = FALSE,
-            hoverinfo = "skip", line = list(width = 0)
-          ) %>%
-          plotly::add_trace(
-            data = band, x = ~Date, y = ~lowerci,
-            type = "scatter", mode = "lines", showlegend = FALSE,
-            hoverinfo = "skip", line = list(width = 0),
-            fill = "tonexty",
-            fillcolor = paste0(
-              "rgba(", gsub(" ", "", p3_blue_rgb, fixed = TRUE), ",0.25)"
-            )
-          )
-      }
-    }
+    if (withInterval) p <- plotlyForecastBand(p, d)
   }
 
   if (!is.null(annualComparison)) {
@@ -305,6 +304,8 @@ plotSinglePlotly <- function(
 #' @inheritParams plotSinglePlotly
 #' @param x a `hierarchicalTimeSeries` object
 #' @param series name of the selected aggregate in groups mode
+#' @param forecasts logical, show the selected aggregate's direct forecast
+#'   and its 95% prediction band where standard errors are available.
 #' @keywords internal
 plotHierPlotly <- function(
   x,
@@ -315,73 +316,38 @@ plotHierPlotly <- function(
   annualComparison = NULL,
   series = NULL,
   showOutliers = TRUE,
+  forecasts = TRUE,
   ...
 ) {
-  dp <- drawPoints && !isSmoothed(smooth)
-  focus <- hierFocus(x, series)
-  y <- focus$y
-  if (is.null(focus$sa_dir) && is.null(focus$sa_indir)) {
-    if (is.null(main)) {
-      main <- hierPlotTitle("Original Aggregate Series", focus$name)
-    }
-    d <- dyData(y, smooth = smooth, smooth_cols = "V1")
-    p <- plotly::plot_ly(...) %>%
-      plotlyLine(d, "V1", "Original",
-        color = p3_series_colors[["Original"]],
-        drawPoints = dp
-      )
-  } else {
-    if (is.null(main)) {
-      main <- hierPlotTitle(
-        "Original, Directly and Indirectly Adjusted Aggregate Series",
-        focus$name
-      )
-    }
-    ts <- y
-    series_names <- "y"
-    labels <- c(y = "Original")
-    if (!is.null(focus$sa_dir)) {
-      ts <- cbind(ts, focus$sa_dir)
-      series_names <- c(series_names, "sa_dir")
-      labels <- c(labels, sa_dir = "Direct SA")
-    }
-    if (!is.null(focus$sa_indir)) {
-      ts <- cbind(ts, focus$sa_indir)
-      series_names <- c(series_names, "sa_indir")
-      labels <- c(labels, sa_indir = "Indirect SA")
-    }
-    colnames(ts) <- series_names
-    d <- dyData(ts, smooth = smooth, smooth_cols = series_names)
-    colors <- c(
-      y = p3_series_colors[["Original"]],
-      sa_dir = p3_series_colors[["Direct SA"]],
-      sa_indir = p3_series_colors[["Indirect SA"]]
-    )
-    p <- plotly::plot_ly(...)
-    for (sn in series_names) {
-      p <- p %>%
-        plotlyLine(d, sn, unname(labels[sn]),
-          color = unname(colors[sn]),
-          drawPoints = dp
-        )
-    }
-    outliers <- hierOutliers(focus$object, y, showOutliers && !is.null(focus$sa_dir))
-    for (type in names(outliers)) {
-      points <- outliers[[type]]
-      color <- hierOutlierColors[[type]]
-      p <- p %>%
-        plotly::add_trace(
-          x = points$date, y = points$value, type = "scatter",
-          mode = "markers", name = type, marker = list(color = color, size = 5),
-          hovertemplate = paste0(type, " %{x|%Y-%m-%d}<extra></extra>")
-        ) %>%
-        p3_add_shapes(plotlyVLines(points$date, color, dash = "dash"))
-    }
+  view <- hierPlotData(x, series, main, smooth, showOutliers, forecasts)
+  p <- plotly::plot_ly(...)
+  for (col in names(view$labels)) {
+    label <- view$labels[[col]]
+    p <- plotlyLine(p, view$data, col, label, color = p3_series_colors[[label]],
+                    drawPoints = drawPoints && !isSmoothed(smooth))
+  }
+  for (type in names(view$outliers)) {
+    points <- view$outliers[[type]]
+    color <- hierOutlierColors[[type]]
+    p <- p %>%
+      plotly::add_trace(
+        x = points$date, y = points$value, type = "scatter",
+        mode = "markers", name = type, marker = list(color = color, size = 5),
+        hovertemplate = paste0(type, " %{x|%Y-%m-%d}<extra></extra>")
+      ) %>%
+      p3_add_shapes(plotlyVLines(points$date, color, dash = "dash"))
+  }
+  future <- view$future
+  if (!is.null(future)) {
+    p <- plotlyLine(p, future, "forecast", "Forecasts",
+                    color = p3_series_colors[["Forecasts"]], dashed = TRUE,
+                    drawPoints = drawPoints || nrow(future) == 1L)
+    if (!is.null(future$lowerci)) p <- plotlyForecastBand(p, future)
   }
   if (!is.null(annualComparison)) {
-    p <- p %>% plotlyAnnualLines(p3_ann_dates(y, annualComparison))
+    p <- p %>% plotlyAnnualLines(p3_ann_dates(view$y, annualComparison))
   }
-  plotlyTsLayout(p, main = main, rangeSelector = rangeSelector)
+  plotlyTsLayout(p, main = view$main, rangeSelector = rangeSelector)
 }
 
 #' Interactive plotly plot of the seasonal, irregular and calendar components

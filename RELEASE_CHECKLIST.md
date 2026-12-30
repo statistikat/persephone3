@@ -17,6 +17,22 @@ previously different overall grades now agree. Compare unrounded p-values
 separately from the grades. Run [the regression tests](inst/tinytest/test-native-quality.R)
 for threshold boundaries, quarterly data, saved fits and older objects.
 
+## Local grouped hierarchy checks, 2026-12-30
+
+On Apple Silicon with R 4.6.2, rkalos `8b6d09f` and Kalos `75d7b8b`,
+all 8,588 Java-free checks and 41 lifecycle steps passed. The new
+[grouped results](inst/tinytest/test-native-grouped-results.R) and
+[forecast plot](inst/tinytest/test-hierarchical-forecast-plot.R) tests cover
+named weights, component refits, root selection, overlapping forecast
+periods and both plotting engines. The source package passed
+`R CMD check --as-cran --no-tests` with incoming checks disabled.
+
+The application suite passed 14,037 checks with JDemetra+ 3.9.0 and
+14,055 with 3.10.0. Both bridge runs passed 6,739 checks. On the 936
+shared Eurostat fits, all 17,736 individual and 936 overall grades matched
+the 3.9.0 reference. The 12 shared rejections and the one extra native
+fit all came from the same 18-observation series.
+
 ## Local hierarchy and reference checks, 2026-12-29
 
 On Apple Silicon with R 4.6.2 and rkalos `de0366f`, the hierarchy branch
@@ -71,7 +87,19 @@ Apple Silicon macOS with R 4.5.2. The reference used JD+ 3.9.0.
   unavailable from saved native fits explain all 15 differences between
   Good and Uncertain. See the [grading rules](vignettes/persephone-diagnostics.Rmd).
 
-Hosted checks and domain review for this revision remain open.
+## Backend verification on 2026-12-30
+
+After [PR 20](https://github.com/statistikat/persephone3/pull/20) merged,
+all nine Linux and Windows jobs passed on `e83b7da`. These covered the
+[native backend including R 4.1.0](https://github.com/statistikat/persephone3/actions/runs/52664463710),
+[package and reference tests](https://github.com/statistikat/persephone3/actions/runs/52664463721),
+[coverage](https://github.com/statistikat/persephone3/actions/runs/52664463859)
+and [site preview](https://github.com/statistikat/persephone3/actions/runs/52664463625).
+The local Apple Silicon run on the same sources passed 8,348 Java-free
+checks, 13,797 checks with JDemetra+ 3.9.0 and 13,815 with 3.10.0.
+The hosted results above predate the grouped hierarchy changes. Repeat
+the hosted checks on the release candidate. Domain review and
+publication decisions remain open.
 
 ## Checks for the release candidate
 

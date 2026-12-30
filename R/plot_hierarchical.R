@@ -6,13 +6,15 @@
 # where the aggregate series are not adjusted themselves) is NULL and is left
 # out of the plot.
 hierFocus <- function(x, series = NULL) {
+  indirect_only <- identical(x$adjustmentMode, "indirect")
   if (is.null(x$groups)) {
+    fitted <- !is.null(x$output) || !is.null(x$result)
     return(list(
       name = x$aggregate_name,
       object = x,
       y = x$ts,
-      sa_dir = x$adjustedDirect,
-      sa_indir = x$adjustedIndirect
+      sa_dir = if (fitted && !indirect_only) x$adjustedDirect,
+      sa_indir = if (fitted || indirect_only) x$adjustedIndirect
     ))
   }
   aggs <- x$getSeries(aggregates = TRUE)
@@ -38,7 +40,7 @@ hierFocus <- function(x, series = NULL) {
     name = agg,
     object = object,
     y = object$ts,
-    sa_dir = tryCatch(x$getAdjustedDirect(agg), error = function(e) NULL),
+    sa_dir = if (!indirect_only) tryCatch(x$getAdjustedDirect(agg), error = function(e) NULL),
     sa_indir = tryCatch(x$getAdjustedIndirect(agg), error = function(e) NULL)
   )
 }
@@ -46,6 +48,56 @@ hierFocus <- function(x, series = NULL) {
 # plot title for an aggregate series with the name of the aggregate in brackets
 hierPlotTitle <- function(title, name) {
   if (is.null(name)) title else paste0(title, " (", name, ")")
+}
+
+# The direct model forecasts the original aggregate. Keep these points on
+# their own grid even when the observed lines are drawn on a finer grid.
+hierForecastData <- function(object) {
+  fit <- fitted_plot_series(object)
+  point <- fit$y_f
+  if (!length(point) || !any(is.finite(point))) return(NULL)
+  out <- data.frame(
+    Date = timesToDates(time(point), frequency(point)),
+    forecast = as.numeric(point)
+  )
+  se <- fit$y_ef
+  # Standard errors may cover only the first year of a longer forecast.
+  if (length(se) && length(se) <= length(point) && any(is.finite(se)) &&
+      frequency(se) == frequency(point) && identical(stats::start(se), stats::start(point))) {
+    margin <- rep(NA_real_, length(point))
+    margin[seq_along(se)] <- 1.96 * as.numeric(se)
+    out$lowerci <- out$forecast - margin
+    out$upperci <- out$forecast + margin
+  }
+  out
+}
+
+# Keep both plotting engines on the same aggregate, components and horizon.
+hierPlotData <- function(x, series, main, smooth, showOutliers, forecasts,
+                         marker_columns = FALSE) {
+  focus <- hierFocus(x, series)
+  history <- Filter(Negate(is.null),
+                    list(y = focus$y, sa_dir = focus$sa_dir, sa_indir = focus$sa_indir))
+  labels <- c(y = "Original", sa_dir = "Direct SA", sa_indir = "Indirect SA")[names(history)]
+  if (is.null(main)) {
+    title <- if (length(history) > 1L) {
+      "Original, Directly and Indirectly Adjusted Aggregate Series"
+    } else {
+      "Original Aggregate Time Series"
+    }
+    main <- hierPlotTitle(title, focus$name)
+  }
+  direct <- !is.null(focus$sa_dir)
+  outliers <- hierOutliers(focus$object, focus$y, direct && showOutliers)
+  observed <- do.call(cbind, history)
+  if (is.null(dim(observed))) dim(observed) <- c(length(observed), 1L)
+  colnames(observed) <- names(history)
+  if (marker_columns) observed <- hierMarkerSeries(observed, focus$y, outliers)
+  list(
+    main = main, y = focus$y, labels = labels, outliers = outliers,
+    data = dyData(observed, smooth = smooth, smooth_cols = names(history)),
+    future = if (direct && isTRUE(forecasts)) hierForecastData(focus$object)
+  )
 }
 
 # Use the selected aggregate's own fit. Its children can have different
@@ -129,7 +181,10 @@ dyHierOutliers <- function(graph, outliers) {
 #' @name plot
 #' @param x an object of class [persephone].
 #' @param main plot title (`""`: no title)
-#' @param forecasts logical flag indicating if forecasts should be plotted
+#' @param forecasts logical flag indicating if forecasts should be plotted.
+#'   For a hierarchy, both engines use the selected aggregate's direct model
+#'   for the original series. The 95% prediction band covers the dates with
+#'   standard errors. Indirect-only fits have no direct forecast to display.
 #' @param showOutliers logical flag specifying if outliers should be highlighted
 #'   in the plot. For a hierarchy, only outliers from the selected aggregate's
 #'   own fit are marked, at the original monthly or quarterly observations.
@@ -138,9 +193,11 @@ dyHierOutliers <- function(graph, outliers) {
 #' @param smooth logical flag or `"spline"` specifying if the series should be
 #'   drawn as smoothed lines instead of straight line segments (default:
 #'   `TRUE`, monotone piecewise cubic interpolation between the observations,
-#'   which cannot overshoot the data); `"spline"` uses the overshooting
-#'   not-a-knot cubic spline instead. Outlier markers and
-#'   forecast bands are never smoothed.
+#'   which cannot overshoot the data). `"spline"` uses a not-a-knot cubic
+#'   spline that can overshoot. In a hierarchy, smoothing applies only to
+#'   observed lines. Forecasts, prediction bands and outlier markers retain
+#'   their original dates. Classic hierarchy dygraphs use the observations
+#'   directly when this argument is omitted.
 #' @param drawPoints logical flag indicating if a small dot should be drawn at
 #'   each point, in
 #'   addition to a line going through the point.
@@ -188,365 +245,57 @@ dyHierOutliers <- function(graph, outliers) {
 #'   dyHighlight dyAnnotation dyPlotter dyEvent
 #' @import ggplot2
 #' @export
-plot.hierarchicalTimeSeries <- function(x, main=NULL,
-                            rangeSelector=FALSE, smooth=TRUE, drawPoints=FALSE,
-                            annualComparison=NULL,
-                            series=NULL,
-                            plotEngine = c("dygraph", "plotly"), ...,
-                            showOutliers = TRUE){
-
+plot.hierarchicalTimeSeries <- function(
+  x, main = NULL, rangeSelector = FALSE, smooth = TRUE, drawPoints = FALSE,
+  annualComparison = NULL, series = NULL, plotEngine = c("dygraph", "plotly"),
+  ..., showOutliers = TRUE, forecasts = TRUE
+) {
   plotEngine <- match.arg(plotEngine)
-  if (is.null(x$groups) && is.null(series) && missing(smooth) && plotEngine == "dygraph")
-    return(plot_aggregate_observations(x, main, rangeSelector, drawPoints, annualComparison,
-                                       showOutliers = showOutliers, ...))
   if (plotEngine == "plotly") {
     return(plotHierPlotly(
-      x,
-      main = main,
-      rangeSelector = rangeSelector,
-      smooth = smooth,
-      drawPoints = drawPoints,
-      annualComparison = annualComparison,
-      series = series,
-      showOutliers = showOutliers,
-      ...
+      x, main = main, rangeSelector = rangeSelector, smooth = smooth,
+      drawPoints = drawPoints, annualComparison = annualComparison,
+      series = series, showOutliers = showOutliers, forecasts = forecasts, ...
     ))
   }
 
-  # Helper function for annual comparison
-  annComp <- function(ts, annualComparison){
-
-    annCompVec <- format(time(ts)[cycle(ts) == annualComparison])
-    if (frequency(ts) == 12) {
-      annCompLab <- month.abb[annualComparison]
-      #annCompLab <- month.name[annualComparison]
-      annCompVec <- paste0(substr(annCompVec, 1, 4), "-",
-                           stringfix(annualComparison, 2, "0"),
-                           "-01")
-    }else if (frequency(ts) == 4) {
-      annCompLab <- paste0("Q", annualComparison)
-      #annCompLab <- paste0(annualComparison,". Quarter")
-      annCompVec <- paste0(substr(annCompVec, 1, 4), "-",
-                           stringfix(c(1, 4, 7, 10)[annualComparison],
-                                   2, "0"), "-01")
-    }
-    return(list(annCompVec = annCompVec, annCompLab = annCompLab))
-
+  # Preserve the original monthly or quarterly observations by default
+  # for classic hierarchy dygraphs.
+  if (missing(smooth) && is.null(x$groups) && is.null(series)) smooth <- FALSE
+  view <- hierPlotData(x, series, main, smooth, showOutliers, forecasts,
+                       marker_columns = TRUE)
+  data <- view$data
+  future <- view$future
+  if (!is.null(future)) data <- merge(data, future, by = "Date", all = TRUE)
+  graph <- dygraph(data, main = view$main)
+  for (col in names(view$labels)) {
+    label <- view$labels[[col]]
+    graph <- dySeries(graph, col, label = label, color = p3_series_colors[[label]],
+                      drawPoints = drawPoints && col == "y" && !isSmoothed(smooth))
   }
-
-  preRunPlot <- function(ts, main = main, rangeSelector=rangeSelector,
-                         drawPoints=drawPoints,
-                         annualComparison=annualComparison){
-
-    if (is.null(main)) {
-      main <- "Original Aggregate Time Series"
-    }
-
-    dp <- drawPoints && !isSmoothed(smooth)
-    graphObj <- dygraph(
-      dyData(ts, smooth = smooth, smooth_cols = "V1"),
-      main = main
-    ) %>%
-      dySeries(
-        "V1",
-        label = "Original",
-        color = p3_series_colors[["Original"]],
-        drawPoints = dp
-      )
-
-    if (rangeSelector) {
-      graphObj <- graphObj %>%
-        dyRangeSelector(height = 20)
-    }
-    if (!is.null(annualComparison)) {
-      annCompRes <- annComp(ts, annualComparison)
-      for (i in 1:length(annCompRes[["annCompVec"]])) {
-        graphObj <- graphObj %>%
-          #dyEvent(annCompRes[["annCompVec"]][i],
-          # paste(substr(annCompRes[["annCompVec"]][i],1,4),
-          # annCompRes[["annCompLab"]]),labelLoc = "bottom",color="lightgrey")
-          dyEvent(annCompRes[["annCompVec"]][i], annCompRes[["annCompLab"]],
-                  labelLoc = "bottom", color = "lightgrey")
-      }
-    }
-
-    graphObj
-
+  graph <- dyHierOutliers(graph, view$outliers)
+  if (!is.null(future)) {
+    # Custom bars require all three values at every point. If the standard
+    # errors end earlier, draw their band separately from the full line.
+    band <- !is.null(future$lowerci)
+    bars <- band && !anyNA(future$lowerci)
+    columns <- if (bars) c("lowerci", "forecast", "upperci") else "forecast"
+    graph <- dySeries(graph, columns, label = "Forecasts",
+                      color = p3_series_colors[["Forecasts"]], strokePattern = "dashed",
+                      drawPoints = drawPoints || nrow(future) == 1L)
+    if (band && !bars) graph <- p3_band_series(graph)
   }
-
-  postRunPlot <- function(
-    focus, main = main, rangeSelector = rangeSelector,
-    drawPoints = drawPoints, annualComparison = annualComparison) {
-
-    if (is.null(main)) {
-      main <- hierPlotTitle(
-        "Original, Directly and Indirectly Adjusted Aggregate Series",
-        focus$name
-      )
-    }
-
-    y <- focus$y
-    sa_dir <- focus$sa_dir
-    sa_indir <- focus$sa_indir
-
-    # Forecasts not implemented yet
-
-    # ppm_y_f <- x$output$user_defined$preprocessing.model.y_f # nolint
-    # ppm_y_ef <- x$output$user_defined$preprocessing.model.y_ef # nolint
-
-    # Initialize Graph Object
-    # # Back-/Forecasts
-    # if (forecasts & !is.null(ppm_y_f) & !is.null(ppm_y_ef)) {
-    #   lowerci <- ppm_y_f - 1.96 * ppm_y_ef
-    #   upperci <- ppm_y_f + 1.96 * ppm_y_ef
-    #   ts <- cbind(y, t, sa, ppm_y_f, lowerci, upperci)
-    #
-    #   graphObj <- dygraph(ts, main = main) %>%
-    #     dySeries("y", label = "Original", drawPoints = drawPoints) %>%
-    #     dySeries("sa", label = "Seasonally Adjusted") %>%
-    #     dySeries("t", label = "Trend") %>%
-    #     dySeries(c("lowerci", "ppm_y_f", "upperci"), label = "Forecasts",
-    #              strokePattern = "dashed", drawPoints = drawPoints) %>%
-    #     dyLegend(width = 400)
-    #
-    # }else{
-      # only the adjustments that are available are plotted
-      series_names <- "y"
-      labels <- c(y = "Original")
-      ts <- y
-      if (!is.null(sa_dir)) {
-        ts <- cbind(ts, sa_dir)
-        series_names <- c(series_names, "sa_dir")
-        labels <- c(labels, sa_dir = "Direct SA")
-      }
-      if (!is.null(sa_indir)) {
-        ts <- cbind(ts, sa_indir)
-        series_names <- c(series_names, "sa_indir")
-        labels <- c(labels, sa_indir = "Indirect SA")
-      }
-      colnames(ts) <- series_names
-
-      dp <- drawPoints && !isSmoothed(smooth)
-      colors <- c(
-        y = p3_series_colors[["Original"]],
-        sa_dir = p3_series_colors[["Direct SA"]],
-        sa_indir = p3_series_colors[["Indirect SA"]]
-      )
-      outliers <- hierOutliers(focus$object, y, showOutliers && !is.null(sa_dir))
-      ts <- hierMarkerSeries(ts, y, outliers)
-      graphObj <- dygraph(
-        dyData(ts, smooth = smooth, smooth_cols = series_names),
-        main = main
-      )
-      for (sn in series_names) {
-        graphObj <- graphObj %>%
-          dySeries(
-            sn,
-            label = unname(labels[sn]),
-            color = unname(colors[sn]),
-            drawPoints = dp && sn == "y"
-          )
-      }
-      graphObj <- graphObj %>% dyLegend(width = 290)
-    # }
-
-    graphObj <- dyHierOutliers(graphObj, outliers)
-
-    if (rangeSelector) {
-      graphObj <- graphObj %>%
-        dyRangeSelector(height = 20)
-    }
-
-    if (!is.null(annualComparison)) {
-      annCompRes <- annComp(ts, annualComparison)
-      for (i in 1:length(annCompRes[["annCompVec"]])) {
-        graphObj <- graphObj %>%
-          dyEvent(annCompRes[["annCompVec"]][i], annCompRes[["annCompLab"]],
-                  labelLoc = "bottom", color = "lightgrey")
-      }
-    }
-
-    graphObj <- graphObj %>%
-      dyHighlight(highlightSeriesOpts = list(strokeWidth = 2),
-                  highlightCircleSize = 4, highlightSeriesBackgroundAlpha = 0.5)
-
-    graphObj
+  if (length(view$labels) > 1L) {
+    graph <- dyLegend(graph, width = if (is.null(future)) 290 else 400)
   }
-
-  # the plot shows the adjustments that are available; in 'groups' mode with
-  # adjustment = "indirect" the aggregates have no own output, but the indirect
-  # adjustment is available
-  focus <- hierFocus(x, series)
-  if (!is.null(focus$sa_dir) || !is.null(focus$sa_indir)) {
-
-    graphObj <- postRunPlot(
-      focus = focus, main = main, rangeSelector = rangeSelector,
-      drawPoints = drawPoints, annualComparison = annualComparison
-    )
-    p3_fluid(graphObj)
-
-  }else{
-    ts <- if (is.null(x$groups)) x$ts else focus$y
-    p3_fluid(preRunPlot(
-      ts = ts,
-      main = if (is.null(main)) hierPlotTitle("Original Aggregate Time Series", focus$name) else main,
-      rangeSelector = rangeSelector,
-      drawPoints = drawPoints,
-      annualComparison = annualComparison
-    ))
+  if (rangeSelector) graph <- dyRangeSelector(graph, height = 20)
+  if (!is.null(annualComparison)) {
+    y <- view$y
+    dates <- timesToDates(time(y)[cycle(y) == annualComparison], frequency(y))
+    label <- if (frequency(y) == 4) paste0("Q", annualComparison) else month.abb[annualComparison]
+    for (date in as.character(dates)) {
+      graph <- dyEvent(graph, date, label, labelLoc = "bottom", color = "lightgrey")
+    }
   }
-}
-
-plot_aggregate_observations <- function(x, main=NULL,
-                            rangeSelector=TRUE, drawPoints=FALSE,
-                            annualComparison=NULL, forecasts=TRUE,
-                            showOutliers=TRUE, ...){
-
-  # Helper function for annual comparison
-  annComp <- function(ts, annualComparison){
-
-    annCompVec <- format(time(ts)[cycle(ts) == annualComparison])
-    if (frequency(ts) == 12) {
-      annCompLab <- month.abb[annualComparison]
-      #annCompLab <- month.name[annualComparison]
-      annCompVec <- paste0(substr(annCompVec, 1, 4), "-",
-                           stringfix(annualComparison, 2, "0"),
-                           "-01")
-    }else if (frequency(ts) == 4) {
-      annCompLab <- paste0("Q", annualComparison)
-      #annCompLab <- paste0(annualComparison,". Quarter")
-      annCompVec <- paste0(substr(annCompVec, 1, 4), "-",
-                           stringfix(c(1, 4, 7, 10)[annualComparison],
-                                   2, "0"), "-01")
-    }
-    return(list(annCompVec = annCompVec, annCompLab = annCompLab))
-
-  }
-
-  preRunPlot <- function(ts, rangeSelector=rangeSelector, drawPoints=drawPoints,
-                         annualComparison=annualComparison){
-
-    if (is.null(main)) {
-      main <- hierPlotTitle("Original Aggregate Time Series", x$aggregate_name)
-    }
-
-    graphObj <- dygraph(ts, main = main) %>%
-      dySeries("V1", label = "Original", drawPoints = drawPoints)
-
-    if (rangeSelector) {
-      graphObj <- graphObj %>%
-        dyRangeSelector(height = 20)
-    }
-    if (!is.null(annualComparison)) {
-      annCompRes <- annComp(ts, annualComparison)
-      for (i in 1:length(annCompRes[["annCompVec"]])) {
-        graphObj <- graphObj %>%
-          #dyEvent(annCompRes[["annCompVec"]][i],
-          # paste(substr(annCompRes[["annCompVec"]][i],1,4),
-          # annCompRes[["annCompLab"]]),labelLoc = "bottom",color="lightgrey")
-          dyEvent(annCompRes[["annCompVec"]][i], annCompRes[["annCompLab"]],
-                  labelLoc = "bottom", color = "lightgrey")
-      }
-    }
-
-    graphObj
-
-  }
-
-  postRunPlot <- function(
-    main = main, rangeSelector = rangeSelector, drawPoints = drawPoints,
-    annualComparison = annualComparison) {
-
-    if (is.null(main)) {
-      main <- hierPlotTitle("Original, Directly and Indirectly Adjusted Aggregate Series",
-                            x$aggregate_name)
-    }
-
-    y <- x$ts
-    sa_dir <- x$adjustedDirect
-    sa_indir <- x$adjustedIndirect
-
-    series <- cbind(y, sa_dir, sa_indir)
-    forecast <- chart_series$y_f
-    forecast_se <- chart_series$y_ef
-    has_forecast <- isTRUE(forecasts) && !is.null(forecast) &&
-      length(forecast) > 0L && any(is.finite(forecast))
-    has_interval <- has_forecast && !is.null(forecast_se) &&
-      length(forecast_se) == length(forecast) &&
-      identical(tsp(forecast_se), tsp(forecast))
-
-    if (has_forecast) {
-      series_names <- colnames(series)
-      series <- cbind(series, forecast)
-      colnames(series) <- c(series_names, "forecast")
-      if (has_interval) {
-        lowerci <- forecast - 1.96 * forecast_se
-        upperci <- forecast + 1.96 * forecast_se
-        series_names <- colnames(series)
-        series <- cbind(series, lowerci, upperci)
-        colnames(series) <- c(series_names, "lowerci", "upperci")
-      }
-    }
-
-    outliers <- hierOutliers(x, y, showOutliers)
-    series <- hierMarkerSeries(series, y, outliers)
-
-    graphObj <- dygraph(series, main = main) %>%
-      dySeries("y", label = "Original", drawPoints = drawPoints) %>%
-      dySeries("sa_dir", label = "Direct SA") %>%
-      dySeries("sa_indir", label = "Indirect SA") %>%
-      dyLegend(width = if (has_forecast) 400 else 290)
-
-    graphObj <- dyHierOutliers(graphObj, outliers)
-
-    # Configure colors before collapsing the three forecast columns into
-    # custom bars: dySeries otherwise initializes colors from the raw columns.
-    if (has_forecast) {
-      forecast_columns <- if (has_interval) {
-        c("lowerci", "forecast", "upperci")
-      } else {
-        "forecast"
-      }
-      graphObj <- dySeries(graphObj, forecast_columns, label = "Forecasts",
-                           strokePattern = "dashed", drawPoints = drawPoints)
-    }
-    if (rangeSelector) {
-      graphObj <- graphObj %>%
-        dyRangeSelector(height = 20)
-    }
-
-    if (!is.null(annualComparison)) {
-      annCompRes <- annComp(series, annualComparison)
-      for (i in 1:length(annCompRes[["annCompVec"]])) {
-        graphObj <- graphObj %>%
-          dyEvent(annCompRes[["annCompVec"]][i], annCompRes[["annCompLab"]],
-                  labelLoc = "bottom", color = "lightgrey")
-      }
-    }
-
-    graphObj <- graphObj %>%
-      dyHighlight(highlightSeriesOpts = list(strokeWidth = 2),
-                  highlightCircleSize = 4, highlightSeriesBackgroundAlpha = 0.5)
-
-    graphObj
-  }
-
-  chart_series <- fitted_plot_series(x)
-  if (!is.null(chart_series)) {
-
-    graphObj <- postRunPlot(
-      main = main, rangeSelector = rangeSelector, drawPoints = drawPoints,
-      annualComparison = annualComparison
-    )
-    graphObj
-
-  }else{
-    ts <- x$ts
-    preRunPlot(
-      ts = ts,
-      rangeSelector = rangeSelector,
-      drawPoints = drawPoints,
-      annualComparison = annualComparison
-    )
-  }
+  p3_fluid(graph)
 }

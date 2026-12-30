@@ -171,11 +171,27 @@ hts_cl$run()
 window(hts_cl$getAdjustedIndirect("all"), start = c(2010, 1), end = c(2010, 6))
 ```
 
-With `adjustment = "both"` the aggregates are adjusted directly as well and
-both results are available (`$getAdjustedDirect()` and
-`$getAdjustedIndirect()`); with `adjustment = "direct"` only the direct
-adjustment is computed. `$getUnchainedIndirect()` returns the aggregate of
-step 3, before it is chain linked again. Trading day regressors for the
+With `groups`, named weights match the leaves of each aggregate. For example,
+`weights = list(all = c(c = 0.2, a = 0.5, b = 0.3))` gives the same weights
+as in the example above. Unnamed weights follow the order of the leaves.
+The grouped calculation uses the weights as supplied, without normalizing
+them. `$getUnchainedIndirect()` returns the aggregate of step 3, before it is
+chain linked again.
+
+The default `adjustment = "both"` makes both results available through
+`$getAdjustedDirect()` and `$getAdjustedIndirect()`. In both this mode and
+`"indirect"` mode, `$adjusted$all` and `$forecasts$all` give the indirectly
+adjusted levels and forecasts. In `"direct"` mode, use `$adjusted$all` and
+`$forecasts$all$points$sa` for the direct model. After a component refit,
+the next indirect calculation uses that component's new results. For nested
+groups, `$updateParams(iterate = FALSE)` updates only the top-level aggregates.
+
+An indirect forecast covers the dates forecast by every leaf in the group.
+For example, if one leaf forecasts January through December and another
+forecasts May through October, the aggregate covers May through October.
+When the periods do not overlap, the group has no indirect forecast.
+
+Trading day regressors for the
 individual series are given with `td`, either one regressor set for all
 series or a named list with one entry per series, e.g.
 `td = list(a = td_a, c = td_c)`. The further user-defined regressors of the

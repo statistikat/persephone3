@@ -203,6 +203,11 @@ in R. Open it with `vignette("release-review", package = "persephone3")`.
   The label appears in printed summaries, plots and the dashboard.
   `$qualityTable()` adds a display label and retains the original component
   paths. Grouped hierarchies already use the names supplied in `groups`.
+- **Read grouped forecasts.** With `groups`, named weights follow the
+  leaf names. After a child refit, indirect results use the updated fits.
+  In direct mode, `$forecasts` contains each aggregate's forecast result.
+  In both and indirect modes, it contains adjusted forecast series.
+  Use `$forecastsDirect` to inspect the direct models separately.
 - **Reconcile a hierarchy.** For a fitted additive `perHts()` hierarchy,
   `$reconcile()` returns adjusted component levels that add up to the
   directly adjusted root totals.
