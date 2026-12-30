@@ -127,7 +127,11 @@ indirectSeriesMap <- function(node, prefix = "") {
     names(out) <- vapply(aggs, aggPath, "", prefix = prefix)
     return(out)
   }
-  out <- list(tryCatch(node$adjustedIndirect, error = function(e) NULL))
+  # A selected indirect result respects the choices made at lower levels.
+  # Otherwise the indirect comparison is the fully indirect series.
+  out <- list(tryCatch({
+    if (isTRUE(node$indirect)) node$adjusted else node$adjustedIndirect
+  }, error = function(e) NULL))
   names(out) <- prefix
   for (nm in names(node$components)) {
     out <- c(out, indirectSeriesMap(node$components[[nm]], aggPath(prefix, nm)))
@@ -135,22 +139,24 @@ indirectSeriesMap <- function(node, prefix = "") {
   out
 }
 
-# the component ids of the rows of the quality overview that belong to an
-# aggregate: the aggregates of the `groups` mode; in the classic mode the
-# aggregate of the object itself and, recursively, the aggregates of its
-# hierarchical components
-directAggIds <- function(node, prefix = "") {
-  if (!inherits(node, "hierarchicalTimeSeries")) {
-    return(character(0))
-  }
+# Classic children own their fitting mode, whereas grouped aggregates share one.
+aggregateModeMap <- function(node, prefix = "") {
+  if (!inherits(node, "hierarchicalTimeSeries")) return(character())
+  mode <- node$adjustmentMode %||% environment(node$run)$private$adjustment
   if (!is.null(node$groups)) {
-    return(vapply(names(node$groups), aggPath, "", prefix = prefix))
+    ids <- vapply(names(node$groups), aggPath, "", prefix = prefix)
+    return(stats::setNames(rep(mode, length(ids)), ids))
   }
-  out <- prefix
+  out <- stats::setNames(mode, prefix)
   for (nm in names(node$components)) {
-    out <- c(out, directAggIds(node$components[[nm]], aggPath(prefix, nm)))
+    out <- c(out, aggregateModeMap(node$components[[nm]], aggPath(prefix, nm)))
   }
   out
+}
+
+# Older R6 objects retain an agg_table() method that calls this helper.
+directAggIds <- function(node, prefix = "") {
+  names(aggregateModeMap(node, prefix))
 }
 
 printDiagnostics <- function(x) {

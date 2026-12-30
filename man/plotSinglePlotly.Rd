@@ -21,7 +21,8 @@ plotSinglePlotly(
 
 \item{main}{plot title (NULL: default title, \code{""}: no title)}
 
-\item{forecasts}{logical, plot the forecasts with confidence band}
+\item{forecasts}{logical, show all forecast dates, using a marker for a single
+point and a 95\% prediction band where standard errors are available}
 
 \item{showOutliers}{logical, mark detected outliers with dots and dashed
 vertical lines}

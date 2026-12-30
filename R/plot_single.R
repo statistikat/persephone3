@@ -19,6 +19,28 @@ fitted_plot_series <- function(x) {
   series
 }
 
+# Use the same observation and forecast grid for dygraphs and Plotly.
+# Keep the point series even if the fitted result has no prediction errors.
+singlePlotData <- function(series, smooth, forecasts, outliers = NULL) {
+  columns <- list(y = series$y, t = series$t, sa = series$sa)
+  if (isTRUE(forecasts) && length(series$y_f)) {
+    columns$ppm_y_f <- series$y_f
+    if (length(series$y_ef)) {
+      columns$lowerci <- series$y_f - 1.96 * series$y_ef
+      columns$upperci <- series$y_f + 1.96 * series$y_ef
+    }
+  }
+  lines <- names(columns)
+  if (!is.null(outliers)) {
+    types <- intersect(c("AO", "LS", "TC"), names(outliers[[2L]]))
+    points <- outliers[[1L]]
+    for (k in seq_along(types)) {
+      columns[[paste0("otl", types[k])]] <- if (is.null(dim(points))) points else points[, k]
+    }
+  }
+  dyData(do.call(cbind, columns), smooth = smooth, smooth_cols = lines)
+}
+
 #' @name plot
 #' @examples
 #' # Plotting persephoneSingle objects
@@ -163,11 +185,7 @@ plot.persephoneSingle <- function(
       if (is.null(otlColor)) {
         otlColor <- p3_outlier_colors[[otlType]]
       }
-      if (is.null(dim(otl[[1]]))) {
-        seriesName <- "otl[[1]]"
-      } else {
-        seriesName <- paste0("otl[[1]].otl", otlType)
-      }
+      seriesName <- paste0("otl", otlType)
       # the outliers are marked with coloured dots and a discreet dashed
       # vertical line in a lighter shade of the same colour (the hover
       # legend explains the colour of the outlier types); the tooltip
@@ -205,178 +223,27 @@ plot.persephoneSingle <- function(
       main <- "Original, SA and Trend Series"
     }
 
-    y <- fitted_plot_series(x)$y
-    t <- fitted_plot_series(x)$t
-    sa <- fitted_plot_series(x)$sa
-    ppm_y_f <- fitted_plot_series(x)$y_f # nolint
-    ppm_y_ef <- fitted_plot_series(x)$y_ef # nolint
-    # forecasts currently only plotted for original series, maybe allow t and
-    # sa forecasts in some other setting??
-
-    otlTF <- FALSE
-    # Outliers
-    if (showOutliers & !all(is.na(getOutliers(x)))) {
-        otl <- gettsout(x)
-        otlTF <- TRUE
-      }
-
-    dp <- drawPoints && !isSmoothed(smooth)
-
-    # Initialize Graph Object
-    # Back-/Forecasts
-    if (forecasts & !is.null(ppm_y_f) & !is.null(ppm_y_ef)) {
-      lowerci <- ppm_y_f - 1.96 * ppm_y_ef
-      upperci <- ppm_y_f + 1.96 * ppm_y_ef
-      fcastSeries <- function(graphObj) {
-        graphObj %>%
-          dySeries(
-            "ppm_y_f",
-            label = "Forecasts",
-            color = p3_series_colors[["Forecasts"]],
-            strokePattern = "dashed",
-            drawPoints = drawPoints
-          ) %>%
-          p3_band_series()
-      }
-      if (!otlTF) {
-        ts <- cbind(y, t, sa, ppm_y_f, lowerci, upperci)
-        graphObj <- dygraph(
-          dyData(
-            ts,
-            smooth = smooth,
-            smooth_cols = c("y", "t", "sa", "ppm_y_f", "lowerci", "upperci")
-          ),
-          main = main
-        ) %>%
-          dySeries(
-            "y",
-            label = "Original",
-            color = p3_series_colors[["Original"]],
-            drawPoints = dp
-          ) %>%
-          dySeries(
-            "sa",
-            label = "Seasonally Adjusted",
-            color = p3_series_colors[["Seasonally Adjusted"]]
-          ) %>%
-          dySeries(
-            "t",
-            label = "Trend",
-            color = p3_series_colors[["Trend"]]
-          ) %>%
-          fcastSeries() %>%
-          dyLegend(width = 400)
-      } else {
-        ts <- cbind(y, t, sa, otl[[1]], ppm_y_f, lowerci, upperci)
-
-        graphObj <- dygraph(
-          dyData(
-            ts,
-            smooth = smooth,
-            smooth_cols = c("y", "t", "sa", "ppm_y_f", "lowerci", "upperci")
-          ),
-          main = main
-        ) %>%
-          dySeries(
-            "y",
-            label = "Original",
-            color = p3_series_colors[["Original"]],
-            drawPoints = dp
-          ) %>%
-          dySeries(
-            "sa",
-            label = "Seasonally Adjusted",
-            color = p3_series_colors[["Seasonally Adjusted"]]
-          ) %>%
-          dySeries(
-            "t",
-            label = "Trend",
-            color = p3_series_colors[["Trend"]]
-          )
-        graphObj <- includeOutGraphically(
-          otlType = "AO",
-          otl = otl,
-          graphObj = graphObj
-        )
-        graphObj <- includeOutGraphically(
-          otlType = "LS",
-          otl = otl,
-          graphObj = graphObj
-        )
-        graphObj <- includeOutGraphically(
-          otlType = "TC",
-          otl = otl,
-          graphObj = graphObj
-        )
-        graphObj <- graphObj %>%
-          fcastSeries() %>%
-          dyLegend(width = 300) #300 bei nouttype=3
-      }
-    } else {
-      if (!otlTF) {
-        ts <- cbind(y, t, sa)
-        graphObj <- dygraph(
-          dyData(ts, smooth = smooth, smooth_cols = c("y", "t", "sa")),
-          main = main
-        ) %>%
-          dySeries(
-            "y",
-            label = "Original",
-            color = p3_series_colors[["Original"]],
-            drawPoints = dp
-          ) %>%
-          dySeries(
-            "sa",
-            label = "Seasonally Adjusted",
-            color = p3_series_colors[["Seasonally Adjusted"]]
-          ) %>%
-          dySeries(
-            "t",
-            label = "Trend",
-            color = p3_series_colors[["Trend"]]
-          ) %>%
-          dyLegend(width = 290)
-      } else {
-        ts <- cbind(y, t, sa, otl[[1]])
-        graphObj <- dygraph(
-          dyData(ts, smooth = smooth, smooth_cols = c("y", "t", "sa")),
-          main = main
-        ) %>%
-          dySeries(
-            "y",
-            label = "Original",
-            color = p3_series_colors[["Original"]],
-            drawPoints = dp
-          ) %>%
-          dySeries(
-            "sa",
-            label = "Seasonally Adjusted",
-            color = p3_series_colors[["Seasonally Adjusted"]]
-          ) %>%
-          dySeries(
-            "t",
-            label = "Trend",
-            color = p3_series_colors[["Trend"]]
-          )
-        graphObj <- includeOutGraphically(
-          otlType = "AO",
-          otl = otl,
-          graphObj = graphObj
-        )
-        graphObj <- includeOutGraphically(
-          otlType = "LS",
-          otl = otl,
-          graphObj = graphObj
-        )
-        graphObj <- includeOutGraphically(
-          otlType = "TC",
-          otl = otl,
-          graphObj = graphObj
-        )
-        graphObj <- graphObj %>%
-          dyLegend(width = 290)
+    series <- fitted_plot_series(x)
+    otl <- if (showOutliers && !all(is.na(getOutliers(x)))) gettsout(x) else NULL
+    d <- singlePlotData(series, smooth, forecasts, otl)
+    graphObj <- dygraph(d, main = main) %>%
+      dySeries("y", label = "Original", color = p3_series_colors[["Original"]],
+               drawPoints = drawPoints && !isSmoothed(smooth)) %>%
+      dySeries("sa", label = "Seasonally Adjusted",
+               color = p3_series_colors[["Seasonally Adjusted"]]) %>%
+      dySeries("t", label = "Trend", color = p3_series_colors[["Trend"]])
+    if (!is.null(otl)) {
+      for (type in c("AO", "LS", "TC")) {
+        graphObj <- includeOutGraphically(type, otl = otl, graphObj = graphObj)
       }
     }
+    if (!is.null(d$ppm_y_f)) {
+      graphObj <- dySeries(graphObj, "ppm_y_f", label = "Forecasts",
+                           color = p3_series_colors[["Forecasts"]], strokePattern = "dashed",
+                           drawPoints = drawPoints || length(series$y_f) == 1L)
+      if (!is.null(d$lowerci)) graphObj <- p3_band_series(graphObj)
+    }
+    graphObj <- dyLegend(graphObj, width = if (is.null(d$ppm_y_f)) 290 else 400)
 
     if (rangeSelector) {
       graphObj <- graphObj %>%
@@ -384,7 +251,7 @@ plot.persephoneSingle <- function(
     }
 
     if (!is.null(annualComparison)) {
-      annCompRes <- annComp(cbind(y, t, sa), annualComparison)
+      annCompRes <- annComp(series$y, annualComparison)
       for (i in 1:length(annCompRes[["annCompVec"]])) {
         graphObj <- graphObj %>%
           dyEvent(
@@ -403,7 +270,7 @@ plot.persephoneSingle <- function(
         highlightSeriesBackgroundAlpha = 0.5
       )
 
-    if (otlTF) {
+    if (!is.null(otl)) {
       # show the legend permanently (top right), so that the colours of the
       # outlier types can be looked up without hovering
       graphObj <- graphObj %>%
@@ -642,9 +509,15 @@ plot_single_observations <- function(
       dySeries("t", label = "Trend", color = p3_series_colors[["Trend"]])
     for (type in types) graphObj <- includeOutGraphically(type, otl = otl, graphObj = graphObj)
     if (show_forecast) {
-      fields <- if (show_interval) c("lowerci", "y_f", "upperci") else "y_f"
+      # Custom bars require three values per date. A shorter uncertainty
+      # horizon gets its own band beside the full point forecast.
+      bars <- show_interval && length(columns$lowerci) == length(series$y_f) &&
+        !anyNA(columns$lowerci)
+      fields <- if (bars) c("lowerci", "y_f", "upperci") else "y_f"
       graphObj <- dySeries(graphObj, fields, label = "Forecasts", strokePattern = "dashed",
-                           color = p3_series_colors[["Forecasts"]], drawPoints = drawPoints)
+                           color = p3_series_colors[["Forecasts"]],
+                           drawPoints = drawPoints || length(series$y_f) == 1L)
+      if (show_interval && !bars) graphObj <- p3_band_series(graphObj)
     }
     legend_width <- if (!show_forecast) 290 else if (length(types)) 300 else 400
     graphObj <- dyLegend(graphObj, width = legend_width)

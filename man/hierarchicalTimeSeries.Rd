@@ -273,9 +273,12 @@ be returned invisibly}
 \if{html}{\out{<a id="method-hierarchicalTimeSeries-qualityTable"></a>}}
 \if{latex}{\out{\hypertarget{method-hierarchicalTimeSeries-qualityTable}{}}}
 \subsection{\code{hierarchicalTimeSeries$qualityTable()}}{
-  Return quality diagnostics for the hierarchy. When
-\code{aggregate_name} is set, \code{label} gives the display names and
-\code{component} retains the paths used by \code{getComponent()}.
+  Return quality diagnostics for the hierarchy. Each nested
+aggregate reports its own adjustment mode. If indirect adjustment is
+selected, its tests use \verb{$adjusted}, including each child's choice.
+Otherwise the indirect comparison in \code{"both"} mode uses
+\verb{$adjustedIndirect}. When \code{aggregate_name} is set, \code{label} gives the
+display names and \code{component} retains the paths used by \code{getComponent()}.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{hierarchicalTimeSeries$qualityTable()}

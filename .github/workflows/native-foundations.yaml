@@ -55,7 +55,8 @@ jobs:
           dashboard <- tinytest::run_test_file("inst/tinytest/test-native-dashboard.R")
           stopifnot(all(as.logical(dashboard)))
           for (name in c("native-quality", "native-combined", "native-hierarchy-forecasts",
-                         "native-grouped-results", "hierarchical-forecast-plot",
+                         "native-grouped-results", "native-nested-quality",
+                         "native-seats-uncertainty", "single-forecast-plot", "hierarchical-forecast-plot",
                          "dashboard-overview", "hierarchical-plot",
                          "hts-aggregate-name", "template-defaults")) {
             checks <- tinytest::run_test_file(paste0("inst/tinytest/test-", name, ".R"))

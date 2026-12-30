@@ -231,24 +231,31 @@ for (lane in lanes) {
               " QR Residual.TD.Effect=", td$qr, "; dashboard card identical p-value"))
   # plot: fit and forecast charts from both engines
   dy <- attempt(plot(obj))
+  labels <- c("month", "Original", "Seasonally Adjusted", "Trend", "Forecasts")
+  if (se_avail == "partial_horizon") labels <- c(labels, "lowerci", "Confidence Band")
   if (inherits(dy, "lifecycle_error") || !inherits(dy, "htmlwidget") ||
-      !identical(dy$x$attrs$labels,
-                 c("month", "Original", "Seasonally Adjusted", "Trend", "Forecasts")))
+      !identical(dy$x$attrs$labels, labels))
     fail(id, "plot-fit", if (inherits(dy, "lifecycle_error")) as.character(dy)
          else paste("dygraph labels:", paste(dy$x$attrs$labels, collapse = ",")))
   fc_col <- dy$x$data[[match("Forecasts", dy$x$attrs$labels)]]
   if (se_avail %in% c("available", "partial_horizon")) {
-    # With standard errors the dygraph Forecasts column carries the rendered
-    # interval triple (lowerci, y_f, upperci) on every row (plot_single.R).
-    rows <- lapply(fc_col, function(z)
-      if (length(z) == 3L) as.numeric(z) else rep(NA_real_, 3L))
-    m <- do.call(rbind, rows)
+    if (se_avail == "partial_horizon") {
+      # Missing endpoints in a custom bar can hide the forecast itself.
+      # Check the displayed line and both columns of the shorter band.
+      if (isTRUE(dy$x$attrs$customBars))
+        fail(id, "plot-fit", "a partial band must be separate from the point forecasts")
+      m <- do.call(cbind, dy$x$data[match(c("lowerci", "Forecasts", "Confidence Band"), labels)])
+    } else {
+      rows <- lapply(fc_col, function(z)
+        if (length(z) == 3L) as.numeric(z) else rep(NA_real_, 3L))
+      m <- do.call(rbind, rows)
+    }
     tail_rows <- nrow(m) - rev(seq_len(lane$n_fc) - 1L)
     if (!identical(m[tail_rows, 2L], as.numeric(fc$points$y)) ||
         !identical(m[tail_rows, 1L], c(low, rep(NA_real_, lane$n_fc - n_se))) ||
         !identical(m[tail_rows, 3L], c(high, rep(NA_real_, lane$n_fc - n_se))))
       fail(id, "plot-fit", "chart forecast interval differs from points -/+ 1.96*SE")
-    fc_chart_note <- "Forecasts column is the (lowerci, y_f, upperci) triple, identical to points -/+ 1.96*SE"
+    fc_chart_note <- paste("all", lane$n_fc, "forecasts and", n_se, "intervals match points and +/- 1.96*SE")
   } else if (identical(as.numeric(utils::tail(fc_col, lane$n_fc)),
                        as.numeric(fc$points$y))) {
     fc_chart_note <- "chart forecast tail identical to points (no interval, SE unavailable)"

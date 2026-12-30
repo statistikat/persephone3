@@ -267,9 +267,12 @@ hierarchicalTimeSeries <- R6::R6Class(
     #' @field indirect whether to use direct or indirect adjustment
     indirect = NA,
 
-    #' @description Return quality diagnostics for the hierarchy. When
-    #'   `aggregate_name` is set, `label` gives the display names and
-    #'   `component` retains the paths used by `getComponent()`.
+    #' @description Return quality diagnostics for the hierarchy. Each nested
+    #'   aggregate reports its own adjustment mode. If indirect adjustment is
+    #'   selected, its tests use `$adjusted`, including each child's choice.
+    #'   Otherwise the indirect comparison in `"both"` mode uses
+    #'   `$adjustedIndirect`. When `aggregate_name` is set, `label` gives the
+    #'   display names and `component` retains the paths used by `getComponent()`.
     qualityTable = function() {
       tbl <- private$agg_table(self$iterate(printDiagnostics, asTable = TRUE))
       if (!is.null(self$aggregate_name)) {
@@ -1096,22 +1099,13 @@ hierarchicalTimeSeries <- R6::R6Class(
     },
 
     agg_table = function(tbl) {
-      aggs <- directAggIds(self)
-      only_indirect <- identical(private$adjustment, "indirect")
-      tbl$agg <- ifelse(
-        tbl$component %in% aggs,
-        if (only_indirect) "indirect" else "direct",
-        "none"
-      )
-      tbl$type[tbl$component %in% aggs] <- "aggregate"
+      mode_map <- aggregateModeMap(self)
+      modes <- unname(mode_map[match(tbl$component, names(mode_map))])
+      modes[is.na(modes)] <- "none"
+      tbl$agg <- ifelse(modes == "both", "direct", modes)
+      tbl$type[modes != "none"] <- "aggregate"
       series <- directSeriesMap(self)
-      idx <- match(tbl$component, names(series))
-      tests <- lapply(idx, function(i) {
-        if (is.na(i)) {
-          return(c(seasTest = NA_real_, tdTest = NA_real_))
-        }
-        adjustedTests(series[[i]])
-      })
+      tests <- lapply(unname(series[match(tbl$component, names(series))]), adjustedTests)
       tbl$seasTest <- vapply(tests, function(t) unname(t[["seasTest"]]), 0)
       tbl$tdTest <- vapply(tests, function(t) unname(t[["tdTest"]]), 0)
       tbl <- tbl[, c(
@@ -1120,21 +1114,21 @@ hierarchicalTimeSeries <- R6::R6Class(
         "Q", "Q2", "TotalQ",
         "seasTest", "tdTest"
       ), drop = FALSE]
-      if (identical(private$adjustment, "direct")) {
+      if (!any(modes %in% c("indirect", "both"))) {
         return(tbl)
       }
       ind_series <- indirectSeriesMap(self)
       jdx <- match(tbl$component, names(ind_series))
       rows <- lapply(seq_len(nrow(tbl)), function(i) {
         row <- tbl[i, , drop = FALSE]
+        if (!modes[i] %in% c("indirect", "both")) return(row)
         s <- if (is.na(jdx[i])) NULL else ind_series[[jdx[i]]]
         if (is.null(s)) {
-          # the indirect aggregate is not available (the sub-series are not
-          # run yet): keep the direct row
+          # Keep the original row until an indirect series is available.
           return(row)
         }
         ind <- indirectAggDiagnostics(tbl$component[i], s)
-        if (only_indirect) {
+        if (modes[i] == "indirect") {
           return(ind)
         }
         rbind(row, ind)

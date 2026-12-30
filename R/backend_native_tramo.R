@@ -57,10 +57,18 @@ normalize_native_tramo_result <- function(fit, spec, ts) {
       stop("Incomplete TRAMO-SEATS component rows.")
     stats::setNames(as.list(table$values[index[present]]), names(fields)[present])
   }
-  absent_seasonal <- !"Seasonal" %in% fit$final$component
-  conditional <- rows(fit$final, "StdevForecast", optional = if (absent_seasonal) "s" else character())
+  # Burman can forecast a component without returning its uncertainty.
+  # For example, a deterministic trend can have a nonzero mean but no
+  # stochastic variance. The merged point forecasts are still required.
+  optional <- c("t", "sa", "s", "i")
+  conditional <- rows(fit$final, "StdevForecast", optional = optional)
   errors <- conditional
-  reason <- if (absent_seasonal) list(s = "The fitted SEATS model has no stochastic seasonal component.") else list()
+  reason <- list()
+  for (key in setdiff(optional, names(conditional))) {
+    reason[[key]] <- "SEATS did not return forecast standard errors for this component."
+  }
+  if (!"Seasonal" %in% fit$final$component)
+    reason$s <- "The fitted SEATS model has no stochastic seasonal component."
   if (identical(fit$series_forecast_stdev_status, "available")) {
     errors$y <- fit$series_forecast_stdev
   } else {

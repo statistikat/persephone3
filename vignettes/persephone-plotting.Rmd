@@ -48,7 +48,11 @@ The default `plot()` method creates an interactive time series plot using `dygra
 plot(obj, drawPoints = TRUE)
 ```
 
-After running the model, the plot includes additional components and forecasts:
+After `run()`, both plotting engines show the adjusted series, trend and
+original-series forecasts. A one-period forecast appears as a point. For
+two or three periods the plot connects the forecasts with straight lines,
+including when smoothing is enabled. The 95% prediction band ends at the
+last date with a standard error. The forecast continues to its own end date.
 
 ```{r run-before-plot}
 obj$run()

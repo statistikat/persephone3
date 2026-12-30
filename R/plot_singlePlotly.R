@@ -179,7 +179,8 @@ plotlyForecastBand <- function(p, data) {
 #'
 #' @param object a persephone object of class `persephoneSingle`
 #' @param main plot title (NULL: default title, `""`: no title)
-#' @param forecasts logical, plot the forecasts with confidence band
+#' @param forecasts logical, show all forecast dates, using a marker for a single
+#'   point and a 95% prediction band where standard errors are available
 #' @param showOutliers logical, mark detected outliers with dots and dashed
 #'   vertical lines
 #' @param rangeSelector logical, show the range slider below the plot
@@ -219,31 +220,8 @@ plotSinglePlotly <- function(
     if (is.null(main)) {
       main <- "Original, SA and Trend Series"
     }
-    y <- ud$y
-    t_ <- ud$t
-    sa <- ud$sa
-    ppm_y_f <- ud$y_f # nolint
-    ppm_y_ef <- ud$y_ef # nolint
-
-    otlTF <- showOutliers && !all(is.na(getOutliers(object)))
-
-    withFc <- forecasts && length(ppm_y_f) > 0L
-    withInterval <- withFc && length(ppm_y_ef) > 0L
-    otl <- if (otlTF) gettsout(object) else NULL
-    mats <- list(y = y, t = t_, sa = sa)
-    cols <- c("y", "t", "sa")
-    if (withFc) {
-      mats$ppm_y_f <- ppm_y_f
-      cols <- c(cols, "ppm_y_f")
-    }
-    if (withInterval) {
-      lowerci <- ppm_y_f - 1.96 * ppm_y_ef
-      upperci <- ppm_y_f + 1.96 * ppm_y_ef
-      mats <- c(mats, list(lowerci = lowerci, upperci = upperci))
-      cols <- c(cols, "lowerci", "upperci")
-    }
-    ts <- do.call(cbind, mats)
-    d <- dyData(ts, smooth = smooth, smooth_cols = cols)
+    otl <- if (showOutliers && !all(is.na(getOutliers(object)))) gettsout(object) else NULL
+    d <- singlePlotData(ud, smooth, forecasts)
 
     p <- plotly::plot_ly(...)
     for (nm in c("y", "t", "sa")) {
@@ -283,15 +261,15 @@ plotSinglePlotly <- function(
       # the discreet dashed vertical lines at the dates of the outliers
       p <- p %>% plotlyOutlierLines(otl)
     }
-    if (withFc) {
+    if (!is.null(d$ppm_y_f)) {
       p <- p %>%
         plotlyLine(
           d, "ppm_y_f", "Forecasts",
           color = p3_series_colors[["Forecasts"]],
-          drawPoints = dp, dashed = TRUE
+          drawPoints = dp || length(ud$y_f) == 1L, dashed = TRUE
         )
     }
-    if (withInterval) p <- plotlyForecastBand(p, d)
+    if (!is.null(d$lowerci)) p <- plotlyForecastBand(p, d)
   }
 
   if (!is.null(annualComparison)) {
