@@ -19,6 +19,20 @@ backend_metric <- function(value) {
   list(kind = "unclassified", value = value)
 }
 
+# Availability tables normally contain only plain character vectors. Strip
+# vapply() names to match data.frame(row.names = NULL), and let data.frame()
+# handle recycling, name repair and columns that need method dispatch.
+availability_table <- function(...) {
+  columns <- list(...)
+  if (is.null(names(columns)) ||
+      !identical(names(columns), make.names(names(columns), unique = TRUE)) ||
+      !all(vapply(columns, is.vector, logical(1), mode = "character")) ||
+      any(lengths(columns) != length(columns[[1L]]))) {
+    return(data.frame(..., stringsAsFactors = FALSE, row.names = NULL))
+  }
+  list2DF(lapply(columns, unname))
+}
+
 backend_versions <- function(backend, method) {
   if (backend != "rjd3") return(list())
   packages <- c("rjd3toolkit", paste0("rjd3", method), "rjd3jars")
@@ -104,15 +118,13 @@ normalize_backend_result <- function(output, method, backend, spec, ts, sampled 
     backend_metric(user_defined[[name]])
   }), diagnostics_names)
   field_names <- c(component_names, paste0(component_names, "_f"), "y_ef")
-  availability <- data.frame(
+  availability <- availability_table(
     field = field_names,
     state = vapply(field_names, function(name) {
       value <- if (endsWith(name, "_f")) forecasts$points[[sub("_f$", "", name)]]
         else if (name == "y_ef") forecasts$standard_errors$y else user_defined[[name]]
       if (is.null(value)) "not_provided" else if (length(value) && all(is.na(value))) "missing" else "available"
-    }, character(1)),
-    stringsAsFactors = FALSE,
-    row.names = NULL
+    }, character(1))
   )
   code <- if (is.null(output)) "failed" else if (is.null(components$sa)) "incomplete" else "success"
   structure(list(schema_version = 1L, method = method, backend = backend,
