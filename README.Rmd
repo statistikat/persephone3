@@ -112,9 +112,13 @@ the individual tests.
 
 ## Review an automatic adjustment
 
-`perAuto()` uses the individual checks for native fits. The displayed
-overall grade adds no decision rule. The function screens a monthly or
-quarterly series for seasonality and reports one of three decisions.
+`perAuto()` screens monthly or quarterly series for seasonality. By default
+it uses individual checks for native fits. The optional monthly
+`fallback = "with_reference_log"` also rejects a fixed-log trial if its
+overall grade is Bad, Severe or Error on the full sample or either
+earlier sample. See the [fallback rules](AUTOMATIC_SEASONAL_ADJUSTMENT.md).
+
+The function reports one of three decisions.
 An `adjusted` series passed the checks,
 an `unadjusted` series retains its input, and a `review` series needs an
 analyst's decision. A review result can still contain candidate adjusted

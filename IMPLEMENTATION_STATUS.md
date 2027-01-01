@@ -1841,12 +1841,12 @@ reduces a fit to metric-level canonical data (component names, time domain,
 lengths, NA masks, forecast count, last-6/mean/sd/sum of `y`/`t`/`sa`) —
 deliberately no whole-object snapshots. `parity_compare(reference, candidate)`
 encodes the parity contract (exact structural fields, absolute tolerances on
-numeric metrics, violations returned as a character vector). `parity_native_fit()`
-is the single documented TODO hook: it must return `NULL` while
-`rkalos::capabilities()$fit` is `FALSE` (verified against the installed
-rkalos 0.1.0, which exports primitives but no fitting entry point), and the
-harness asserts that `NULL` plus the honest native error path on every spec
-instead of silently skipping the lane.
+numeric metrics, violations returned as a character vector). At this
+milestone rkalos 0.1.0 exposed primitives only. The harness required
+`parity_native_fit()` to return `NULL` while `rkalos::capabilities()$fit`
+was `FALSE` and checked the native error on every specification.
+See the [current development scope](#current-development-scope) for the
+fitting routes available today.
 
 **Spec matrix.** {x13, tramoseats} × {rsa0, rsa3} × {monthly AirPassengers,
 quarterly aggregate} = 8 fits, plus one hierarchical case (two components,

@@ -37,7 +37,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.R_LIBS_USER }}
-          key: ${{ runner.os }}-${{ hashFiles('.github/R-version') }}-3-${{ hashFiles('.github/depends.Rds') }}
+          key: ${{ runner.os }}-${{ hashFiles('.github/R-version') }}-3-${{ hashFiles('.github/depends.Rds', 'DESCRIPTION') }}
           restore-keys: ${{ runner.os }}-${{ hashFiles('.github/R-version') }}-3-
 
       - name: Install system dependencies (Linux)
@@ -79,7 +79,7 @@ jobs:
       - name: Install dependencies
         run: |
           install.packages(c("remotes", "pkgdown"))
-          remotes::install_deps(dependencies = TRUE, upgrade = "never")
+          source(".github/scripts/install-dependencies.R")
         shell: Rscript {0}
 
       - name: Install package

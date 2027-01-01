@@ -1,5 +1,10 @@
 local({
   x <- datasets::AirPassengers
+  for (bad in list("rsa2", "rsa5", "rsa", NA_character_, character(), NULL,
+                   c("rsa2c", "rsa5c"), 2L))
+    expect_error(backtestRefresh(x, bad, initial = 143L), "exact X-13 preset")
+  for (name in c("rsa2c", "rsa5c"))
+    expect_identical(backtestRefresh(x, name, initial = 143L)$template, name)
   review <- backtestRefresh(x, initial = 131L)
   expect_identical(review$source, "pseudo-vintages")
   expect_equal(review$summary$paired[review$summary$policy == "fixed"], c(13, 11, 2))

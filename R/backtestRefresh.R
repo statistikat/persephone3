@@ -15,7 +15,8 @@
 #'   An archive must contain the actual first publication for each endpoint
 #'   to interpret the resulting ranges as first-release revisions.
 #' @param template Native stock X-13 template, one of `rsa0`, `rsa1`, `rsa2c`,
-#'   `rsa3`, `rsa4` or `rsa5c`.
+#'   `rsa3`, `rsa4` or `rsa5c`. Supply the full name. Partial matches
+#'   such as `rsa2` and `rsa5` are rejected.
 #' @param horizons Positive, distinct calendar-month horizons.
 #' @param initial Number of observations in the initial pseudo-vintage.
 #'   Defaults to seven years. Archived inputs use the first supplied release.
@@ -48,7 +49,10 @@
 #' @export
 backtestRefresh <- function(vintages, template = "rsa4", horizons = c(1L, 3L, 12L),
                            initial = NULL, minimum_pairs = 20L) {
-  template <- match.arg(template, c("rsa0", "rsa1", "rsa2c", "rsa3", "rsa4", "rsa5c"))
+  templates <- c("rsa0", "rsa1", "rsa2c", "rsa3", "rsa4", "rsa5c")
+  if (!is.character(template) || length(template) != 1L || !template %in% templates)
+    stop("'template' must be an exact X-13 preset name. Choose one of ",
+         paste(templates, collapse = ", "), ".", call. = FALSE)
   if (!refresh_whole(horizons) || any(horizons < 1) || anyDuplicated(horizons))
     stop("'horizons' must contain distinct positive whole months.", call. = FALSE)
   if (!refresh_whole(minimum_pairs) || length(minimum_pairs) != 1L || minimum_pairs < 2)

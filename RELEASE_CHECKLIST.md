@@ -7,6 +7,29 @@ R 4.1 or later and rkalos 0.9.1 or later. [DESCRIPTION](DESCRIPTION) pins
 the rkalos source revision. Version 0.9.1 is untagged. Java 21 or newer is
 required for the optional rjd3 backend and examples that use it.
 
+## Local checks for the updated pin, 2027-01-01
+
+The candidate uses rkalos `1971315` and Kalos `452cd43`. On R 4.6.2 with
+R BLAS and OpenBLAS, the [dashboard regressions](inst/tinytest/test-dashboard-decisions.R)
+preserve both fully and partially fixed MA terms, including a temporary
+change with a decay rate of 0.5. The [backtest tests](inst/tinytest/test-backtest-refresh.R)
+accept `rsa2c` and `rsa5c` and reject the abbreviated X-13 names.
+Before publishing, confirm that both source revisions are available
+from the declared remotes.
+
+## Latest merged baseline, 2027-01-01
+
+[PR 23](https://github.com/statistikat/persephone3/pull/23) added
+`getQualityGrades()`. On `b1faa2c`, all nine Linux and Windows checks passed
+across [native integration](https://github.com/statistikat/persephone3/actions/runs/53078651745),
+[package checks](https://github.com/statistikat/persephone3/actions/runs/53078651741),
+[coverage](https://github.com/statistikat/persephone3/actions/runs/53078651684)
+and [site preview](https://github.com/statistikat/persephone3/actions/runs/53078651739).
+Local macOS checks used R 4.6.2 and included a clean package check with the
+then-pinned rkalos `8d6e0fe`. That pin predates the refresh corrections.
+For a release candidate, verify the actual installed revision in addition
+to its package version and repeat the [dashboard refit tests](inst/tinytest/test-dashboard-decisions.R).
+
 ## Native SEATS quality verification
 
 From the repository root, run `Rscript tools/verify-seats-quality.R` with
@@ -108,7 +131,7 @@ publication decisions remain open.
 | Installation | Build and install from a clean library. Confirm the rkalos revision matches `Remotes` and record the R, provider and package versions. |
 | Native operation | Run [the Java-free checks](tools/verify-nojava.R) in isolation. Inspect both methods, monthly and quarterly data, direct and indirect hierarchy p-values, serialization and recovery from errors. |
 | Numerical comparisons | Run the application and reference suites, including the [separate JVM comparison](tools/run-oracle-bridge-pass.R) on x86-64. Compare models, components, forecasts and existing review decisions. Record differences and missing diagnostics. |
-| Quality and review | Compare grades and their contributing diagnostics on representative series. Verify that native grades are for reporting only. Inspect the Start tab, aggregate labels, plots and selected rows without refitting. |
+| Quality and review | Compare grades and their contributing diagnostics on representative series. Check that ordinary native selection uses individual tests. For the optional monthly fixed-log trial, verify the [overall-grade veto](AUTOMATIC_SEASONAL_ADJUSTMENT.md) on all three samples. Inspect the Start tab, aggregate labels, plots and selected rows without refitting. |
 | Package and platforms | Record package checks, rendered vignettes, examples and PDF manual. Retain Linux and Windows results and the local macOS checks for the same revision. Track warnings, skips and failed or cancelled jobs separately. |
 | Compatibility and coverage | Record the [R 4.1.0 native check](.github/workflows/native-foundations.yaml), the [pinned and current CRAN comparisons](.github/workflows/check-full.yaml), the [coverage report](.github/workflows/test-coverage.yaml) and the [site preview](.github/workflows/pkgdown.yaml) for the candidate commit. The backend branch builds a preview only. |
 | Domain review | Obtain and record reviewer, date, revision, cases, findings and disposition for weighting, calendars, uncertainty and quality grades. No sign-off for these changes is recorded here. |
