@@ -2,6 +2,25 @@ make_forecasts <- getFromNamespace("new_forecast_contract", "persephone3")
 aggregate_forecasts <- getFromNamespace("aggregate_forecast_contracts", "persephone3")
 components <- c("y", "t", "sa", "s", "i", "cal")
 
+# Names on vapply() results must not become row names or column attributes.
+availability_table <- getFromNamespace("availability_table", "persephone3")
+fields <- c(y = "y", trend = "t")
+states <- c(y = "available", trend = NA_character_)
+expected <- data.frame(field = fields, state = states, stringsAsFactors = FALSE, row.names = NULL)
+expect_identical(serialize(availability_table(field = fields, state = states), NULL),
+                 serialize(expected, NULL))
+expect_identical(availability_table(field = character(), state = character()),
+                 data.frame(field = character(), state = character(), stringsAsFactors = FALSE))
+
+# Preserve data.frame() handling for inputs outside the simple character case.
+for (value in list("available", factor(states), I(states), cbind(states, states))) {
+  expect_identical(availability_table(field = fields, state = value),
+                   data.frame(field = fields, state = value, stringsAsFactors = FALSE, row.names = NULL))
+}
+expect_identical(availability_table(field = fields, field = states),
+                 data.frame(field = fields, field = states, stringsAsFactors = FALSE, row.names = NULL))
+expect_error(availability_table(field = fields, state = rep("missing", 3)))
+
 for (freq in c(12, 4)) {
   observed <- ts(seq_len(2 * freq), start = 2020, frequency = freq)
   future <- ts(100 + seq_len(freq), start = 2022, frequency = freq)
@@ -10,6 +29,11 @@ for (freq in c(12, 4)) {
   one <- make_forecasts(points, errors, observed, mode = "Additive")
   two <- make_forecasts(lapply(points, function(x) x + 20), errors, observed, mode = "Additive")
   expect_inherits(one, "persephone_forecasts")
+  expect_identical(one$availability, data.frame(
+    component = components, points = rep("available", 6),
+    standard_errors = c("available", rep("not_provided", 5)),
+    point_reason = rep("", 6), uncertainty_reason = rep("", 6),
+    stringsAsFactors = FALSE))
   expect_identical(one$points, points)
   expect_identical(one$standard_errors$y, errors$y)
   expect_identical(names(one$points), components)

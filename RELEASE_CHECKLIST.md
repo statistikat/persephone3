@@ -9,11 +9,13 @@ required for the optional rjd3 backend and examples that use it.
 
 ## Local checks for the updated pin, 2027-01-01
 
-The candidate uses rkalos `1971315` and Kalos `452cd43`. On R 4.6.2 with
-R BLAS and OpenBLAS, the [dashboard regressions](inst/tinytest/test-dashboard-decisions.R)
+The candidate uses rkalos `5ab9e2e` and Kalos `aacaffd`. On R 4.6.2 with
+R BLAS and OpenBLAS, run the [forecast tests](inst/tinytest/test-forecasts.R)
+to check availability table values, names and serialization. Confirm that
+the [dashboard regressions](inst/tinytest/test-dashboard-decisions.R)
 preserve both fully and partially fixed MA terms, including a temporary
 change with a decay rate of 0.5. The [backtest tests](inst/tinytest/test-backtest-refresh.R)
-accept `rsa2c` and `rsa5c` and reject the abbreviated X-13 names.
+must accept `rsa2c` and `rsa5c` and reject the abbreviated X-13 names.
 Before publishing, confirm that both source revisions are available
 from the declared remotes.
 

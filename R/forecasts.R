@@ -80,7 +80,7 @@ new_forecast_contract <- function(points, standard_errors = list(), observed = N
         length(standard_errors[[name]]), " of ", length(points[[name]]), " forecast periods.")
     }
   }
-  availability <- data.frame(
+  availability <- availability_table(
     component = components,
     points = vapply(components, function(name) forecast_state(points[[name]], point_reasons[[name]]),
                      character(1)),
@@ -90,8 +90,7 @@ new_forecast_contract <- function(points, standard_errors = list(), observed = N
           length(standard_errors[[name]]) < length(points[[name]])) "partial_horizon" else state
     }, character(1)),
     point_reason = vapply(components, function(name) point_reasons[[name]] %||% "", character(1)),
-    uncertainty_reason = vapply(components, function(name) error_reasons[[name]] %||% "", character(1)),
-    stringsAsFactors = FALSE, row.names = NULL)
+    uncertainty_reason = vapply(components, function(name) error_reasons[[name]] %||% "", character(1)))
   structure(list(schema_version = 1L, points = points,
                  standard_errors = standard_errors,
                  domains = lapply(points, backend_domain),

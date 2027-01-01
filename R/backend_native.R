@@ -703,7 +703,7 @@ normalize_native_result <- function(fit, spec, ts) {
   components <- native_x13_components(fit, spec)
   component_names <- c("y", "t", "sa", "s", "i", "cal")
   field_names <- c(component_names, paste0(component_names, "_f"), "y_ef")
-  availability <- data.frame(
+  availability <- availability_table(
     field = field_names,
     state = vapply(field_names, function(name) {
       value <- components[[sub("_f$", "", name)]]
@@ -714,8 +714,7 @@ normalize_native_result <- function(fit, spec, ts) {
       } else if (length(value) && all(is.na(value))) {
         "missing"
       } else "available"
-    }, character(1)),
-    stringsAsFactors = FALSE, row.names = NULL)
+    }, character(1)))
   code <- if (identical(fit$status, "available") && !is.null(fit$finalSA)) "success" else "incomplete"
   # Honest sigma provenance: the compound sigma_policy string records whether
   # the maintainer default ("legacy") was applied or the policy was stated by
@@ -762,13 +761,12 @@ normalize_native_automatic_result <- function(fit, spec, ts) {
   state <- function(value) {
     if (is.null(value)) "not_provided" else if (all(is.na(value))) "missing" else "available"
   }
-  availability <- data.frame(
+  availability <- availability_table(
     field = c(component_names, paste0(component_names, "_f"), "y_ef"),
     state = c(vapply(components, state, character(1)),
               if (is.null(forecasts)) rep("not_provided", length(component_names))
               else forecasts$availability$points,
-              if (is.null(forecasts)) "not_provided" else forecasts$availability$standard_errors[1L]),
-    stringsAsFactors = FALSE, row.names = NULL)
+              if (is.null(forecasts)) "not_provided" else forecasts$availability$standard_errors[1L]))
   code <- if (identical(fit$status, "available") && !is.null(fit$finalSA)) "success" else "incomplete"
   provenance <- c(
     list(backend = "native", automatic = !stock,

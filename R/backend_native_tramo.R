@@ -89,12 +89,11 @@ normalize_native_tramo_result <- function(fit, spec, ts) {
   }
   forecasts <- new_forecast_contract(points, errors, observed = ts,
     mode = if (multiplicative) "Multiplicative" else "Additive", error_reasons = reason)
-  availability <- data.frame(
+  availability <- availability_table(
     field = c(names(components), paste0(names(components), "_f"), "y_ef"),
     state = c(vapply(components, forecast_state, character(1)),
               if (is.null(forecasts)) rep("not_provided", 6L) else forecasts$availability$points,
-              if (is.null(forecasts)) "not_provided" else forecasts$availability$standard_errors[1L]),
-    stringsAsFactors = FALSE, row.names = NULL)
+              if (is.null(forecasts)) "not_provided" else forecasts$availability$standard_errors[1L]))
   model <- fit$model
   model$coefficients <- list(ma = model$theta, sma = model$btheta)
   if (length(model$phi)) model$coefficients$ar <- model$phi

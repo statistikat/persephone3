@@ -2,6 +2,8 @@
 
 ## Native modelling
 
+* Building results and forecasts now takes less time. Component and
+  forecast availability tables keep the same columns and row names.
 * `backtestRefresh()` requires exact X-13 template names. Use `rsa2c`
   and `rsa5c` for the calendar presets. TRAMO/SEATS names are unchanged.
 * Dashboard refits use the updated rkalos dependency to preserve fixed
