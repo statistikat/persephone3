@@ -45,6 +45,38 @@ The native calculation uses the tests supported by each fit and the
 aggregation rule below. The thresholds for the overall grade are distinct
 from the colour thresholds used for individual table columns.
 
+Use `getQualityGrades()` to audit a release decision. A residual normality
+probability below 0.001 displays as `Severe` and contributes `Bad` to the
+overall score. In the following monthly fit the overall grade is still
+`Good`. A release rule that requires review of every `Severe` display
+warning would therefore flag this series even though the summary is good.
+
+```{r native-contributors}
+deaths <- perTramo(ldeaths, "rsa0", backend = "native")
+deaths$run()
+tab <- getQualityTable(deaths)
+tab[tab$Item %in% c("Normality", "Total quality"), ]
+grades <- getQualityGrades(deaths)
+grades[grades %in% c("Bad", "Severe", "Error")]
+```
+
+Select grades by name. Some tests are absent for inapplicable models,
+and `Undefined` entries are excluded from the score.
+
+| Group | Names in `getQualityGrades()` |
+|---|---|
+| Coherence | `definition`, `annual` |
+| Model residuals | `normality`, `independence`, `spectral_seasonal`, `spectral_td` |
+| Outlier share | `outliers` |
+| X-11 | `q`, `q2` |
+| SEATS | `wk_seasonal_variance`, `wk_irregular_variance`, `wk_cross_correlation` |
+| Combined seasonality | `combined_sa`, `combined_sa_recent`, `combined_irregular`, `combined_irregular_recent` |
+| Residual seasonality | `sa_qs`, `sa_f`, `irregular_qs`, `irregular_f` |
+| Residual trading days | `td_sa`, `td_irregular` |
+
+The rows labelled "Combined test" in `getQualityTable()` describe residual
+calendar effects. The `combined_*` grades below describe seasonality.
+
 | Diagnostic | How it contributes |
 |---|---|
 | Coherence | A reconstruction discrepancy above 0.1% of the observed RMS gives `Error`. The largest absolute change in complete calendar-year means relative to this RMS is graded at 1%, 5% and 10%. |
@@ -139,8 +171,9 @@ The classification of all individual tests is combined by
 `ProcDiagnostic.summary()`
 ([`ProcDiagnostic.java`](https://github.com/jdemetra/jdplus-main/blob/develop/jdplus-main-base/jdplus-toolkit-base-parent/jdplus-toolkit-base-api/src/main/java/jdplus/toolkit/base/api/processing/ProcDiagnostic.java)):
 
-1. If **any** test is `Error`, the overall result is `Error`. Otherwise, if
-   any test is `Severe`, the overall result is `Severe`.
+1. JDemetra+ 3.9.0 returns the first `Error` or `Severe` it encounters.
+   The native summary gives `Error` priority. The two rules differ only
+   if a `Severe` grade precedes the first `Error`.
 2. Otherwise the mean score over all interpretable tests is formed, with
    `Good = 3`, `Uncertain = 2`, `Bad = 0`:
    - mean `>= 2.5` → `Good`

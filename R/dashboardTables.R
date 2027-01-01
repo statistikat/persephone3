@@ -213,7 +213,9 @@ getOutlierTable <- function(x) {
 #' p >= 0.1. For the normality and independence tests a "Good" result means
 #' p >= 0.1, for the seasonality tests p >= 0.1 and for the outlier share
 #' less than 3% of the observations. Overall quality uses the same source
-#' and aggregation as [diagnosticsTable()].
+#' and aggregation as [diagnosticsTable()]. For the individual grades
+#' used in the native overall quality calculation, see [getQualityGrades()].
+#' Some display thresholds differ from the grading thresholds.
 #'
 #' Successful native TRAMO/SEATS fits also show the Wiener-Kolmogorov
 #' p-values for the seasonal and irregular variances and their lag-zero
@@ -314,4 +316,43 @@ getQualityTable <- function(x) {
   }
   rownames(res) <- NULL
   res
+}
+
+#' Individual grades behind native overall quality
+#'
+#' Recover the grades used to compute `TotalQ` in [diagnosticsTable()]
+#' from a saved native fit. The model is not fitted again.
+#'
+#' @details
+#' [getQualityTable()] uses separate display rules. For example, a normality
+#' p-value below 0.001 displays as `Severe` and contributes `Bad` to the
+#' overall grade. The `combined_*` grades test seasonality. The rows labelled
+#' "Combined test" in the display test residual calendar effects.
+#'
+#' The reference backend supplies a summary only. This function raises an
+#' error for reference fits and when a saved summary disagrees with the
+#' grades recovered from the native fit.
+#'
+#' @param x A single series fitted with [perX13()] or [perTramo()] using
+#'   `backend = "native"`, after a successful `run()`.
+#' @return A named character vector of diagnostic grades. Available tests
+#'   have grade `Good`, `Uncertain`, `Bad`, `Severe` or `Error`. Entries
+#'   marked `Undefined` carry no weight. Names can vary by fit. Select by
+#'   name, for example `normality`, `independence`, `outliers`, `td_sa` or
+#'   `td_irregular`. See `vignette("persephone-diagnostics")` for the
+#'   diagnostic names and scoring rules.
+#' @examples
+#' fit <- perTramo(ldeaths, "rsa0", backend = "native")
+#' fit$run()
+#' grades <- getQualityGrades(fit)
+#' grades[grades %in% c("Error", "Severe", "Bad")]
+#' @export
+getQualityGrades <- function(x) {
+  checkRunSingle(x, "getQualityGrades")
+  if (!identical(x$result$backend, "native") || !identical(x$result$status$code, "success"))
+    stop("getQualityGrades() requires a successful native fit.", call. = FALSE)
+  grades <- diagnostic_metrics(x)$quality$grades
+  if (is.null(grades))
+    stop("The diagnostic grades do not reproduce the saved quality summary.", call. = FALSE)
+  grades
 }

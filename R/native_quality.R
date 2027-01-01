@@ -209,13 +209,16 @@ native_quality_metrics <- function(x, metrics) {
       if (significant) grades["td_irregular"] <- quality_probability(metrics$td_i_all$pvalue, severe)
     }
   }
+  wk <- native_wk_pvalues(x)
+  if (length(wk)) grades[paste0("wk_", names(wk))] <- vapply(wk, diagnostic_classify, "", rule = "seats_wk")
+  grade <- quality_summary(grades)
   if (is.na(metrics$quality$source)) {
-    wk <- native_wk_pvalues(x)
-    if (length(wk)) grades[paste0("wk_", names(wk))] <- vapply(wk, diagnostic_classify, "", rule = "seats_wk")
-    grade <- quality_summary(grades)
     metrics$quality <- list(kind = "category", value = grade, status = "",
       availability = if (grade == "Undefined") "missing" else "available",
-      source = "native", grades = grades)
+      source = "native")
   }
+  # A native fit may also carry an explicitly requested quality.summary.
+  # Only attach reconstructed grades when they explain the reported total.
+  if (identical(metrics$quality$value, grade)) metrics$quality$grades <- grades
   metrics
 }

@@ -34,7 +34,9 @@ observations / last year) are significant, and a "Good" result means
 p >= 0.1. For the normality and independence tests a "Good" result means
 p >= 0.1, for the seasonality tests p >= 0.1 and for the outlier share
 less than 3\% of the observations. Overall quality uses the same source
-and aggregation as \code{\link[=diagnosticsTable]{diagnosticsTable()}}.
+and aggregation as \code{\link[=diagnosticsTable]{diagnosticsTable()}}. For the individual grades
+used in the native overall quality calculation, see \code{\link[=getQualityGrades]{getQualityGrades()}}.
+Some display thresholds differ from the grading thresholds.
 
 Successful native TRAMO/SEATS fits also show the Wiener-Kolmogorov
 p-values for the seasonal and irregular variances and their lag-zero
