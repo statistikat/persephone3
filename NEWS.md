@@ -2,6 +2,12 @@
 
 ## Native modelling
 
+* `backtestRefresh()` requires exact X-13 template names. Use `rsa2c`
+  and `rsa5c` for the calendar presets. TRAMO/SEATS names are unchanged.
+* Dashboard refits use the updated rkalos dependency to preserve fixed
+  SARIMA coefficients, estimation periods and temporary-change decay.
+  Refit older constrained objects that did not save their restrictions.
+
 * TRAMO/SEATS keeps successful fits when a component has a forecast
   but no standard errors. See `$forecasts$availability` for details.
 * Single-series plots show one-period forecasts as points and connect
@@ -74,7 +80,7 @@
 
 ## Native X-13
 
-* The pinned rkalos dependency uses Kalos `75d7b8b`. This includes the
+* The pinned rkalos dependency uses Kalos `452cd43`. This includes the
   automatic X-13 estimation, outlier detection and forecast standard
   error optimizations. The wrapper protects decision records and the
   sigma policy from garbage collection when constructing R results.

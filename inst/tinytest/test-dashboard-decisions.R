@@ -39,6 +39,25 @@ local({
   sparse <- persephone3:::dashboard_fixed_refits(x, NULL)
   expect_identical(names(sparse), "Omit AO (1951-05-01)")
   expect_identical(persephone3:::dashboard_fixed_refits(y, NULL), list())
+  # On unchanged data, the baseline must keep the original restrictions
+  # before measuring the effect of removing a dated intervention.
+  for (both in c(TRUE, FALSE)) {
+    constrained <- perX13(AirPassengers, "rsa5c", backend = "native",
+      arima = "(0 1 1)(0 1 1)", arima.coef = c(-0.5, if (both) -0.5 else 0),
+      arima.coef.type = c("Fixed", if (both) "Fixed" else "Undefined"),
+      outliers = "TC1953.7", setout.tc.rate = 0.5)
+    constrained$run()
+    before <- constrained$adjusted
+    replay <- rkalos::native_x13_refresh(AirPassengers, constrained$output)
+    expect_identical(replay$structure$fixed_coefficients, c(-0.5, if (both) -0.5 else NA_real_))
+    expect_identical(replay$structure$tcrate, 0.5)
+    expect_equal(replay$arima$ma, -0.5)
+    if (both) expect_equal(replay$arima$sma, -0.5)
+    trial <- persephone3:::dashboard_fixed_refits(constrained, NULL)
+    expect_true(attr(trial, "baseline_offset") < 1e-5)
+    expect_true(is.data.frame(trial[["Omit TC (1953-07-01)"]]))
+    expect_identical(constrained$adjusted, before)
+  }
   quarterly <- perX13(JohnsonJohnson, "rsa5c", backend = "native")
   quarterly$run()
   quarterly_scores <- persephone3:::dashboard_calendar_scores(quarterly)

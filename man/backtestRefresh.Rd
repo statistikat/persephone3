@@ -23,7 +23,8 @@ An archive must contain the actual first publication for each endpoint
 to interpret the resulting ranges as first-release revisions.}
 
 \item{template}{Native stock X-13 template, one of \code{rsa0}, \code{rsa1}, \code{rsa2c},
-\code{rsa3}, \code{rsa4} or \code{rsa5c}.}
+\code{rsa3}, \code{rsa4} or \code{rsa5c}. Supply the full name. Partial matches
+such as \code{rsa2} and \code{rsa5} are rejected.}
 
 \item{horizons}{Positive, distinct calendar-month horizons.}
 
