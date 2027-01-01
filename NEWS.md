@@ -22,6 +22,9 @@
 
 ## Native diagnostics
 
+* `getQualityGrades()` returns the individual grades used to compute
+  overall quality for a native fit. Use it alongside `getQualityTable()`
+  to distinguish dashboard warnings from contributing grades.
 * Native TRAMO/SEATS grades now include the Wiener–Kolmogorov tests of
   seasonal variance, irregular variance and their lag-zero correlation.
   `getQualityTable()` displays each p-value and grade. Older fits keep

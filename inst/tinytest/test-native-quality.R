@@ -32,6 +32,8 @@ local({
   expected <- c("Good", "Severe", "Uncertain", "Good")
   wk <- c("wk_seasonal_variance", "wk_irregular_variance", "wk_cross_correlation")
   labels <- c("WK seasonal variance", "WK irregular variance", "WK seasonal-irregular correlation")
+  expect_error(getQualityGrades(AirPassengers), "single series")
+  expect_error(getQualityGrades(fits[[1]]), "run")
   for (i in seq_along(fits)) {
     fit <- fits[[i]]
     fit$run()
@@ -39,6 +41,10 @@ local({
     m <- metrics(fit)
     expect_identical(m$quality$value, expected[i])
     expect_identical(m$quality$source, "native")
+    grades <- getQualityGrades(fit)
+    expect_identical(grades, m$quality$grades)
+    expect_identical(combine(grades), expected[i])
+    expect_identical(anyDuplicated(names(grades)), 0L)
     expect_true(all(is.finite(c(m$residual_qs$pvalue, m$residual_f$pvalue))))
     expect_identical(diagnosticsTable(fit)$TotalQ, expected[i])
     tab <- getQualityTable(fit)
@@ -58,6 +64,26 @@ local({
     expect_identical(metrics(unserialize(serialize(fit, NULL)))$quality, m$quality)
     expect_identical(serialize(list(fit$result, fit$output), NULL), before)
   }
+  # A release can be Good even with a Severe dashboard warning. Requesting
+  # the aggregate explicitly must still allow inspection after a round trip.
+  deaths <- perTramo(ldeaths, "rsa0", backend = "native", userdefined = "quality.summary")
+  deaths$run()
+  deaths <- unserialize(serialize(deaths, NULL))
+  tab <- getQualityTable(deaths)
+  expect_identical(tab$Status[tab$Item == "Normality"], "Severe")
+  expect_identical(tab$Status[tab$Item == "Total quality"], "Good")
+  expect_identical(deaths$output$user_defined$quality.summary, "Good")
+  grades <- getQualityGrades(deaths)
+  expect_identical(grades[["normality"]], "Bad")
+  expect_identical(grades[["q"]], "Undefined")
+  expect_identical(combine(grades), "Good")
+  # Never attribute native grades to another summary or a reference fit.
+  saved <- structure(list(output = deaths$output, result = deaths$result, ts = deaths$ts),
+                     class = "persephoneSingle")
+  saved$output$user_defined$quality.summary <- "Severe"
+  expect_error(getQualityGrades(saved), "saved quality summary")
+  saved$result$backend <- "rjd3"
+  expect_error(getQualityGrades(saved), "successful native fit")
   # Quarterly UKgas RSA0, JDemetra+ 3.9.0. The formatted probabilities
   # in getQualityTable() must come from the corresponding saved tests.
   quarterly <- unname(persephone3:::native_wk_pvalues(fits[[4]]))

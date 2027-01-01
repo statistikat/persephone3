@@ -85,6 +85,7 @@ reference:
       - generateQrTable
       - getOutlierTable
       - getQualityTable
+      - getQualityGrades
       - getTradingDaysTable
       - is.persephone
       - iterate
