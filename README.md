@@ -100,6 +100,17 @@ Each available test contributes to `TotalQ`. Older fits without these tests
 keep their previous grade. Native reports read the saved fit without
 refitting or starting Java.
 
+Use `fit$diagnosticsTable(history = TRUE)` to check how much of each
+input series was observed. The extra columns show the number of months or
+quarters, the number of finite values and advice on reviewing the history.
+Forecasts and backcasts do not count as observations.
+
+A Good grade can accompany a short history. For example, native TRAMO/SEATS
+RSA0 returns an adjustment for the 18 monthly Kosovo air passenger counts
+from January 2025 to June 2026. JDemetra+ 3.9 and 3.10 require three years
+for this decomposition. Review short histories before use. `perAuto()`
+already refers series under three years for review without fitting.
+
 On a fitted hierarchy, `$qualityTable()` reports seasonal and trading-day
 p-values for the directly and indirectly adjusted series. An indirect
 aggregate has no fitted model of its own, so its `TotalQ` is missing.

@@ -172,6 +172,9 @@ diagColumnMeta <- function() {
   list(
     component = list(label = "Component", title = ""),
     method = list(label = "Method", title = ""),
+    nPeriods = list(label = "Periods", title = "Input months or quarters, including gaps"),
+    nObserved = list(label = "Observed", title = "Finite input values before interpolation"),
+    historyAdvice = list(label = "History review", title = "Review of the input history, independent of TotalQ"),
     arimaMdl = list(
       label = "ARIMA",
       title = "reg-ARIMA model of the pre-transformed series"
@@ -397,6 +400,30 @@ diagnosticsDatatable <- function(df, dark = TRUE, ...) {
   dt
 }
 
+# Use the same three- and seven-year boundaries as perAuto(). The diagnostic
+# grades describe interpretable tests and can be Good on very short histories.
+diagnostics_with_history <- function(x) {
+  row <- generate_diagnostics_table(x)
+  series <- x$ts
+  row$nPeriods <- NA_integer_
+  row$nObserved <- NA_integer_
+  row$historyAdvice <- NA_character_
+  if (!stats::is.ts(series) || !stats::frequency(series) %in% c(4, 12)) return(row)
+  row$nPeriods <- length(series)
+  row$nObserved <- sum(is.finite(series))
+  years <- row$nPeriods / stats::frequency(series)
+  row$historyAdvice <- if (years < 3) {
+    "Review before use (under three years)"
+  } else if (row$nObserved < row$nPeriods) {
+    "Review missing observations"
+  } else if (years < 7) {
+    "Check stability and review in six months"
+  } else {
+    "No short-history flag"
+  }
+  row
+}
+
 #' Diagnostics table for persephone objects
 #'
 #' Creates a comprehensive table of diagnostic statistics and quality indicators
@@ -413,7 +440,7 @@ diagnosticsDatatable <- function(df, dark = TRUE, ...) {
 #' `quality.summary`. See `vignette("persephone-diagnostics")`.
 #'
 #' @param x a persephone object created with \code{\link{perX13}},
-#'   \code{\link{perTramo}}, or \code{\link{perHts}}
+#'   \code{\link{perTramo}}, \code{\link{perBatch}} or \code{\link{perHts}}
 #' @param view logical. If `TRUE`, the table is shown as an interactive
 #'   widget (sortable columns, explanatory tooltips in the headers and the
 #'   quality classes in coloured fonts), displayed in the RStudio
@@ -423,12 +450,23 @@ diagnosticsDatatable <- function(df, dark = TRUE, ...) {
 #'   are adapted accordingly). Use `dark = FALSE` for the standard light
 #'   page.
 #' @param ... passed to [DT::datatable()] if `view = TRUE`
+#' @param history Set `history = TRUE` to append the input span in months or
+#'   quarters (`nPeriods`), finite value count (`nObserved`) and `historyAdvice`.
+#'   Specify this argument by name.
 #'
 #' @return A data.frame with diagnostic statistics if `view = FALSE` (for
 #'   hierarchical objects, includes a 'component' column identifying each
 #'   series), otherwise a `datatables` htmlwidget.
 #'
 #' @details
+#' The optional history review uses each original series, including gaps
+#' and excluding forecast and backcast extensions. Review series under three
+#' years before using their adjustments, even if `TotalQ` is Good.
+#' On longer histories, check gaps first. With three to under seven complete
+#' years, check stability and review the specification in six months, following
+#' [perAuto()]. A longer span alone does not establish reliability. Asking for
+#' this advice leaves saved results, grades and fitting rules unchanged.
+#'
 #' The diagnostics table provides an overview of key quality indicators:
 #' \itemize{
 #'   \item \strong{Residual diagnostics:} normality and independence tests
@@ -452,6 +490,7 @@ diagnosticsDatatable <- function(df, dark = TRUE, ...) {
 #' obj <- perX13(AirPassengers, template = "rsa3")
 #' obj$run()
 #' diagnosticsTable(obj)
+#' diagnosticsTable(obj, history = TRUE)
 #' # interactive table with tooltips and coloured quality classes on a
 #' # black page (dark = FALSE for a light page), shown in the RStudio
 #' # viewer pane
@@ -470,11 +509,15 @@ diagnosticsDatatable <- function(df, dark = TRUE, ...) {
 #' }
 #'
 #' @export
-diagnosticsTable <- function(x, view = FALSE, dark = TRUE, ...) {
+diagnosticsTable <- function(x, view = FALSE, dark = TRUE, ..., history = FALSE) {
   if (!inherits(x, "persephone")) {
     stop("x must be a persephone object", call. = FALSE)
   }
-  res <- x$iterate(generate_diagnostics_table, asTable = TRUE)
+  if (!is.logical(history) || length(history) != 1L || is.na(history) || !is.null(dim(history))) {
+    stop("history must be TRUE or FALSE.", call. = FALSE)
+  }
+  diagnostic <- if (history) diagnostics_with_history else generate_diagnostics_table
+  res <- x$iterate(diagnostic, asTable = TRUE)
   if (view) {
     diagnosticsDatatable(res, dark = dark, ...)
   } else {

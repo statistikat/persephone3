@@ -40,3 +40,28 @@ diff -u grades.tsv candidate.tsv
 
 These files are excluded from the R package. The native implementation has
 no runtime dependency on this reference.
+
+## Short histories
+
+From the repository root, run `Rscript --vanilla tools/seats-quality/history.R`.
+Append `--java` to run a separate [kernel check](ShortHistory.java) with
+the JDemetra+ 3.9 or 3.10 jars on the classpath. Neither mode edits the
+936-case grade reference.
+
+The study fits TRAMO/SEATS RSA0 to 678 histories. It includes the
+[18 published Kosovo observations](../../inst/tinytest/fixtures/kosovo-air.csv)
+from the passenger dataset above, prefixes of the 72 monthly series, and
+monthly and quarterly controls from `AirPassengers` and `UKgas`.
+Both Java versions require three seasonal cycles even with their preliminary
+check disabled. The SEATS stage enforces its own minimum. Native RSA0
+requires 18 observations at either frequency. This leaves 291 paired fits,
+379 native-only monthly fits, six Java-only quarterly fits and two refusals
+by both engines. The check compares all paired adjusted series.
+
+For each Eurostat prefix, add one month and measure the absolute revision of
+the previous adjusted endpoint as a percentage of the mean absolute value of
+the shorter input. Across 72 series, the median revision was 0.969% at
+18 months and 0.392% at 36 months. Different endpoints can also reflect
+different economic events. These examples illustrate why the opt-in history
+review is separate from the grade. They do not establish a reliability
+threshold.
