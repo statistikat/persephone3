@@ -7,11 +7,14 @@ R 4.1 or later and rkalos 0.9.1 or later. [DESCRIPTION](DESCRIPTION) pins
 the rkalos source revision. Version 0.9.1 is untagged. Java 21 or newer is
 required for the optional rjd3 backend and examples that use it.
 
-## Local checks for the updated pin, 2027-01-01
+## Local checks for the updated pin, 2027-01-02
 
-The candidate uses rkalos `5ab9e2e` and Kalos `aacaffd`. On R 4.6.2 with
+The candidate uses rkalos `b5cb9c4` and Kalos `2f22d41`. On R 4.6.2 with
 R BLAS and OpenBLAS, run the [forecast tests](inst/tinytest/test-forecasts.R)
-to check availability table values, names and serialization. Confirm that
+to check availability table values, names and serialization. Check the
+[short-history examples](inst/tinytest/test-diagnostics-history.R) with
+and without `diagnosticsTable(x, history = TRUE)`. Requesting advice must
+leave the fitted object, default table and quality grades unchanged. Confirm that
 the [dashboard regressions](inst/tinytest/test-dashboard-decisions.R)
 preserve both fully and partially fixed MA terms, including a temporary
 change with a decay rate of 0.5. The [backtest tests](inst/tinytest/test-backtest-refresh.R)
@@ -20,6 +23,17 @@ Before publishing, confirm that both source revisions are available
 from the declared remotes.
 
 ## Latest merged baseline, 2027-01-01
+
+[PR 26](https://github.com/statistikat/persephone3/pull/26) added quarterly
+regressions for Croatia, Malta and Luxembourg. On `19c7947`, all nine Linux
+and Windows checks passed across
+[native integration](https://github.com/statistikat/persephone3/actions/runs/53215453287),
+[package checks](https://github.com/statistikat/persephone3/actions/runs/53215453153),
+[coverage](https://github.com/statistikat/persephone3/actions/runs/53215453223)
+and [site preview](https://github.com/statistikat/persephone3/actions/runs/53215453162).
+That baseline uses rkalos `5ab9e2e` with Kalos `aacaffd`.
+
+## Earlier quality grading baseline, 2027-01-01
 
 [PR 23](https://github.com/statistikat/persephone3/pull/23) added
 `getQualityGrades()`. On `b1faa2c`, all nine Linux and Windows checks passed

@@ -4,11 +4,11 @@
 \alias{diagnosticsTable}
 \title{Diagnostics table for persephone objects}
 \usage{
-diagnosticsTable(x, view = FALSE, dark = TRUE, ...)
+diagnosticsTable(x, view = FALSE, dark = TRUE, ..., history = FALSE)
 }
 \arguments{
 \item{x}{a persephone object created with \code{\link{perX13}},
-\code{\link{perTramo}}, or \code{\link{perHts}}}
+\code{\link{perTramo}}, \code{\link{perBatch}} or \code{\link{perHts}}}
 
 \item{view}{logical. If \code{TRUE}, the table is shown as an interactive
 widget (sortable columns, explanatory tooltips in the headers and the
@@ -21,6 +21,10 @@ are adapted accordingly). Use \code{dark = FALSE} for the standard light
 page.}
 
 \item{...}{passed to \code{\link[DT:datatable]{DT::datatable()}} if \code{view = TRUE}}
+
+\item{history}{Set \code{history = TRUE} to append the input span in months or
+quarters (\code{nPeriods}), finite value count (\code{nObserved}) and \code{historyAdvice}.
+Specify this argument by name.}
 }
 \value{
 A data.frame with diagnostic statistics if \code{view = FALSE} (for
@@ -40,6 +44,14 @@ tests. Undefined means that no test was interpretable. For native
 TRAMO/SEATS fits, see \code{\link[=getQualityTable]{getQualityTable()}} for the three saved
 Wiener-Kolmogorov tests. The reference backend supplies its own
 \code{quality.summary}. See \code{vignette("persephone-diagnostics")}.
+
+The optional history review uses each original series, including gaps
+and excluding forecast and backcast extensions. Review series under three
+years before using their adjustments, even if \code{TotalQ} is Good.
+On longer histories, check gaps first. With three to under seven complete
+years, check stability and review the specification in six months, following
+\code{\link[=perAuto]{perAuto()}}. A longer span alone does not establish reliability. Asking for
+this advice leaves saved results, grades and fitting rules unchanged.
 
 The diagnostics table provides an overview of key quality indicators:
 \itemize{
@@ -61,6 +73,7 @@ based on commonly used thresholds in seasonal adjustment diagnostics.
 obj <- perX13(AirPassengers, template = "rsa3")
 obj$run()
 diagnosticsTable(obj)
+diagnosticsTable(obj, history = TRUE)
 # interactive table with tooltips and coloured quality classes on a
 # black page (dark = FALSE for a light page), shown in the RStudio
 # viewer pane

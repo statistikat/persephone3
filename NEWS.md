@@ -2,6 +2,9 @@
 
 ## Native modelling
 
+* `diagnosticsTable(history = TRUE)` adds counts and review advice for
+  short or incomplete input histories. The default table, fitted values
+  and quality grades are unchanged.
 * Building results and forecasts now takes less time. Component and
   forecast availability tables keep the same columns and row names.
 * `backtestRefresh()` requires exact X-13 template names. Use `rsa2c`
@@ -82,10 +85,10 @@
 
 ## Native X-13
 
-* The pinned rkalos dependency uses Kalos `452cd43`. This includes the
-  automatic X-13 estimation, outlier detection and forecast standard
-  error optimizations. The wrapper protects decision records and the
-  sigma policy from garbage collection when constructing R results.
+* Kalos speeds up automatic X-13 estimation, outlier detection and
+  calculation of forecast standard errors. The wrapper protects decision
+  records and the sigma policy from garbage collection when constructing
+  R results.
 
 * Non-log pseudo-additive fits now restore level effects without zeroing
   adjusted, trend and irregular components. Residual trading-day diagnostics
